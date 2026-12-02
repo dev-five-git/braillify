@@ -7,10 +7,11 @@ export function normalizeFracBraces(latex: string): string {
   let out = ''
   let i = 0
   while (i < latex.length) {
-    if (latex.startsWith('\\frac', i) && !/[a-zA-Z]/.test(latex[i + 5] ?? '')) {
-      const [num, j] = readArg(latex, i + 5)
+    const command = matchFractionCommand(latex, i)
+    if (command && !/[a-zA-Z]/.test(latex[i + command.length] ?? '')) {
+      const [num, j] = readArg(latex, i + command.length)
       const [den, k] = readArg(latex, j)
-      out += `\\frac${num}${den}`
+      out += `${command}${num}${den}`
       i = k
       continue
     }
@@ -18,6 +19,14 @@ export function normalizeFracBraces(latex: string): string {
     i += 1
   }
   return out
+}
+
+/** i 위치에서 시작하는 분수 명령을 돌려준다. 없으면 빈 문자열. */
+function matchFractionCommand(latex: string, i: number): string {
+  for (const command of ['\\dfrac', '\\tfrac', '\\frac']) {
+    if (latex.startsWith(command, i)) return command
+  }
+  return ''
 }
 
 /** i 위치부터 LaTeX 인자 하나를 읽어 중괄호로 감싼 형태와 다음 인덱스를 돌려준다. */

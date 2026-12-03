@@ -13,11 +13,11 @@
     "test:python": "cd py-test && uv run --locked pytest",
     "test:c": "bun scripts/test-c.ts",
     "test:jvm": "cd packages/jvm && ./gradlew test",
-    "test:testcase": "cargo test test_by_testcase -- --nocapture",
+    "test:testcase": "cargo test --release -p braillify test_by_testcase -- --nocapture",
     "preinstall": "uv sync && (cargo install wasm-pack || node -e \"process.exit(0)\") && (pip install maturin || \"process.exit(0)\")",
     "build": "cargo build --release -p braillify && cargo build --release -p braillify-c && bun -F braillify build && cd packages/python && maturin build --release --out dist",
     "build:jvm": "cd packages/jvm && ./gradlew assembleJvmJar",
-    "build:landing": "bun run build && (cargo test test_by_testcase || node -e \"process.exit(0)\") && bun -F landing build && bun scripts/check-landing-size.ts",
+    "build:landing": "bun run build && (cargo test --release -p braillify test_by_testcase || node -e \"process.exit(0)\") && bun -F landing build && bun scripts/check-landing-size.ts",
     "changepacks": "bunx @changepacks/cli",
     "dev": "bun -F landing dev"
   },

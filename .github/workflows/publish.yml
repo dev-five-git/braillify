@@ -324,7 +324,7 @@ jobs:
       - run: |
           bun i
           bun run build
-      - run: cargo test test_by_testcase
+      - run: cargo test --release -p braillify test_by_testcase
         # 실패하지만 어느정도 맞았는지 알려주므로 무시해야합니다.
         continue-on-error: true
       - name: Build Landing

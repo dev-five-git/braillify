@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          cargo test test_by_testcase -- --nocapture 2>&1 | tee testcase-report.log
+          cargo test --release -p braillify test_by_testcase -- --nocapture 2>&1 | tee testcase-report.log
           status=${PIPESTATUS[0]}
           clean_report="$(perl -pe 's/\x1b\[[0-9;]*m//g' testcase-report.log)"
 
@@ -87,7 +87,7 @@ jobs:
             printf '%s' "$corpus_rows"
             echo "| NIKL corpus (all years) | $corpus_passed | $corpus_total | $corpus_failed | $corpus_success_rate% |"
             echo
-            echo 'Command: `cargo test test_by_testcase -- --nocapture`'
+            echo 'Command: `cargo test --release -p braillify test_by_testcase -- --nocapture`'
           } > testcase-report.md
 
           cat testcase-report.md >> "$GITHUB_STEP_SUMMARY"

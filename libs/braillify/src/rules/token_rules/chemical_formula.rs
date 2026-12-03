@@ -125,23 +125,35 @@ fn span_at(
         .iter()
         .take_while(|token| matches!(token, Token::Word(_) | Token::Space(_)))
         .count();
+    // The words of the run, written out once; the candidate for `count` words is
+    // a prefix of it. `starts[k]` is where the k-th word begins.
+    let mut whole: Vec<char> = Vec::new();
+    let mut starts: Vec<usize> = Vec::with_capacity(run);
+    for token in &tokens[index..index + run] {
+        starts.push(whole.len());
+        match token {
+            Token::Word(w) => whole.extend(&w.chars),
+            _ => whole.push(' '),
+        }
+    }
+    // A formula cannot reach past a character no formula uses, so no candidate
+    // ends beyond it.
+    let reach = whole[head..]
+        .iter()
+        .position(|c| !formula::may_appear(*c))
+        .unwrap_or(whole.len() - head);
     for count in (1..=run).rev() {
         let Some(Token::Word(last)) = tokens.get(index + count - 1) else {
             continue;
         };
-        let mut body: Vec<char> = Vec::new();
-        for token in &tokens[index..index + count - 1] {
-            match token {
-                Token::Word(w) => body.extend(&w.chars),
-                _ => body.push(' '),
-            }
-        }
-        let lead = body.len();
-        body.extend(&last.chars);
-        let body = &body[head..];
+        let lead = starts[count - 1];
+        let body = &whole[head..lead + last.chars.len()];
         // 여러 낱말이면 마지막 낱말에서 한 글자라도 식에 들어야 한다.
         let shortest = if count == 1 { 1 } else { lead - head + 1 };
-        for end in (shortest..=body.len()).rev() {
+        if shortest > reach {
+            continue;
+        }
+        for end in (shortest..=body.len().min(reach)).rev() {
             let tail = &body[end..];
             if !is_tail(tail) {
                 continue;

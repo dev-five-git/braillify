@@ -241,6 +241,41 @@ fn collect(glyphs: &[Glyph], at: &mut usize, map: fn(char) -> Option<char>) -> S
     run
 }
 
+/// 이 글자가 [`parse`] 가 받는 글에 들어갈 수 있는가. `parse` 가 받는 글자는 빠짐없이
+/// 참이어야 한다 — 이 판정이 거짓인 글자가 든 글은 `parse` 해 볼 필요가 없다.
+pub(crate) fn may_appear(ch: char) -> bool {
+    ch == '\u{0332}'
+        || ch.is_ascii_alphanumeric()
+        || is_hangul(ch)
+        || subscript(ch).is_some()
+        || superscript(ch).is_some()
+        || decode_styled(ch).is_some()
+        || matches!(
+            ch,
+            ' ' | '('
+                | '['
+                | ')'
+                | ']'
+                | '·'
+                | ':'
+                | '='
+                | ','
+                | '+'
+                | '>'
+                | '<'
+                | '→'
+                | '←'
+                | '⇄'
+                | '⇌'
+                | '↑'
+                | '↓'
+                | '⋮'
+                | '′'
+                | '―'
+                | '…'
+        )
+}
+
 /// 글자를 낱낱으로 가른다. 식에 쓰이지 않는 글자가 있으면 `None`.
 pub(crate) fn parse(text: &str) -> Option<Vec<Item>> {
     let glyphs = glyphs(text)?;
@@ -1118,6 +1153,21 @@ fn to_superscript(ch: char) -> Option<char> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `may_appear` must admit every character `parse` accepts, alone or as the
+    /// unit letters before a capital, or a caller could skip a real formula.
+    #[test]
+    fn may_appear_admits_everything_parse_accepts() {
+        for code in 0..=0x2FFFF_u32 {
+            let Some(ch) = char::from_u32(code) else {
+                continue;
+            };
+            let accepted = parse(&ch.to_string()).is_some()
+                || parse(&format!("{ch}H")).is_some()
+                || parse(&format!("H{ch}")).is_some();
+            assert!(!accepted || may_appear(ch), "U+{code:04X} {ch}");
+        }
+    }
 
     fn braille(text: &str) -> String {
         let items = parse(text).expect("parses");

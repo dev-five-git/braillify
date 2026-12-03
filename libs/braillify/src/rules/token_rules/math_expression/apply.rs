@@ -1221,6 +1221,15 @@ fn is_within_attached_korean_prose_parenthetical(tokens: &[Token<'_>], index: us
 
     let mut openings = Vec::<Opening>::new();
     for (token_index, token) in tokens.iter().enumerate() {
+        // Past `index`, only a parenthesis opened at or before it can still
+        // enclose it; the stack is ordered, so its bottom is the earliest.
+        if token_index > index
+            && openings
+                .first()
+                .is_none_or(|opening| opening.token_index > index)
+        {
+            break;
+        }
         let Token::Word(word) = token else {
             continue;
         };

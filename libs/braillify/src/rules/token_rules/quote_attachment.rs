@@ -96,18 +96,16 @@ impl TokenRule for QuoteAttachmentRule {
 
         let prev_text = prev.text.as_ref();
         let next_text = next.text.as_ref();
-        let balance = quote_balance_before(tokens, index) + quote_delta(prev_text);
-        let has_ascii_double_quote = tokens
-            .iter()
-            .any(|t| matches!(t, Token::Word(w) if w.text.contains('"')));
-
         // Inside quoted prose (not jamo listings), 붙여쓰기 with attach separator.
-        if has_ascii_double_quote
-            && balance > 0
-            && has_korean_syllable(prev_text)
+        // The quote balance scans every earlier word, so it is counted last.
+        if has_korean_syllable(prev_text)
             && has_korean_syllable(next_text)
             && !has_jamo_only(prev_text)
             && !has_jamo_only(next_text)
+            && tokens
+                .iter()
+                .any(|t| matches!(t, Token::Word(w) if w.text.contains('"')))
+            && quote_balance_before(tokens, index) + quote_delta(prev_text) > 0
         {
             return Ok(TokenAction::Replace(Token::PreEncoded(vec![8])));
         }

@@ -67,7 +67,7 @@ impl RuleEngine {
 
     /// Check if a rule is currently enabled.
     pub fn is_enabled(&self, section: &str) -> bool {
-        !self.disabled.contains(section)
+        self.disabled.is_empty() || !self.disabled.contains(section)
     }
 
     /// Get count of registered rules.
@@ -140,10 +140,14 @@ impl RuleEngine {
         // loop-invariant flag keeps the untraced path free of that work.
         let tracing = trace.is_some();
 
-        for (index, rule) in self.rules.iter().enumerate() {
-            if rule.phase() != phase {
-                continue;
-            }
+        // Rules are sorted by phase first, so one phase is one contiguous run.
+        let start = self
+            .rules
+            .partition_point(|rule| (rule.phase() as u8) < phase as u8);
+        let end =
+            start + self.rules[start..].partition_point(|rule| rule.phase() as u8 == phase as u8);
+
+        for (index, rule) in self.rules.iter().enumerate().take(end).skip(start) {
             let meta = rule.meta();
             if self.is_enabled(meta.section) {
                 if !rule.matches(ctx) {

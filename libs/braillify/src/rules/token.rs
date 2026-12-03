@@ -93,6 +93,8 @@ pub enum ModeEvent {
 impl<'a> DocumentIR<'a> {
     pub fn parse(text: &'a str, english_indicator: bool) -> Self {
         let raw_words: Vec<&str> = text.split(' ').filter(|w| !w.is_empty()).collect();
+        // Every math span holds an `=`; text without one has nothing to merge.
+        let has_equals = text.contains('=');
         let mut tokens = Vec::new();
         let mut i = 0usize;
 
@@ -117,7 +119,9 @@ impl<'a> DocumentIR<'a> {
                 }
                 consumed = j.saturating_sub(i);
                 owned_merged = Some(merged);
-            } else if let Some((merged, merged_count)) = merge_math_span(&raw_words, i) {
+            } else if has_equals
+                && let Some((merged, merged_count)) = merge_math_span(&raw_words, i)
+            {
                 consumed = merged_count;
                 owned_merged = Some(merged);
             }
@@ -183,42 +187,43 @@ fn is_math_span_char(c: char) -> bool {
         )
 }
 
-fn has_math_trigger(text: &str) -> bool {
-    text.chars().any(|c| {
-        matches!(
-            c,
-            '=' | '×' | '÷' | '/' | '√' | '{' | '}' | '[' | ']' | '(' | ')'
-        )
-    }) || text.contains("...")
-}
-
+/// Merge the words from `start` into one math span (`x = {1, 2}`, `넓이 = 가로 × 세로`).
+///
+/// Both kinds of span need an `=`, so a run of span words without one is skipped
+/// before any merging. The character flags are accumulated word by word, which
+/// keeps the scan linear in the run instead of re-reading the merged text.
 fn merge_math_span(raw_words: &[&str], start: usize) -> Option<(String, usize)> {
-    let mut merged = String::new();
-    let mut end = start;
+    // Closure (not bare fn) is intentional: forces tarpaulin to attribute
+    // the call to `is_math_span_char` body instead of fn declaration line.
+    #[allow(clippy::redundant_closure)]
+    let run = raw_words[start..]
+        .iter()
+        .take_while(|word| word.chars().all(|c| is_math_span_char(c)))
+        .count();
+    let run_words = &raw_words[start..start + run];
+    if !run_words.iter().any(|word| word.contains('=')) {
+        return None;
+    }
+
     let mut paren_balance = 0i32;
     let mut square_balance = 0i32;
     let mut curly_balance = 0i32;
     let mut saw_korean = false;
     let mut saw_trigger = false;
-    let mut best: Option<(String, usize)> = None;
+    let mut saw_ellipsis = false;
+    let mut saw_equals = false;
+    let mut saw_open_curly = false;
+    let mut saw_close_curly = false;
+    let mut saw_times_or_root = false;
+    let mut saw_ascii_letter = false;
+    let mut best_len: Option<usize> = None;
 
-    while end < raw_words.len() {
-        let word = raw_words[end];
-        // Closure (not bare fn) is intentional: forces tarpaulin to attribute
-        // the call to `is_math_span_char` body instead of fn declaration line.
-        #[allow(clippy::redundant_closure)]
-        let all_span = word.chars().all(|c| is_math_span_char(c));
-        if !all_span {
-            break;
-        }
-
-        if !merged.is_empty() {
-            merged.push(' ');
-        }
-        merged.push_str(word);
-
+    for (offset, word) in run_words.iter().enumerate() {
+        // Words are joined by single spaces, so `...` never spans two words.
+        saw_ellipsis |= word.contains("...");
         for ch in word.chars() {
             saw_korean |= is_korean_char(ch);
+            saw_ascii_letter |= ch.is_ascii_alphabetic();
             saw_trigger |= matches!(
                 ch,
                 '=' | '×' | '÷' | '/' | '√' | '{' | '}' | '[' | ']' | '(' | ')'
@@ -228,31 +233,35 @@ fn merge_math_span(raw_words: &[&str], start: usize) -> Option<(String, usize)> 
                 ')' => paren_balance -= 1,
                 '[' => square_balance += 1,
                 ']' => square_balance -= 1,
-                '{' => curly_balance += 1,
-                '}' => curly_balance -= 1,
+                '{' => {
+                    curly_balance += 1;
+                    saw_open_curly = true;
+                }
+                '}' => {
+                    curly_balance -= 1;
+                    saw_close_curly = true;
+                }
+                '=' => saw_equals = true,
+                '×' | '√' => saw_times_or_root = true,
                 _ => {}
             }
         }
 
         let balanced = paren_balance == 0 && square_balance == 0 && curly_balance == 0;
-        let multi_word = end > start;
-        let looks_like_span = saw_trigger || has_math_trigger(&merged);
-        let is_brace_math = merged.contains('=') && merged.contains('{') && merged.contains('}');
+        let multi_word = offset > 0;
+        let looks_like_span = saw_trigger || saw_ellipsis;
+        let is_brace_math = saw_equals && saw_open_curly && saw_close_curly;
         // BMI 같은 영문자 + 한글 mixed (`BMI(체질량 지수) = ...`)는 일반 한국어 path가
         // 더 잘 처리. mixed_korean_math 분기는 순수 한글 명사구 + 수식 입력만 대상으로.
-        let is_mixed_korean_math = saw_korean
-            && merged.contains('=')
-            && (merged.contains('×') || merged.contains('√'))
-            && !merged.chars().any(|c| c.is_ascii_alphabetic());
+        let is_mixed_korean_math =
+            saw_korean && saw_equals && saw_times_or_root && !saw_ascii_letter;
 
         if multi_word && balanced && looks_like_span && (is_brace_math || is_mixed_korean_math) {
-            best = Some((merged.clone(), end + 1 - start));
+            best_len = Some(offset + 1);
         }
-
-        end += 1;
     }
 
-    best
+    best_len.map(|len| (run_words[..len].join(" "), len))
 }
 
 #[cfg(test)]

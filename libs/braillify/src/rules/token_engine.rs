@@ -62,14 +62,14 @@ impl TokenRuleEngine {
             TokenPhase::UppercasePassage,
             TokenPhase::PostWord,
         ] {
+            let phase_rules: Vec<usize> = (0..self.rules.len())
+                .filter(|&rule_index| self.rules[rule_index].phase() == phase)
+                .collect();
             let mut i = 0usize;
 
             'outer: while i < tokens.len() {
-                for (rule_index, rule) in self.rules.iter().enumerate() {
-                    if rule.phase() != phase {
-                        continue;
-                    }
-
+                for &rule_index in &phase_rules {
+                    let rule = &self.rules[rule_index];
                     let id = RuleId::token(rule_index);
                     match rule.apply(tokens, i, state)? {
                         TokenAction::Noop => continue,

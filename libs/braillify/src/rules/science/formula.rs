@@ -193,7 +193,12 @@ const SUPERSCRIPTS: [(char, char); 14] = [
     ('ⁿ', 'n'),
 ];
 
+/// The script tables hold neither ASCII nor Hangul keys, so the letters that make
+/// up nearly every text skip the table scan.
 fn lookup(table: &[(char, char)], ch: char) -> Option<char> {
+    if ch.is_ascii() || is_hangul(ch) {
+        return None;
+    }
     table
         .iter()
         .find(|(key, _)| *key == ch)
@@ -1153,6 +1158,15 @@ fn to_superscript(ch: char) -> Option<char> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `lookup` returns early for ASCII and Hangul, which holds only while no
+    /// table key is one of them.
+    #[test]
+    fn script_tables_hold_no_ascii_or_hangul_key() {
+        for (key, _) in SUBSCRIPTS.iter().chain(SUPERSCRIPTS.iter()) {
+            assert!(!key.is_ascii() && !is_hangul(*key), "{key}");
+        }
+    }
 
     /// `may_appear` must admit every character `parse` accepts, alone or as the
     /// unit letters before a capital, or a caller could skip a real formula.

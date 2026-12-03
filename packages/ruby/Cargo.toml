@@ -7,7 +7,7 @@
 name = "braillify_rb"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.100"
 
 [lib]
 name = "braillify_rb"
@@ -15,7 +15,7 @@ crate-type = ["cdylib", "rlib"]
 doctest = false
 
 [dependencies]
-magnus = "0.8"
+magnus = "0.9"
 # build.rs(rb-sys-env)가 DEP_RB_* 환경변수를 받으려면 rb-sys 직접 의존이 필요하다.
 rb-sys = "0.9"
 braillify = { version = "2", default-features = false }
@@ -25,4 +25,4 @@ rb-sys-env = "0.2"
 
 [dev-dependencies]
 rb-sys = { version = "0.9", features = ["link-ruby"] }
-rb-sys-test-helpers = "0.2"
+rb-sys-test-helpers = "0.3"

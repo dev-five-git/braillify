@@ -13,7 +13,7 @@
     "test:python": "cd py-test && uv run --locked pytest",
     "test:c": "bun scripts/test-c.ts",
     "test:jvm": "cd packages/jvm && ./gradlew test",
-    "test:testcase": "cargo test -p braillify test_by_testcase -- --nocapture",
+    "test:testcase": "cargo test test_by_testcase -- --nocapture",
     "preinstall": "uv sync && (cargo install wasm-pack || node -e \"process.exit(0)\") && (pip install maturin || \"process.exit(0)\")",
     "build": "cargo build --release -p braillify && cargo build --release -p braillify-c && bun -F braillify build && cd packages/python && maturin build --release --out dist",
     "build:jvm": "cd packages/jvm && ./gradlew assembleJvmJar",
@@ -26,11 +26,11 @@
     "apps/landing"
   ],
   "devDependencies": {
-    "@types/bun": "^1.4.0",
-    "@types/node": "^26.4.0",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
     "braillify": "workspace:*",
     "eslint-plugin-devup": "^2.1.0",
-    "oxlint": "^1.80.0"
+    "oxlint": "^1.96.0"
   },
   "author": "devfive"
 }

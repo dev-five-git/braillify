@@ -616,7 +616,34 @@ pub fn encode_forced(text: &str) -> Option<Vec<u8>> {
 /// threads down to §5.7.1 so an isolated single letter is grade-1-indicated under
 /// an explicit `context: english` but bare under default content-routing.
 fn encode_english(text: &str, explicit_english: bool) -> Option<Vec<u8>> {
+    encode_english_as(text, explicit_english, false)
+}
+
+/// §13 — a text the caller declares to be in a foreign language (`context: fr`).
+/// Its words are foreign whatever their spelling looks like, so they are written
+/// uncontracted (§13.2.1).
+pub fn encode_foreign(text: &str) -> Option<Vec<u8>> {
+    encode_english_as(text, true, true)
+}
+
+/// Traced version of [`encode_foreign`].
+pub(crate) fn encode_foreign_traced(text: &str) -> Option<(Vec<u8>, Vec<UebSpan>)> {
+    let encoded = collect_selected(|| encode_foreign(text));
+    encoded.map(|(cells, moves)| {
+        let spans = align_selected(&cells, &moves);
+        (cells, spans)
+    })
+}
+
+fn encode_english_as(text: &str, explicit_english: bool, foreign: bool) -> Option<Vec<u8>> {
     use unicode_normalization::UnicodeNormalization;
+    let engine = || {
+        if foreign {
+            EnglishUebEngine::declared_foreign()
+        } else {
+            EnglishUebEngine::new()
+        }
+    };
     let composed: String = text.nfc().collect();
     if let Some(cells) = encode_struck_ligature_text(&composed) {
         return Some(cells);
@@ -639,7 +666,7 @@ fn encode_english(text: &str, explicit_english: bool) -> Option<Vec<u8>> {
         if tokens.is_empty() {
             Some(Vec::new())
         } else {
-            EnglishUebEngine::new().encode(&tokens, explicit_english)
+            engine().encode(&tokens, explicit_english)
         }
     }) {
         return Some(cells);
@@ -649,7 +676,7 @@ fn encode_english(text: &str, explicit_english: bool) -> Option<Vec<u8>> {
     if tokens.is_empty() {
         return None;
     }
-    EnglishUebEngine::new().encode(&tokens, explicit_english)
+    engine().encode(&tokens, explicit_english)
 }
 
 fn content_route_uses_document_english(text: &str) -> bool {
@@ -763,6 +790,7 @@ pub fn is_ueb_eligible(text: &str) -> bool {
     text.chars().any(|c| {
         c.is_ascii_alphabetic()
             || c == '\u{0332}'
+            || crate::markup::typeform_of_mark(c).is_some()
             || rule_9::decode_styled(c).is_some()
             // §9: a small-cap styled letter is a §9 typeform signal even in a
             // letterless-looking run, so route it to the UEB typeform path.

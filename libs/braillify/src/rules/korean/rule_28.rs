@@ -61,6 +61,17 @@ fn uppercase_indicators(
 
 /// Whether the emitted cells end with a capitals word/passage prefix (`⠠⠠`,
 /// `⠠⠠⠠`) that is itself preceded by the grade-1 symbol `⠰`.
+/// UEB §10.6.2 아랫칸 약자 `be`·`con`·`dis` 는 낱말 첫머리에서만 쓴다. 한글 글 속
+/// 로마자에서는 로마자표 ⠴ 바로 뒤(대문자표가 끼어도), 여는 괄호·따옴표 바로 뒤처럼
+/// 기호가 연이어 나오는 자리에서는 풀어 적고, 로마자가 주가 되는 글(제39항)에서만
+/// 그대로 쓴다(국립국어원 회신 2026-09-14). 그래서 로마자 구간 안에서 빈칸 뒤에 오는
+/// 낱말이나, 로마자가 주가 되는 글에서만 쓸 수 있다.
+fn restricted_prefix_usable_in_korean_text(ctx: &RuleContext) -> bool {
+    ctx.state.english_dominant_wrap_active
+        || ctx.state.english_dominant_no_indicator
+        || (ctx.index == 0 && ctx.roman_section_continues_from_previous_word)
+}
+
 fn grade1_precedes_capitals_prefix(result: &[u8]) -> bool {
     let capitals = result
         .iter()
@@ -347,6 +358,7 @@ impl BrailleRule for Rule28 {
             // `First`, `After`) stays available to the entry word whenever the
             // run itself stands alone (§2.6).
             let shortform_usable = is_standing_alone_ordinary_run;
+            let restricted_prefix_usable = restricted_prefix_usable_in_korean_text(ctx);
             if let Some(cells) = encode_korean_word(
                 run,
                 caps_already_emitted,
@@ -354,6 +366,7 @@ impl BrailleRule for Rule28 {
                 standalone_wordsign,
                 shortform_usable,
                 word_initial,
+                restricted_prefix_usable,
                 digit_adjacent,
                 numeric_grade1_active,
                 apostrophe_joined_lexeme,

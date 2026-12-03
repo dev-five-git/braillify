@@ -1,13 +1,3 @@
-fn spatial_row_has_earlier_vertical(tokens: &[EnglishToken], i: usize) -> bool {
-    let row_start = tokens[..i]
-        .iter()
-        .rposition(|token| matches!(token, EnglishToken::LineBreak))
-        .map_or(0, |position| position + 1);
-    tokens[row_start..i]
-        .iter()
-        .any(|token| matches!(token, EnglishToken::Symbol('│')))
-}
-
 struct SymbolPassageContext<'a> {
     tokens: &'a [EnglishToken],
     index: usize,
@@ -478,40 +468,6 @@ macro_rules! encode_symbol_arm {
 	                        $numeric_mode = false;
 	                        continue;
 	                    }
-                    if $preserve_spatial_newlines && *$c == '│' {
-                        if let Some(EnglishToken::Symbol(next @ ('╲' | '╱'))) = $tokens.get($i + 1) {
-                            let mut k = $i + 2;
-                            let mut later_vertical = false;
-                            while !matches!($tokens.get(k), None | Some(EnglishToken::LineBreak)) {
-                                if matches!($tokens.get(k), Some(EnglishToken::Symbol('│'))) {
-                                    later_vertical = true;
-                                    break;
-                                }
-                                k += 1;
-                            }
-                            let earlier_vertical = spatial_row_has_earlier_vertical($tokens, $i);
-                            if later_vertical || earlier_vertical {
-                                $out.push(decode_unicode('⠸'));
-                                $prev_was_number = false;
-                                $numeric_mode = false;
-                                continue;
-                            }
-                            $out.push(decode_unicode(if *next == '╲' { '⠣' } else { '⠜' }));
-                            $prev_was_number = false;
-                            $numeric_mode = false;
-                            continue;
-                        }
-                        if matches!($i.checked_sub(1).and_then(|p| $tokens.get(p)), Some(EnglishToken::Symbol('╲' | '╱'))) {
-                            let later_diagonal = $tokens.get($i + 1).is_some_and(|next| {
-                                matches!(next, EnglishToken::Symbol('╲' | '╱'))
-                            });
-                            if !later_diagonal {
-                                $prev_was_number = false;
-                                $numeric_mode = false;
-                                continue;
-                            }
-                        }
-                    }
 	                    if $preserve_spatial_newlines
 	                        && let Some(cells) = super::rule_16::line_arrow(*$c)
 	                    {
@@ -535,7 +491,10 @@ macro_rules! encode_symbol_arm {
                         $numeric_mode = false;
                         continue;
                     }
-                    let tone_level_context = $tokens.iter().any(|t| matches!(t, EnglishToken::Symbol('↑')))
+                    // Only an arrow can be a tone mark, so the document is scanned
+                    // for the other arrow only when this symbol is one.
+                    let tone_level_context = matches!(*$c, '↑' | '↓')
+                        && $tokens.iter().any(|t| matches!(t, EnglishToken::Symbol('↑')))
                         && $tokens.iter().any(|t| matches!(t, EnglishToken::Symbol('↓')));
                     if tone_level_context
                         && matches!(*$c, '↑' | '↓')
@@ -730,8 +689,8 @@ macro_rules! encode_symbol_arm {
 		                        $out.extend([decode_unicode('⠐'), SPACE]);
 		                    }
 	                    if *$c == ','
-	                        && angle_group_comma($tokens, $i)
                         && !matches!($tokens.get($i + 1), Some(EnglishToken::Space))
+	                        && angle_group_comma($tokens, $i)
                     {
                         $out.push(SPACE);
                     }

@@ -622,11 +622,11 @@ macro_rules! encode_word_arm {
 		                        );
 		                    }
 		                    if !$foreign_passage
-		                        && document_all_words($tokens).len() >= 3
 		                        && $chars.len() >= 5
 		                        && $chars.iter().all(|c| c.is_ascii_alphabetic())
 		                        && classify_caps($chars).is_some()
 		                        && !super::pronunciation::cmudict::is_recorded_word(&lower_word)
+		                        && document_all_words($tokens).len() >= 3
 		                        && !domain_component_context($tokens, $i)
 		                    {
 		                        // UEB §13.2.3: anglicised Roman-script loan/proper words

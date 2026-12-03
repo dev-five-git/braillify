@@ -62,6 +62,7 @@ mod ipa;
 mod jauem;
 mod korean_char;
 mod korean_part;
+mod markup;
 mod math_symbol_shortcut;
 mod moeum;
 pub(crate) mod number;
@@ -1154,6 +1155,12 @@ fn encode_with_options_traced(
 ) -> Result<Vec<u8>, String> {
     use crate::rules::context::EncodingMode;
 
+    // 입력의 Markdown 글자체 표기(`**굵게**`, `\*`, `[글]{.underline}`)는 가장 바깥
+    // 호출에서 한 번만 엔진의 표기로 바꾼다.
+    let markup_scope = markup::Scope::enter();
+    let lowered_markup = markup_scope.lower(text);
+    let text: &str = lowered_markup.as_ref();
+
     // PDF 수학 — Mathematical Alphanumeric 변형(italic/bold/script 등)을 ASCII로
     // 정규화. 한국 점자 수학 규정은 글꼴 변형을 별도 표기하지 않으므로
     // `𝑃`(MATH ITALIC CAPITAL P)는 일반 `P`와 동일하게 처리한다.
@@ -1276,6 +1283,18 @@ fn encode_with_options_traced(
     // symbol fragment (`4:30`→`⠼⠙⠒⠼⠉⠚`), where content-based routing would otherwise
     // treat it as a Korean-context number (colon `⠐⠂`). A bare `N:M`/`N(x)` is
     // ambiguous from input alone, so the testcase declares its language via `context`.
+    // §13: a text declared foreign (`context: fr`) is a foreign passage of UEB.
+    if matches!(options.default_mode, Some(EncodingMode::Foreign))
+        && let Some(bytes) = encode_ueb(
+            text,
+            &mut trace,
+            crate::rules::english_ueb::encode_foreign,
+            crate::rules::english_ueb::encode_foreign_traced,
+        )
+    {
+        mark_trace_path(&mut trace, TracePath::EnglishUeb);
+        return Ok(bytes);
+    }
     if matches!(options.default_mode, Some(EncodingMode::English))
         && let Some(bytes) = encode_ueb(
             text,
@@ -1687,8 +1706,9 @@ pub fn encode_to_braille_font(text: &str) -> Result<String, String> {
 /// Korean text but a stand-apart expression in science).
 ///
 /// The names are the ones the test fixtures use: `korean`, `english`, `math`,
-/// `number`, `middle_korean`, `object_symbol`, `ipa`, `science`, and
-/// `science_spatial` (science, writing diagrams in the spatial form).
+/// `number`, `middle_korean`, `object_symbol`, `ipa`, `science`,
+/// `science_spatial` (science, writing diagrams in the spatial form), and `fr`
+/// (a French text inside English braille, written as a UEB §13 foreign passage).
 pub fn encode_in_context(text: &str, context: &str) -> Result<Vec<u8>, String> {
     let mode = context
         .parse::<crate::rules::context::EncodingMode>()

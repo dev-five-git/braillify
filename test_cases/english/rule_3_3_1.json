@@ -27,7 +27,7 @@
     "jeomsarang": ""
   },
   {
-    "input": "M*A*S*H",
+    "input": "M\\*A\\*S\\*H",
     "internal": ",m\"9,a\"9,s\"9,h",
     "expected": "321316203211620321416203219",
     "unicode": "⠠⠍⠐⠔⠠⠁⠐⠔⠠⠎⠐⠔⠠⠓",
@@ -59,7 +59,7 @@
     "jeomsarang": "⠠⠎⠏⠑⠑⠙⠀⠔⠔⠀⠞⠊⠍⠑⠀⠰⠶⠀⠙⠊⠎⠞⠁⠝⠉⠑⠲"
   },
   {
-    "input": "showing *emphasis* in email messages",
+    "input": "showing \\*emphasis\\* in email messages",
     "internal": "%[+ \"9emphasis\"9 9 email messages",
     "expected": "4142440162017131519114101416200200171311070131714141271714",
     "unicode": "⠩⠪⠬⠀⠐⠔⠑⠍⠏⠓⠁⠎⠊⠎⠐⠔⠀⠔⠀⠑⠍⠁⠊⠇⠀⠍⠑⠎⠎⠁⠛⠑⠎",
@@ -75,7 +75,7 @@
     "jeomsarang": "⠠⠊⠗⠑⠝⠑⠀⠠⠧⠔⠔⠔⠔⠔⠔"
   },
   {
-    "input": "foul language such as *#*$!* or with omitted letters as in D***",
+    "input": "foul language such as \\*#\\*$!\\* or with omitted letters as in D\\*\\*\\*",
     "internal": "f\\l language s* z \"9_?\"9@s6\"9 or ) omitt$ lrs z 9 ,d\"9\"9\"9",
     "expected": "115170712927371271701433053016205657162081422162002123062021131030304307231405302003225162016201620",
     "unicode": "⠋⠳⠇⠀⠇⠁⠝⠛⠥⠁⠛⠑⠀⠎⠡⠀⠵⠀⠐⠔⠸⠹⠐⠔⠈⠎⠖⠐⠔⠀⠕⠗⠀⠾⠀⠕⠍⠊⠞⠞⠫⠀⠇⠗⠎⠀⠵⠀⠔⠀⠠⠙⠐⠔⠐⠔⠐⠔",

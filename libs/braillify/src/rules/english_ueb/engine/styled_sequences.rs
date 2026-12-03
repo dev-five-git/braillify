@@ -45,7 +45,11 @@ pub(super) fn styled_numeric_sequence_end(
                 k += 1;
                 last = k;
             }
-            EnglishToken::Styled(c, f) if *f == form && matches!(c, ',' | '.' | '-') => {
+            // §9.3: digits joined by these signs are one styled symbols-sequence
+            // (`4,500`, `9/11`, `9:30`) under a single word indicator.
+            EnglishToken::Styled(c, f)
+                if *f == form && matches!(c, ',' | '.' | '-' | '/' | ':') =>
+            {
                 saw_separator = true;
                 k += 1;
                 last = k;

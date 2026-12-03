@@ -212,13 +212,29 @@ macro_rules! encode_styled_arm {
                             $out.extend(super::rule_9::symbol_indicator(*$form));
                             $out.extend(super::rule_6::encode_number(&chars)?);
                         }
+	                    } else if chars.len() == 1
+	                        && matches!(*$form, super::token::Typeform::Bold)
+	                        && let Some(cells) = super::rule_15::bold_stress_mark(chars[0])
+	                    {
+	                        // §15.2: a bold prime is the primary stress mark itself.
+	                        $out.extend(cells);
 	                    } else if chars.len() == 1 && !chars[0].is_ascii_alphabetic() {
                         // §9: a single styled punctuation/symbol mark (`.̲` → `⠸⠆⠲`,
                         // `%̲` → `⠸⠆⠨⠴`). An open passage already covers it (§9.8.1).
                         if $passage.is_none() {
                             $out.extend(super::rule_9::symbol_indicator(*$form));
                         }
-                        encode_styled_nonword_symbol(chars[0], &mut $out)?;
+                        // §5.7.1: the grade 1 indicator keeps a standing-alone `?`
+                        // (⠦) from reading as the wordsign `his`; a `?` that ends a
+                        // word (`help?`) is not standing alone and needs none.
+                        let ends_word = $i
+                            .checked_sub(1)
+                            .is_some_and(|p| matches!($tokens.get(p), Some(EnglishToken::Word(_))));
+                        if ends_word && let Some(cells) = super::rule_7::encode_punctuation(chars[0]) {
+                            $out.extend(cells);
+                        } else {
+                            encode_styled_nonword_symbol(chars[0], &mut $out)?;
+                        }
                     } else {
 	                        // Styled letters: passage / word / symbol level. The word
 	                        // span may reach past the contiguous run across attached

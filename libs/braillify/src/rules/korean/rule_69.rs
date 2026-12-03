@@ -121,7 +121,7 @@ pub(crate) fn is_compatibility_unit_presentation(c: char) -> bool {
 /// `i`-`n`, while the same `in` may contract inside `min`).
 fn encode_rule_69_unit_letters(letters: &[char]) -> Result<Vec<u8>, String> {
     match encode_korean_word(
-        letters, false, false, false, false, true, false, false, false, false,
+        letters, false, false, false, false, true, true, false, false, false, false,
     ) {
         Some(encoded) => Ok(encoded),
         None => Err(format!(

@@ -27,7 +27,8 @@ fn combining_typeform(mark: char) -> Option<Typeform> {
         '\u{0333}' => Some(Typeform::Transcriber2),
         '\u{0336}' => Some(Typeform::Transcriber3),
         '\u{0323}' => Some(Typeform::Transcriber4),
-        _ => None,
+        // 입력 표기(Markdown)를 푼 글자체 표지.
+        _ => crate::markup::typeform_of_mark(mark),
     }
 }
 

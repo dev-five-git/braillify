@@ -479,10 +479,10 @@ mod tests {
     /// adds only the outer Roman indicator and terminator in mixed text.
     #[test]
     fn korean_wrapper_keeps_official_mash_in_one_roman_section() {
-        let official = crate::encode_to_unicode("M*A*S*H").unwrap();
+        let official = crate::encode_to_unicode("M\\*A\\*S\\*H").unwrap();
         assert_eq!(official, "⠠⠍⠐⠔⠠⠁⠐⠔⠠⠎⠐⠔⠠⠓");
         assert_eq!(
-            crate::encode_to_unicode("가 M*A*S*H 나").as_deref(),
+            crate::encode_to_unicode("가 M\\*A\\*S\\*H 나").as_deref(),
             Ok("⠫⠀⠴⠠⠍⠐⠔⠠⠁⠐⠔⠠⠎⠐⠔⠠⠓⠲⠀⠉")
         );
     }

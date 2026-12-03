@@ -52,6 +52,9 @@ pub enum EncodingMode {
     /// [`Self::Science`] 와 같되, 구조식과 전자 점식을 공간 표기 형식으로 적는다.
     /// 제9항·제15항은 같은 묵자를 기호 표기와 공간 표기 가운데 어느 쪽으로도 적게 한다.
     ScienceSpatial,
+    /// 통일영어점자 §13 — 영어가 아닌 외국어(프랑스어 `fr`)로 적은 글. 묵자의 철자만으로는
+    /// 영어 낱말과 가를 수 없으므로(`Il y a deux …`) 언어를 밝혀 약자 없이 적는다.
+    Foreign,
 }
 
 impl EncodingMode {
@@ -78,6 +81,7 @@ impl std::str::FromStr for EncodingMode {
             "ipa" => Ok(Self::Ipa),
             "science" => Ok(Self::Science),
             "science_spatial" => Ok(Self::ScienceSpatial),
+            "fr" => Ok(Self::Foreign),
             _ => Err(()),
         }
     }
@@ -289,6 +293,7 @@ mod tests {
     #[rstest::rstest]
     #[case::korean("korean", EncodingMode::Korean)]
     #[case::english("english", EncodingMode::English)]
+    #[case::french("fr", EncodingMode::Foreign)]
     #[case::math("math", EncodingMode::Math)]
     #[case::number("number", EncodingMode::Number)]
     #[case::middle_korean("middle_korean", EncodingMode::MiddleKorean)]

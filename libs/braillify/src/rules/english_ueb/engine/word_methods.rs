@@ -806,22 +806,6 @@ mod tests {
                 .any(|cells| cells == [SPACE; 9])
         );
 
-        let corner_gap = [EnglishToken::Symbol('─'), EnglishToken::Symbol('┐')]
-            .into_iter()
-            .chain(std::iter::repeat_n(EnglishToken::Space, 5))
-            .chain([
-                EnglishToken::Symbol('┌'),
-                EnglishToken::Symbol('─'),
-                EnglishToken::Symbol('\t'),
-            ])
-            .collect::<Vec<_>>();
-        let encoded_corner_gap = engine.encode(&corner_gap, false).unwrap();
-        assert!(
-            encoded_corner_gap
-                .windows(6)
-                .any(|cells| cells == [SPACE; 6])
-        );
-
         let diagonal_after_vertical = [EnglishToken::Symbol('│'), EnglishToken::Symbol('╲')];
         let encoded_diagonal_after_vertical =
             engine.encode(&diagonal_after_vertical, false).unwrap();

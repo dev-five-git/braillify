@@ -133,7 +133,7 @@ mod leading_asterisk {
     #[case::already_spaced("* 조용제 지사", "⠐⠔⠀⠨⠥")]
     #[case::pointer_in_the_text("가나 *가온 음자리표", "⠐⠔⠫⠷")]
     #[case::double_asterisk("**가나", "⠐⠔⠐⠔⠫")]
-    #[case::asterisks_around_a_word("*안녕*", "⠐⠔⠣⠒")]
+    #[case::asterisks_around_a_word("\\*안녕\\*", "⠐⠔⠣⠒")]
     #[case::reference_mark_alone("※한국리서치는", "⠐⠔⠀⠚⠒")]
     #[case::reference_mark_beside_an_asterisk("가 ※ 나 *", "⠸⠔")]
     fn a_note_heading_asterisk_takes_a_blank(#[case] input: &str, #[case] cells: &str) {

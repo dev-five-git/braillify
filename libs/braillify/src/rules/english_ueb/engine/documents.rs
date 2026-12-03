@@ -498,7 +498,13 @@ mod tests {
         ];
         assert_eq!(styled_column_gap(&styled_numeric_gap, 1), None);
 
+        // §16.3.2 concerns diagonal lines; a lone letter beside a crossing does not
+        // put the layout into grade 1 mode.
         assert!(needs_spatial_grade1_passage(&[
+            EnglishToken::Symbol('╲'),
+            EnglishToken::Symbol('╱'),
+        ]));
+        assert!(!needs_spatial_grade1_passage(&[
             EnglishToken::Word(vec!['X']),
             EnglishToken::Symbol('┼'),
         ]));

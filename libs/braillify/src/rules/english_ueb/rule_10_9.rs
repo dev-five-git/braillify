@@ -148,6 +148,7 @@ fn korean_letter_sequence_cells(letters: &[char]) -> Vec<u8> {
         false, // rule 37 suppresses whole-word signs on Roman entry
         false, // compare against groupsign cells, never a shortform
         true,  // the sequence begins at a Roman word boundary
+        true,  // compare against the ordinary word-initial groupsigns
         false, // no adjacent digit in a pure letters-sequence
         false, // no numeric grade-1 mode in a pure letters-sequence
         false, // not split by an apostrophe
@@ -335,17 +336,24 @@ fn encode_with_constraints(
     // §10.11 (§10.10.1): positions strictly inside a protected span — a
     // morpheme/pronunciation-validated contraction (`part`, a kept `in`, `con`…)
     // must not be split by a cheaper generic contraction starting inside it.
+    //
+    // The contraction matches at every position are found once here and handed to
+    // the DP below, which would otherwise look them up again.
+    let mut matches: Vec<Vec<(usize, ContractionMatch)>> = (0..n)
+        .map(|start| contractions.matches_at_indexed(word, start))
+        .collect();
     let mut inside_protected = vec![false; n];
-    let mut max_reach = vec![0usize; n];
-    for start in 0..n {
+    // The furthest end of any match starting before the current position.
+    let mut furthest_reach = 0usize;
+    for (start, here) in matches.iter().enumerate() {
         // A gated contraction pre-empted by a longer contraction starting earlier
         // and covering this position is never used, so it must not protect
         // anything: in `hea·the·nesse` the `the` (pos 3–5) covers the `e` of the
         // `e·n` at pos 5, so that `en` is never chosen and the overlapping `ness`
         // must stay free.
-        let preempted = (0..start).any(|s| max_reach[s] > start);
-        for m in contractions.matches_at(word, start) {
-            max_reach[start] = max_reach[start].max(start + m.consumed);
+        let preempted = furthest_reach > start;
+        for (_, m) in here {
+            furthest_reach = furthest_reach.max(start + m.consumed);
             if m.protect_span && !preempted {
                 let end = (start + m.consumed).min(n);
                 inside_protected[(start + 1)..end].fill(true);
@@ -367,9 +375,10 @@ fn encode_with_constraints(
     for pos in (0..n).rev() {
         // Best candidate so far: (total cells, path priority, consumed, cells, source).
         let mut best: Option<(usize, u16, usize, Vec<u8>, RuleId)> = None;
-        for (cells, consumed, priority, source) in candidate_moves(
+        for (cells, consumed, priority, source) in candidate_moves_from(
             word,
             pos,
+            std::mem::take(&mut matches[pos]),
             contractions,
             suppress_initial_ing,
             restricted_prefix_boundary,
@@ -423,6 +432,7 @@ fn encode_with_constraints(
 /// structural filters: an embedded §10.9 shortform, every §10.x contraction match
 /// (minus those a structural rule forbids), and the §4.1/§4.2 single-letter
 /// fallback. Each is `(cells, characters consumed, priority)`.
+#[cfg(test)]
 #[expect(
     clippy::too_many_arguments,
     reason = "DP candidate filtering keeps rule inputs explicit"
@@ -430,6 +440,44 @@ fn encode_with_constraints(
 fn candidate_moves(
     word: &[char],
     pos: usize,
+    contractions: &ContractionEngine,
+    suppress_initial_ing: bool,
+    restricted_prefix_boundary: bool,
+    inside_protected: &[bool],
+    seams: &[usize],
+    division: Option<WordDivision>,
+    first_line_has_upper_prefix: bool,
+    allow_longer_shortforms: bool,
+    relax_shortforms: bool,
+    suppress_whole_word_wordsign: bool,
+) -> Vec<(Vec<u8>, usize, u16, RuleId)> {
+    candidate_moves_from(
+        word,
+        pos,
+        contractions.matches_at_indexed(word, pos),
+        contractions,
+        suppress_initial_ing,
+        restricted_prefix_boundary,
+        inside_protected,
+        seams,
+        division,
+        first_line_has_upper_prefix,
+        allow_longer_shortforms,
+        relax_shortforms,
+        suppress_whole_word_wordsign,
+    )
+}
+
+/// [`candidate_moves`] given the contraction matches at `pos` (with their rule
+/// registration indices), which the caller has already looked up.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "DP candidate filtering keeps rule inputs explicit"
+)]
+fn candidate_moves_from(
+    word: &[char],
+    pos: usize,
+    matches: Vec<(usize, ContractionMatch)>,
     contractions: &ContractionEngine,
     suppress_initial_ing: bool,
     restricted_prefix_boundary: bool,
@@ -461,7 +509,7 @@ fn candidate_moves(
         moves.push((cells, len, 55, source_id(UebMoveSource::Anglicised)));
     }
     let protected_here = inside_protected[pos];
-    for (rule_index, m) in contractions.matches_at_indexed(word, pos) {
+    for (rule_index, m) in matches {
         // Korean rule 37: immediately after the Roman indicator, a lower
         // wordsign is written with alphabet/multi-letter groupsigns instead.
         // Reject only a contraction consuming the complete wordsign; inner

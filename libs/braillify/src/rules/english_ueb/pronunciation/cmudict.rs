@@ -71,6 +71,21 @@ pub fn is_recorded_word(word: &str) -> bool {
     variants(word).next().is_some()
 }
 
+/// How many recorded words end in `ending` with at least `min_head` letters
+/// before it — how productive an ending is in the dictionary.
+pub fn words_ending_with(ending: &str, min_head: usize) -> usize {
+    let mut previous = "";
+    LINE_STARTS
+        .iter()
+        .map(|start| line_at(*start).0)
+        .filter(|word| {
+            let new = *word != previous;
+            previous = word;
+            new && word.len() >= ending.len() + min_head && word.ends_with(ending)
+        })
+        .count()
+}
+
 /// Whether CMUdict records `lower` (a lowercase letter sequence) with at least
 /// one pronunciation that is *not* the concatenated letter names — i.e. the
 /// dictionary knows it as a word (`gist`, `zero`), not merely as an initialism
@@ -203,6 +218,17 @@ mod tests {
         // become = B IH0 K AH1 M — first vowel is unstressed IH0.
         let first_vowel = first.iter().find(|p| p.is_vowel()).unwrap();
         assert_eq!(first_vowel.stress, Some(0));
+    }
+
+    #[rstest::rstest]
+    #[case::productive_ending("genic", 2)]
+    #[case::no_such_ending("zzzq", 0)]
+    fn counts_words_by_ending(#[case] ending: &str, #[case] at_least: usize) {
+        let count = words_ending_with(ending, 3);
+        assert!(
+            count >= at_least && (at_least > 0 || count == 0),
+            "{ending}: {count}"
+        );
     }
 
     #[test]

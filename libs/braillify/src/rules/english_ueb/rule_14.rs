@@ -64,6 +64,9 @@ pub fn encode_with_code_switches(
     if has_quoted_accented_word(input) && !starts_numbered_entry(input) {
         return encode_quoted_accented_words(input, &mut encode_ueb);
     }
+    if let Some(clause) = french_clause(&chars) {
+        return encode_french_clause_switch(&chars, clause, &mut encode_ueb);
+    }
     if has_nemeth_span(input) {
         return encode_nemeth_spans(input, &mut encode_ueb);
     }
@@ -89,6 +92,194 @@ pub fn encode_with_code_switches(
         return encode_music(input, &mut encode_ueb);
     }
     None
+}
+
+/// §14.3.2: a clause of French printed inside English prose — a run between
+/// clause punctuation whose words are mostly not English and that carries a
+/// French accented letter, while the rest of the text reads as English.
+/// Returns the clause's char range: from its first letter through the clause
+/// punctuation that follows it.
+fn french_clause(chars: &[char]) -> Option<(usize, usize)> {
+    let visible = |c: char| crate::markup::typeform_of_mark(c).is_none();
+    let mut clauses = Vec::new();
+    let mut start = 0usize;
+    for (i, &c) in chars.iter().enumerate() {
+        let next_is_space = chars[i + 1..]
+            .iter()
+            .find(|n| visible(**n))
+            .is_none_or(|n| n.is_whitespace());
+        if matches!(c, ',' | ';' | ':') && next_is_space {
+            clauses.push((start, i + 1));
+            start = i + 1;
+        }
+    }
+    clauses.push((start, chars.len()));
+    let words_of = |range: (usize, usize)| -> Vec<String> {
+        chars[range.0..range.1]
+            .iter()
+            .filter(|c| visible(**c))
+            .collect::<String>()
+            .split(|c: char| !c.is_alphabetic() && c != '\'')
+            .filter(|w| !w.is_empty())
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let english = |word: &str| super::pronunciation::cmudict::is_recorded_word(word);
+    let at = clauses.iter().position(|&range| {
+        let words = words_of(range);
+        let foreign = words.iter().filter(|w| !english(w)).count();
+        words.len() >= 2
+            && words.iter().any(|w| w.chars().any(is_french_accented))
+            && foreign * 2 > words.len()
+            && chars[range.0..range.1].iter().all(|c| {
+                !visible(*c) || c.is_alphabetic() || matches!(c, ' ' | '\'' | '-' | ',' | ';' | ':')
+            })
+    })?;
+    let rest: Vec<String> = clauses
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != at)
+        .flat_map(|(_, range)| words_of(*range))
+        .collect();
+    let recorded = rest.iter().filter(|w| english(w)).count();
+    if rest
+        .iter()
+        .any(|w| w.chars().any(super::rule_13::is_foreign_letter))
+        || recorded < 2
+        || recorded * 2 < rest.len()
+    {
+        return None;
+    }
+    let (mut from, to) = clauses[at];
+    while from < to && !chars[from].is_alphabetic() {
+        from += 1;
+    }
+    Some((from, to))
+}
+
+/// Accented letters of French (CBFU, Code braille français uniformisé).
+fn is_french_accented(c: char) -> bool {
+    french_letter_cell(c).is_some()
+}
+
+/// CBFU letter signs for the French accented letters.
+fn french_letter_cell(c: char) -> Option<char> {
+    Some(match c {
+        'à' => '⠷',
+        'â' => '⠡',
+        'ç' => '⠯',
+        'è' => '⠮',
+        'é' => '⠿',
+        'ê' => '⠣',
+        'ë' => '⠫',
+        'î' => '⠩',
+        'ï' => '⠻',
+        'ô' => '⠹',
+        'ù' => '⠾',
+        'û' => '⠱',
+        'ü' => '⠳',
+        'œ' => '⠪',
+        _ => return None,
+    })
+}
+
+/// CBFU punctuation signs used inside a French clause.
+fn french_punctuation_cell(c: char) -> Option<char> {
+    Some(match c {
+        ' ' => '⠀',
+        ',' => '⠂',
+        ';' => '⠆',
+        ':' => '⠒',
+        '\'' => '⠄',
+        '-' => '⠤',
+        _ => return None,
+    })
+}
+
+/// CBFU text of a French clause. Capitals take ⠨; an emphasised clause (every
+/// letter carries a typeform) takes the CBFU emphasis signs — ⠸ before a single
+/// word, or ⠒⠸ before the first word and ⠸ before the last of several.
+fn encode_french_clause(chars: &[char]) -> Option<Vec<u8>> {
+    let letters: Vec<usize> = (0..chars.len())
+        .filter(|&i| chars[i].is_alphabetic())
+        .collect();
+    let emphasised = letters.iter().all(|&i| {
+        chars
+            .get(i + 1)
+            .is_some_and(|m| crate::markup::typeform_of_mark(*m).is_some())
+    });
+    let word_starts: Vec<usize> = letters
+        .iter()
+        .copied()
+        .filter(|&i| {
+            i == 0
+                || !chars[..i]
+                    .iter()
+                    .rev()
+                    .find(|c| crate::markup::typeform_of_mark(**c).is_none())
+                    .is_some_and(|p| p.is_alphabetic() || *p == '\'' || *p == '-')
+        })
+        .collect();
+    let mut out = Vec::new();
+    for (i, &c) in chars.iter().enumerate() {
+        if crate::markup::typeform_of_mark(c).is_some() {
+            continue;
+        }
+        if emphasised && let Some(pos) = word_starts.iter().position(|&s| s == i) {
+            if pos == 0 && word_starts.len() > 1 {
+                out.extend(cells("⠒⠸"));
+            } else if pos + 1 == word_starts.len() {
+                out.push(decode_unicode('⠸'));
+            }
+        }
+        if c.is_alphabetic() {
+            if c.is_uppercase() {
+                out.push(decode_unicode('⠨'));
+            }
+            let lower = c.to_lowercase().next()?;
+            match french_letter_cell(lower) {
+                Some(cell) => out.push(decode_unicode(cell)),
+                None if lower.is_ascii_lowercase() => {
+                    out.push(crate::english::encode_english(lower).ok()?);
+                }
+                None => return None,
+            }
+        } else {
+            out.push(decode_unicode(french_punctuation_cell(c)?));
+        }
+    }
+    Some(out)
+}
+
+/// §14.3.2 with §2.4.7: the French clause is a non-UEB passage (⠐⠷⠄ … ⠠⠐⠾).
+/// The English around it is encoded on its own, so a UEB typeform passage ends
+/// before the switch and opens again after it.
+fn encode_french_clause_switch(
+    chars: &[char],
+    (from, to): (usize, usize),
+    encode_ueb: &mut impl FnMut(&str) -> Option<Vec<u8>>,
+) -> Option<Vec<u8>> {
+    let before: String = chars[..from].iter().collect();
+    let after: String = chars[to..].iter().collect();
+    let mut out = Vec::new();
+    let before_text = before.trim_end();
+    if !before_text.is_empty() {
+        out.extend(encode_ueb(before_text)?);
+    }
+    if before_text.len() < before.len() {
+        out.push(decode_unicode('⠀'));
+    }
+    out.extend(cells("⠐⠷⠄"));
+    out.extend(encode_french_clause(&chars[from..to])?);
+    push_passage_close(&mut out);
+    let after_text = after.trim_start();
+    if after_text.len() < after.len() {
+        out.push(decode_unicode('⠀'));
+    }
+    if !after_text.is_empty() {
+        out.extend(encode_ueb(after_text)?);
+    }
+    Some(out)
 }
 
 fn cells(s: &str) -> Vec<u8> {
@@ -1355,6 +1546,46 @@ mod tests {
     fn enc_ueb_segment(segment: &str) -> Option<Vec<u8>> {
         let tokens = super::super::parser::parse_english(segment);
         super::super::engine::EnglishUebEngine::new().encode(&tokens, false)
+    }
+
+    /// §14.3.2: a French clause inside English prose is found by its accented
+    /// letters and non-English words; an English clause with one borrowed word
+    /// (`café`) or prose with no English around it is not a French clause.
+    #[rstest::rstest]
+    #[case::french_clause(
+        "He cried, je suis vraiment désolé, and fell.",
+        Some("je suis vraiment désolé,")
+    )]
+    #[case::french_clause_last(
+        "She sighed and said: c'est très difficile",
+        Some("c'est très difficile")
+    )]
+    #[case::borrowed_word("I went to the café, and ate cake.", None)]
+    #[case::single_word("He said désolé, and left the room.", None)]
+    #[case::no_english_around("je suis désolé, vraiment", None)]
+    fn finds_french_clauses(#[case] input: &str, #[case] clause: Option<&str>) {
+        let chars: Vec<char> = input.chars().collect();
+        let found =
+            french_clause(&chars).map(|(from, to)| chars[from..to].iter().collect::<String>());
+        assert_eq!(found.as_deref(), clause);
+    }
+
+    /// §2.4.7: the UEB italic passage ends before the switch to French braille
+    /// and opens again after it; the French clause takes its own CBFU emphasis.
+    #[rstest::rstest]
+    #[case::plain(
+        "He cried in despair, je suis vraiment désolé, and fell to his knees.",
+        "⠠⠓⠑⠀⠉⠗⠊⠫⠀⠔⠀⠙⠑⠎⠏⠁⠊⠗⠂⠀⠐⠷⠄⠚⠑⠀⠎⠥⠊⠎⠀⠧⠗⠁⠊⠍⠑⠝⠞⠀⠙⠿⠎⠕⠇⠿⠂⠠⠐⠾⠀⠯⠀⠋⠑⠇⠇⠀⠞⠕⠀⠦⠀⠅⠝⠑⠑⠎⠲"
+    )]
+    #[case::capital_and_apostrophe(
+        "She sighed and said: C'est très difficile",
+        "⠠⠩⠑⠀⠎⠊⠣⠫⠀⠯⠀⠎⠙⠒⠀⠐⠷⠄⠨⠉⠄⠑⠎⠞⠀⠞⠗⠮⠎⠀⠙⠊⠋⠋⠊⠉⠊⠇⠑⠠⠐⠾"
+    )]
+    fn encodes_french_clauses(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(
+            encode_with_code_switches(input, enc_ueb_segment),
+            Some(cells(expected))
+        );
     }
 
     /// §14.2.4 and §14.4.4-§14.4.6: code-switch indicators sit at the exact

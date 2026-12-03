@@ -116,7 +116,29 @@ pub(super) fn styled_single_word_is_foreign(chars: &[char]) -> bool {
     {
         return false;
     }
-    !super::super::pronunciation::cmudict::is_recorded_word(&word)
+    !super::super::pronunciation::cmudict::is_recorded_word(&word) && !is_english_compound(&word)
+}
+
+/// §13.1.2–13.1.3: an unrecorded styled word is foreign only in doubtful cases. A
+/// neoclassical formation built from English parts is not doubtful: a recorded
+/// word, the linking vowel `o` or `i`, and an ending shared by several recorded
+/// words (`ion` + `o` + `genic`, as in *photogenic*, *pathogenic*).
+pub(super) fn is_english_compound(word: &str) -> bool {
+    use super::super::pronunciation::cmudict::{is_recorded_word, words_ending_with};
+    const MIN_HEAD: usize = 3;
+    const MIN_ENDING: usize = 4;
+    const MIN_SHARING_WORDS: usize = 3;
+    if !word.chars().all(|c| c.is_ascii_lowercase()) {
+        return false;
+    }
+    (MIN_HEAD..word.len()).any(|split| {
+        let (head, rest) = word.split_at(split);
+        rest.strip_prefix(['o', 'i']).is_some_and(|ending| {
+            ending.len() >= MIN_ENDING
+                && is_recorded_word(head)
+                && words_ending_with(ending, MIN_HEAD) >= MIN_SHARING_WORDS
+        })
+    })
 }
 
 pub(super) fn starts_with_ch_not_pronounced_ch(word: &str) -> bool {
@@ -565,6 +587,15 @@ pub(super) fn styled_phrase_foreign_scope(
 mod tests {
     use super::super::test_support::{cells, enc};
     use super::*;
+
+    #[rstest::rstest]
+    #[case::linked_greek_ending("ionogenic", true)]
+    #[case::recorded_head_without_link("ionxyzab", false)]
+    #[case::japanese_name("yomiuri", false)]
+    #[case::french_word("oeil", false)]
+    fn recognises_english_compounds(#[case] word: &str, #[case] english: bool) {
+        assert_eq!(is_english_compound(word), english);
+    }
 
     #[rstest::rstest]
     #[case::italic_foreign_passage_en(

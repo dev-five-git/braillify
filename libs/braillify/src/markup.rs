@@ -186,16 +186,33 @@ pub(crate) fn lower(text: &str) -> Cow<'_, str> {
     }
 }
 
+/// 통일영어점자 §9 의 글자체 표지는 낱말·구간 단위로 적는다. 글자가 든 강조 구간 안의
+/// 문장 부호는 구간에 딸려 따로 표지를 받지 않으므로 표지를 붙이지 않는다(`*despair,
+/// and fell.*` 의 쉼표·마침표). 글자 없이 기호만 강조한 구간(`*9/11*`, `[!]{.bold}`)은
+/// 그 기호가 강조의 몸이므로 표지를 붙인다.
 fn english_form(atoms: &[&Atom]) -> String {
     let mut out = String::new();
-    for atom in atoms {
-        out.push(atom.ch);
-        if atom.ch != ' '
-            && atom.ch != '\n'
-            && let Some(form) = typeform(atom.styles)
-        {
-            out.push(mark_of(form));
+    let mut at = 0;
+    while at < atoms.len() {
+        let styles = atoms[at].styles;
+        let mut end = at;
+        while end < atoms.len() && atoms[end].styles == styles {
+            end += 1;
         }
+        let run = &atoms[at..end];
+        let has_letter = run.iter().any(|atom| atom.ch.is_alphabetic());
+        for atom in run {
+            out.push(atom.ch);
+            let punctuation = !atom.ch.is_alphanumeric() && !atom.ch.is_whitespace();
+            if atom.ch != ' '
+                && atom.ch != '\n'
+                && !(has_letter && punctuation)
+                && let Some(form) = typeform(atom.styles)
+            {
+                out.push(mark_of(form));
+            }
+        }
+        at = end;
     }
     out
 }
@@ -514,6 +531,8 @@ mod tests {
     // CommonMark: 낱말에 붙은 문장 부호는 `**` 로 감쌀 수 없으므로 span 으로 적는다.
     #[case::bold_symbol_span("Stop[!]{.bold} now", "Stop!<b> now")]
     #[case::italic_digits("*9/11* ON", "9<i>/<i>1<i>1<i> ON")]
+    // §9: 낱말 구간 안의 문장 부호는 구간에 딸리므로 표지를 받지 않는다.
+    #[case::passage_punctuation("*a, b.*", "a<i>, b<i>.")]
     #[case::bold_italic("***a***", "a<bi>")]
     #[case::underscore_italic("_ab_", "a<i>b<i>")]
     #[case::words_keep_spaces_plain("**a b**", "a<b> b<b>")]

@@ -50,6 +50,20 @@ pub trait ContractionRule: Send + Sync {
     fn try_match(&self, word: &[char], pos: usize) -> Option<ContractionMatch>;
 }
 
+/// The length in characters of `key` when `word` spells it starting at `pos`.
+/// Comparison stops at the first differing letter, so a table of keys can be
+/// tried at every position cheaply.
+pub(crate) fn key_at(word: &[char], pos: usize, key: &str) -> Option<usize> {
+    let mut len = 0;
+    for expected in key.chars() {
+        if word.get(pos + len) != Some(&expected) {
+            return None;
+        }
+        len += 1;
+    }
+    Some(len)
+}
+
 /// Longest-prefix match of `word[pos..]` against a PHF map of `&str -> cell`.
 pub fn match_longest(
     word: &[char],
@@ -59,12 +73,7 @@ pub fn match_longest(
 ) -> Option<ContractionMatch> {
     let mut best: Option<(usize, u8)> = None;
     for (key, &cell) in map.entries() {
-        let klen = key.chars().count();
-        if pos + klen <= word.len()
-            && key
-                .chars()
-                .zip(&word[pos..pos + klen])
-                .all(|(k, w)| k == *w)
+        if let Some(klen) = key_at(word, pos, key)
             && best.is_none_or(|(bl, _)| klen > bl)
         {
             best = Some((klen, cell));

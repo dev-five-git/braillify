@@ -76,12 +76,7 @@ impl ContractionRule for FinalGroupsignRule {
         }
         let mut best: Option<(usize, [u8; 2])> = None;
         for (key, &cells) in FINAL_GROUPSIGNS.entries() {
-            let klen = key.chars().count();
-            if pos + klen <= word.len()
-                && key
-                    .chars()
-                    .zip(&word[pos..pos + klen])
-                    .all(|(k, w)| k == *w)
+            if let Some(klen) = super::contraction::key_at(word, pos, key)
                 && !(*key == "ity" && ity_exception(word))
                 && !(*key == "ness" && ness_exception(word))
                 && best.is_none_or(|(bl, _)| klen > bl)

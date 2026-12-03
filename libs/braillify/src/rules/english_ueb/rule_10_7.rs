@@ -104,12 +104,7 @@ impl ContractionRule for InitialContractionRule {
     fn try_match(&self, word: &[char], pos: usize) -> Option<ContractionMatch> {
         let mut best: Option<(usize, [u8; 2])> = None;
         for (key, &cells) in INITIAL_CONTRACTIONS.entries() {
-            let klen = key.chars().count();
-            if pos + klen <= word.len()
-                && key
-                    .chars()
-                    .zip(&word[pos..pos + klen])
-                    .all(|(k, w)| k == *w)
+            if let Some(klen) = super::contraction::key_at(word, pos, key)
                 && best.is_none_or(|(bl, _)| klen > bl)
             {
                 best = Some((klen, cells));

@@ -5,44 +5,70 @@
 //! classifiers. UEB Grade-2 is base behaviour, so the ~3.5 MB table is compiled
 //! into every build.
 
-use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use super::{Phoneme, PronunciationProvider, parse_phoneme};
 
-/// Raw CMUdict data: `word PH PH …` per line, optional trailing `# comment`,
-/// `word(N)` for pronunciation variants.
-static CMUDICT: &str = include_str!("../../../../resources/cmudict.dict");
+/// CMUdict as `word phones` lines sorted by word, one line per pronunciation, with
+/// the variants of a word adjacent in the source order. `build.rs` writes it from
+/// `resources/cmudict.dict` (dropping comments and `(2)` variant markers).
+static CMUDICT: &str = include_str!(concat!(env!("OUT_DIR"), "/cmudict.sorted"));
 
-/// Parse one CMUdict line into `(word, phones)`: drop a trailing `# comment` and
-/// surrounding whitespace, strip a `(2)` variant marker so all variants share one
-/// key, and return `None` for a blank or comment-only line (no space-separated
-/// head) or an entry missing a word or phones.
-fn parse_cmudict_line(line: &str) -> Option<(&str, &str)> {
-    let line = line.split('#').next().unwrap_or(line).trim();
-    let (head, phones) = line.split_once(' ')?;
-    let word = head.split_once('(').map_or(head, |(w, _)| w);
-    let phones = phones.trim();
-    (!word.is_empty() && !phones.is_empty()).then_some((word, phones))
+/// Where each line of [`CMUDICT`] starts. Finding the line breaks is the only
+/// setup the lookup needs, far less than parsing every entry into a map.
+static LINE_STARTS: LazyLock<Vec<u32>> = LazyLock::new(|| {
+    std::iter::once(0)
+        .chain(
+            CMUDICT
+                .bytes()
+                .enumerate()
+                .filter(|(_, b)| *b == b'\n')
+                .map(|(at, _)| at as u32 + 1),
+        )
+        .filter(|start| (*start as usize) < CMUDICT.len())
+        .collect()
+});
+
+/// The word and the phones of the line starting at byte `start`.
+fn line_at(start: u32) -> (&'static str, &'static str) {
+    let rest = &CMUDICT[start as usize..];
+    let line = rest.split_once('\n').map_or(rest, |(line, _)| line);
+    line.split_once(' ').unwrap_or((line, ""))
 }
 
-/// word → its pronunciation strings, as zero-copy slices into [`CMUDICT`].
-static INDEX: LazyLock<HashMap<&'static str, Vec<&'static str>>> = LazyLock::new(|| {
-    let mut map: HashMap<&'static str, Vec<&'static str>> = HashMap::new();
-    for line in CMUDICT.lines() {
-        if let Some((word, phones)) = parse_cmudict_line(line) {
-            map.entry(word).or_default().push(phones);
+/// Whether the word of the line starting at byte `start` sorts before `word`,
+/// read straight from the text: the line's word ends at its first space.
+fn word_before(start: u32, word: &[u8]) -> bool {
+    let text = &CMUDICT.as_bytes()[start as usize..];
+    for (at, wanted) in word.iter().enumerate() {
+        match text.get(at) {
+            // The line's word ended first, so it is a prefix of `word`.
+            None | Some(b' ') => return true,
+            Some(found) if found != wanted => return found < wanted,
+            Some(_) => {}
         }
     }
-    map
-});
+    false
+}
+
+/// The recorded pronunciations of `word`, in dictionary order — found by binary
+/// search over the sorted lines.
+fn variants(word: &str) -> impl Iterator<Item = &'static str> {
+    let starts = &*LINE_STARTS;
+    let first = starts.partition_point(|start| word_before(*start, word.as_bytes()));
+    starts[first..]
+        .iter()
+        .map(|start| line_at(*start))
+        .take_while(move |(found, _)| *found == word)
+        .map(|(_, phones)| phones)
+}
 
 /// True iff `word` (lowercase) is recorded in CMUdict — a cheap membership test
 /// (no phoneme parsing). Used as a free-word oracle for morphological boundary
 /// detection: a `micro·film`-style combining-form compound is recognised only when
 /// the component after the combining form is itself a recorded word (§10.11).
 pub fn is_recorded_word(word: &str) -> bool {
-    INDEX.contains_key(word)
+    variants(word).next().is_some()
 }
 
 /// Whether CMUdict records `lower` (a lowercase letter sequence) with at least
@@ -61,14 +87,12 @@ pub fn has_word_pronunciation(lower: &[char]) -> bool {
         .copied()
         .collect();
     let key: String = lower.iter().collect();
-    INDEX.get(key.as_str()).is_some_and(|variants| {
-        variants.iter().any(|variant| {
-            let phones: Vec<&str> = variant
-                .split_whitespace()
-                .map(|phone| phone.trim_end_matches(['0', '1', '2']))
-                .collect();
-            phones.len() <= lower.len() * 2 && phones != expected
-        })
+    variants(&key).any(|variant| {
+        let phones: Vec<&str> = variant
+            .split_whitespace()
+            .map(|phone| phone.trim_end_matches(['0', '1', '2']))
+            .collect();
+        phones.len() <= lower.len() * 2 && phones != expected
     })
 }
 
@@ -128,24 +152,23 @@ pub fn has_unambiguous_letter_name_pronunciation(chars: &[char]) -> bool {
         .copied()
         .collect();
     let key: String = chars.iter().map(|ch| ch.to_ascii_lowercase()).collect();
-    INDEX.get(key.as_str()).is_some_and(|variants| {
-        let is_letter_name_variant = |variant: &&str| {
-            variant
-                .split_whitespace()
-                .map(|phone| phone.trim_end_matches(['0', '1', '2']))
-                .eq(expected.iter().copied())
-        };
-        !variants.is_empty()
-            && (variants.iter().all(is_letter_name_variant)
-                || (chars.len() == 2 && variants.iter().any(is_letter_name_variant)))
-    })
+    let variants: Vec<&str> = variants(&key).collect();
+    let is_letter_name_variant = |variant: &&str| {
+        variant
+            .split_whitespace()
+            .map(|phone| phone.trim_end_matches(['0', '1', '2']))
+            .eq(expected.iter().copied())
+    };
+    !variants.is_empty()
+        && (variants.iter().all(is_letter_name_variant)
+            || (chars.len() == 2 && variants.iter().any(is_letter_name_variant)))
 }
 
 /// Looks up ARPABET pronunciations from the embedded CMUdict.
 pub struct CmuDictProvider;
 
 impl CmuDictProvider {
-    /// Construct the provider (the dictionary is parsed lazily on first use).
+    /// Construct the provider (the dictionary needs no setup).
     pub fn new() -> Self {
         Self
     }
@@ -159,15 +182,9 @@ impl Default for CmuDictProvider {
 
 impl PronunciationProvider for CmuDictProvider {
     fn pronunciations(&self, word: &str) -> Vec<Vec<Phoneme>> {
-        INDEX
-            .get(word)
-            .map(|prons| {
-                prons
-                    .iter()
-                    .map(|s| s.split_whitespace().map(parse_phoneme).collect())
-                    .collect()
-            })
-            .unwrap_or_default()
+        variants(word)
+            .map(|s| s.split_whitespace().map(parse_phoneme).collect())
+            .collect()
     }
 }
 
@@ -213,24 +230,31 @@ mod tests {
         );
     }
 
+    /// The sorted text keeps every variant of a word together and in source
+    /// order, including words the source file lists out of order.
+    #[rstest::rstest]
+    #[case::variants_in_source_order("aalborg", &["AO1 L B AO0 R G", "AA1 L B AO0 R G"])]
+    #[case::source_out_of_order_first("sepulveda", &["S EY0 P UW0 L V EY1 D AH0"])]
+    #[case::source_out_of_order_second("stilted", &["S T IH1 L T IH0 D"])]
+    #[case::first_entry("'bout", &["B AW1 T"])]
+    #[case::unknown("zzqxwv", &[])]
+    #[case::empty("", &[])]
+    fn finds_every_variant(#[case] word: &str, #[case] expected: &[&str]) {
+        assert_eq!(variants(word).collect::<Vec<_>>(), expected);
+    }
+
     #[test]
-    fn parse_cmudict_line_handles_entries_variants_and_blanks() {
-        // A normal entry parses to (word, phones).
-        assert_eq!(
-            parse_cmudict_line("become B IH0 K AH1 M"),
-            Some(("become", "B IH0 K AH1 M"))
+    fn the_embedded_text_is_sorted() {
+        let words: Vec<&str> = CMUDICT
+            .lines()
+            .map(|line| line.split(' ').next().unwrap())
+            .collect();
+        assert!(
+            words
+                .windows(2)
+                .all(|pair| pair[0].as_bytes() <= pair[1].as_bytes())
         );
-        // A `(2)` variant collapses onto the base word.
-        assert_eq!(
-            parse_cmudict_line("become(2) B IY0 K AH1 M"),
-            Some(("become", "B IY0 K AH1 M"))
-        );
-        // Blank, whitespace-only, and comment-only lines have no head → None.
-        assert_eq!(parse_cmudict_line(""), None);
-        assert_eq!(parse_cmudict_line("   "), None);
-        assert_eq!(parse_cmudict_line("# comment only"), None);
-        // A head with no phones → None.
-        assert_eq!(parse_cmudict_line("word "), None);
+        assert!(!CMUDICT.contains('#') && !CMUDICT.contains('\r'));
     }
 
     #[rstest::rstest]

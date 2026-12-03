@@ -4,5 +4,5 @@ assertion_line: 304
 expression: rendered
 ---
 input  = "**bold text**"
-unicode = ok: "⠐⠔⠐⠔⠃⠕⠇⠙⠀⠞⠑⠭⠞⠐⠔⠐⠔"
-bytes   = ok: [16, 20, 16, 20, 3, 21, 7, 25, 0, 30, 17, 45, 30, 16, 20, 16, 20]
+unicode = ok: "⠘⠂⠃⠕⠇⠙⠀⠘⠂⠞⠑⠭⠞"
+bytes   = ok: [24, 2, 3, 21, 7, 25, 0, 24, 2, 30, 17, 45, 30]

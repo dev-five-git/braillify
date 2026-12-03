@@ -23,8 +23,8 @@
     "internal": "#d/#c",
     "expected": "602512609",
     "unicode": "⠼⠙⠌⠼⠉",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠋⠗⠁⠉⠦⠂⠼⠉⠐⠴⠦⠂⠼⠙⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠋⠗⠁⠉⠪⠼⠉⠻⠪⠼⠙⠻⠈⠲"
   },
   {
     "input": "3⅙",
@@ -41,8 +41,8 @@
     "internal": "#c#f/#a",
     "expected": "609601112601",
     "unicode": "⠼⠉⠼⠋⠌⠼⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠉⠸⠡⠴⠋⠗⠁⠉⠦⠂⠼⠁⠐⠴⠦⠂⠼⠋⠐⠴⠈⠎",
+    "jeomsarang": "⠲⠼⠉⠈⠳⠰⠋⠗⠁⠉⠪⠼⠁⠻⠪⠼⠋⠻⠈⠲"
   },
   {
     "input": "/",

@@ -5,8 +5,8 @@
     "internal": "^x",
     "expected": "2445",
     "unicode": "⠘⠭",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠸⠘⠭",
+    "jeomsarang": "⠴⠠⠋"
   },
   {
     "input": "♂",
@@ -14,8 +14,8 @@
     "internal": "^y",
     "expected": "2461",
     "unicode": "⠘⠽",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠸⠘⠽",
+    "jeomsarang": "⠴⠠⠍"
   },
   {
     "input": "Amy Florence SAMPSON ♀ 1881-1956",

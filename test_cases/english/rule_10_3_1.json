@@ -4,40 +4,40 @@
     "internal": "&",
     "expected": "47",
     "unicode": "⠯",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠯⠲",
+    "jeomsarang": "⠁⠝⠙"
   },
   {
     "input": "for",
     "internal": "=",
     "expected": "63",
     "unicode": "⠿",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠿⠲",
+    "jeomsarang": "⠋⠕⠗"
   },
   {
     "input": "of",
     "internal": "(",
     "expected": "55",
     "unicode": "⠷",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠷⠲",
+    "jeomsarang": "⠕⠋"
   },
   {
     "input": "the",
     "internal": "!",
     "expected": "46",
     "unicode": "⠮",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠮⠲",
+    "jeomsarang": "⠞⠓⠑"
   },
   {
     "input": "with",
     "internal": ")",
     "expected": "62",
     "unicode": "⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠾⠲",
+    "jeomsarang": "⠺⠊⠞⠓"
   },
   {
     "input": "afford",

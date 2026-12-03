@@ -64,6 +64,8 @@ interface TestEntry {
   expected?: string
   unicode?: string
   alternatives?: TestAlternative[]
+  world?: string
+  jeomsarang?: string
 }
 
 interface TestAlternative {
@@ -229,6 +231,30 @@ function runShardedIntegrityTests(dir: string, label: string) {
   })
 }
 
+/**
+ * Every fixture carries both competitor results, so the landing comparison
+ * covers all of them. The values are never checked against `unicode` here
+ * (AGENTS.md); only that `scripts/fetch-world.ts` and
+ * `scripts/fetch-jeomsarang-lib.ts` were run for the entry. An empty string is
+ * allowed: it records a translator that returned nothing or crashed.
+ */
+function runCompetitorCoverageTests(dir: string, label: string) {
+  const testFiles = loadTestCases(dir)
+
+  describe(`${label} competitor results`, () => {
+    for (const { file, entries } of testFiles) {
+      test(`${file} has world and jeomsarang on every entry`, () => {
+        const missing = entries.flatMap((entry, i) =>
+          (['world', 'jeomsarang'] as const)
+            .filter((field) => typeof entry[field] !== 'string')
+            .map((field) => `[${i}] ${field}`),
+        )
+        expect(missing).toEqual([])
+      })
+    }
+  })
+}
+
 runIntegrityTests('korean', 'Korean')
 runIntegrityTests('math', 'Math')
 runIntegrityTests('science', 'Science')
@@ -238,3 +264,16 @@ runShardedIntegrityTests('2025_corpus', 'NIKL 2025 corpus')
 runConversionTests('korean', 'Korean')
 runConversionTests('math', 'Math')
 runConversionTests('science', 'Science')
+for (const dir of [
+  'korean',
+  'math',
+  'science',
+  'english',
+  '2021_corpus',
+  '2022_corpus',
+  '2023_corpus',
+  '2024_corpus',
+  '2025_corpus',
+]) {
+  runCompetitorCoverageTests(dir, dir)
+}

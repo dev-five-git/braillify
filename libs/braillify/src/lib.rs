@@ -2560,6 +2560,37 @@ mod test {
         load_test_case_group("2025_corpus/sentence")
     }
 
+    /// 경쟁 점역기 결과를 정답과 비교하고, 랜딩 행에 실을 문자열을 정한다.
+    ///
+    /// 경쟁 점역기는 한글 모드만 제공하므로 ASCII 공백은 점자 빈칸으로 맞추고, 영문자로
+    /// 시작/끝나는 입력의 외곽 로마자표(⠴)/종료표(⠲) 는 양쪽에서 똑같이 뗀다
+    /// (`examples/three_way_bench.rs` 와 같은 기준). 빈 결과는 불일치다.
+    ///
+    /// 일치하면 정답과 같으므로 빈 문자열만 싣는다. 467,121문장 말뭉치의 행이
+    /// GitHub Pages 상한 안에 들도록 다를 때만 경쟁 결과를 싣는다.
+    fn competitor_row(value: &str, input: &str, answers: &[String]) -> (String, bool) {
+        let strip_outer = |braille: &str| -> String {
+            let mut out = braille;
+            if input.starts_with(|c: char| c.is_ascii_alphabetic()) {
+                out = out.strip_prefix('⠴').unwrap_or(out);
+            }
+            if input.ends_with(|c: char| c.is_ascii_alphabetic()) {
+                out = out.strip_suffix('⠲').unwrap_or(out);
+            }
+            out.to_string()
+        };
+        let value = value.replace(' ', "\u{2800}");
+        let matched = !value.is_empty()
+            && answers
+                .iter()
+                .any(|answer| strip_outer(answer) == strip_outer(&value));
+        if matched {
+            (String::new(), true)
+        } else {
+            (value, false)
+        }
+    }
+
     type TestStatusRow = (
         String,
         String,
@@ -2806,18 +2837,13 @@ mod test {
                 });
                 let context = record["context"].as_str().unwrap_or("");
                 let note = record["note"].as_str().unwrap_or("").to_string();
-                // Benchmark fixtures are evaluated only against their own Unicode
-                // reference. Competitor fields remain untouched in the source JSON
-                // and are intentionally excluded from pass/fail metrics.
-                let (world, jeomsarang) = if config.benchmark {
-                    (String::new(), String::new())
-                } else {
-                    (
-                        record["world"].as_str().unwrap_or("").to_string(),
-                        record["jeomsarang"].as_str().unwrap_or("").to_string(),
-                    )
-                };
-                if !config.benchmark {
+                // 경쟁 점역기 결과(`world`/`jeomsarang`)는 읽기 전용 비교 자료다. braillify 의
+                // pass/fail 에는 들어가지 않고 랜딩의 비교 집계에만 쓰인다. 말뭉치도 같다.
+                // LaTeX 변형은 경쟁 점역기가 읽지 못하므로 비교에서 뺀다.
+                let competitor_measured = note != "LaTeX";
+                let world = record["world"].as_str().unwrap_or("");
+                let jeomsarang = record["jeomsarang"].as_str().unwrap_or("");
+                if competitor_measured {
                     file_world_total += 1;
                     file_jeomsarang_total += 1;
                 }
@@ -2834,6 +2860,15 @@ mod test {
                     .collect::<Vec<_>>();
                 let expected_display = expected_forms.join(" / ");
                 let unicode_display = unicode_forms.join(" / ");
+                let (world, world_is_success) = competitor_row(world, input, &unicode_forms);
+                let (jeomsarang, jeomsarang_is_success) =
+                    competitor_row(jeomsarang, input, &unicode_forms);
+                if competitor_measured && !world_is_success {
+                    file_world_failed += 1;
+                }
+                if competitor_measured && !jeomsarang_is_success {
+                    file_jeomsarang_failed += 1;
+                }
                 // testcase JSON `context` 필드는 `EncodingMode` enum과 1:1 매핑.
                 // input만으로는 모호한 케이스(예: 영문자 "a"가 일반 영자인지 수학 변수인지)는
                 // testcase가 mode를 명시한다. 옛 한글(중세국어)은 input 안 옛 자모/한자가
@@ -2895,15 +2930,6 @@ mod test {
                                 ));
                             }
                         }
-                        let world_is_success = !world.is_empty() && unicode_forms.contains(&world);
-                        if !config.benchmark && !world_is_success {
-                            file_world_failed += 1;
-                        }
-                        let jeomsarang_is_success =
-                            !jeomsarang.is_empty() && unicode_forms.contains(&jeomsarang);
-                        if !config.benchmark && !jeomsarang_is_success {
-                            file_jeomsarang_failed += 1;
-                        }
 
                         test_status.push((
                             input.to_string(),
@@ -2933,16 +2959,6 @@ mod test {
                                 e.to_string(),
                                 unicode_display.clone(),
                             ));
-                        }
-
-                        let world_is_success = !world.is_empty() && unicode_forms.contains(&world);
-                        if !config.benchmark && !world_is_success {
-                            file_world_failed += 1;
-                        }
-                        let jeomsarang_is_success =
-                            !jeomsarang.is_empty() && unicode_forms.contains(&jeomsarang);
-                        if !config.benchmark && !jeomsarang_is_success {
-                            file_jeomsarang_failed += 1;
                         }
 
                         test_status.push((

@@ -5,8 +5,8 @@
     "internal": "^p",
     "expected": "2415",
     "unicode": "⠘⠏",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠘⠏",
+    "jeomsarang": "⠴⠘⠏"
   },
   {
     "input": "§",
@@ -14,8 +14,8 @@
     "internal": "^s",
     "expected": "2414",
     "unicode": "⠘⠎",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠘⠎",
+    "jeomsarang": "⠴⠘⠎"
   },
   {
     "input": "¶3",

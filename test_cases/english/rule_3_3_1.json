@@ -5,8 +5,8 @@
     "internal": "@,?",
     "expected": "83257",
     "unicode": "⠈⠠⠹",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠈⠠⠹",
+    "jeomsarang": "⠸⠢"
   },
   {
     "input": "‡",
@@ -14,8 +14,8 @@
     "internal": "@,]",
     "expected": "83259",
     "unicode": "⠈⠠⠻",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠈⠠⠻",
+    "jeomsarang": "⠸⠢⠢"
   },
   {
     "input": "*",
@@ -23,8 +23,8 @@
     "internal": "\"9",
     "expected": "1620",
     "unicode": "⠐⠔",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠐⠔",
+    "jeomsarang": "⠐⠔"
   },
   {
     "input": "M\\*A\\*S\\*H",

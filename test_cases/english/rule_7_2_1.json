@@ -5,8 +5,8 @@
     "internal": "-",
     "expected": "36",
     "unicode": "⠤",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠤",
+    "jeomsarang": "⠤"
   },
   {
     "input": "–",
@@ -14,8 +14,8 @@
     "internal": ",-",
     "expected": "3236",
     "unicode": "⠠⠤",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠤⠤",
+    "jeomsarang": "⠤"
   },
   {
     "input": "—",
@@ -24,8 +24,8 @@
     "internal": ",-",
     "expected": "3236",
     "unicode": "⠠⠤",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠤⠤",
+    "jeomsarang": "⠤"
   },
   {
     "input": "―",
@@ -34,8 +34,8 @@
     "internal": "\",-",
     "expected": "163236",
     "unicode": "⠐⠠⠤",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠤⠤",
+    "jeomsarang": "⠤⠤"
   },
   {
     "input": "_",
@@ -43,8 +43,8 @@
     "internal": ".-",
     "expected": "4036",
     "unicode": "⠨⠤",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠸⠤",
+    "jeomsarang": "⠸⠤"
   },
   {
     "input": "He sees it  —  feels it.",

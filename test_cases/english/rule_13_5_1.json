@@ -6,7 +6,7 @@
     "expected": "244822",
     "unicode": "⠘⠰⠖",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠈⠖"
   },
   {
     "input": "¿",
@@ -15,7 +15,7 @@
     "expected": "244838",
     "unicode": "⠘⠰⠦",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠈⠦"
   },
   {
     "input": "He walked past the great masses of the 𝑔𝑟𝑎𝑛𝑑𝑒𝑠 𝑒́𝑐𝑜𝑙𝑒𝑠.",

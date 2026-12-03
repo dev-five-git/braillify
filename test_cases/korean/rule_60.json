@@ -4,8 +4,8 @@
     "internal": "\"9",
     "expected": "1620",
     "unicode": "⠐⠔",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠐⠔",
+    "jeomsarang": "⠐⠔"
   },
   {
     "input": "※",
@@ -23,7 +23,7 @@
       }
     ],
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠐⠔"
   },
   {
     "input": "* 야애: 들에 낀 안개",

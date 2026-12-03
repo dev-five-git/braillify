@@ -7,7 +7,7 @@
     "expected": "4742216144474221614147422161",
     "unicode": "⠯⠪⠕⠽⠬⠯⠪⠕⠽⠩⠯⠪⠕⠽",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠀⠀\n⠀⠀⠀"
   },
   {
     "input": " ⎔\n⎔ ⎔",
@@ -17,7 +17,7 @@
     "expected": "4721426144472142614147214261",
     "unicode": "⠯⠕⠪⠽⠬⠯⠕⠪⠽⠩⠯⠕⠪⠽",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠀⠀\n⠀⠀⠀"
   },
   {
     "input": "   ⬡ ⬡\n⬡ ⬡",
@@ -27,7 +27,7 @@
     "expected": "4742216147422161444742216147422161",
     "unicode": "⠯⠪⠕⠽⠯⠪⠕⠽⠬⠯⠪⠕⠽⠯⠪⠕⠽",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠀⠀⠀⠀⠀⠀\n⠀⠀⠀"
   },
   {
     "input": " ⬡\n⬡\n ⬡",
@@ -46,6 +46,6 @@
       }
     ],
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠀⠀\n⠀\n⠀⠀"
   }
 ]

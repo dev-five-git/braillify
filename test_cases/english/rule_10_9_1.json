@@ -4,16 +4,16 @@
     "internal": "?yf",
     "expected": "576111",
     "unicode": "⠹⠽⠋",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠹⠽⠋⠲",
+    "jeomsarang": "⠞⠓⠽⠎⠑⠇⠋"
   },
   {
     "input": "below",
     "internal": "2l",
     "expected": "67",
     "unicode": "⠆⠇",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠆⠇⠲",
+    "jeomsarang": "⠃⠑⠇⠕⠺"
   },
   {
     "input": "You should receive your letter tomorrow afternoon.",

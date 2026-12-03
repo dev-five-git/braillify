@@ -21,8 +21,8 @@
     "expected": "52321243434",
     "unicode": "⠴⠠⠁⠘⠢⠢",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠁⠈⠢⠦⠂⠢⠢⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠁⠈⠢⠪⠰⠖⠢⠻⠈⠲"
   },
   {
     "input": "B₆",
@@ -38,8 +38,8 @@
     "expected": "52323486011",
     "unicode": "⠴⠠⠃⠰⠼⠋",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠃⠸⠤⠼⠋⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠃⠈⠸⠼⠋⠈⠲"
   },
   {
     "input": "10,000㎡는 1㏊이다.",

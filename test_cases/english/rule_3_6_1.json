@@ -5,8 +5,8 @@
     "internal": "@5",
     "expected": "834",
     "unicode": "⠈⠢",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠈⠢",
+    "jeomsarang": "⠈⠢"
   },
   {
     "input": "My favourite pets are my dog^ my cat ^ my hamster.  My job ^ to feed them.",

@@ -18,6 +18,30 @@ internal static class Btl
     private static extern int BrailleTransBrailleToUnicodeBraille(
         byte[] braille, StringBuilder output, int outputSize);
 
+    /// <summary>
+    /// Undo the batch file escaping (<c>\\</c> for a backslash, <c>\n</c> for a
+    /// newline) left to right, so a LaTeX command such as <c>\neq</c> stays intact.
+    /// </summary>
+    private static string Unescape(string line)
+    {
+        var text = new StringBuilder(line.Length);
+        for (var i = 0; i < line.Length; i++)
+        {
+            if (line[i] == '\\' && i + 1 < line.Length)
+            {
+                var next = line[i + 1];
+                if (next == 'n' || next == '\\')
+                {
+                    text.Append(next == 'n' ? '\n' : '\\');
+                    i++;
+                    continue;
+                }
+            }
+            text.Append(line[i]);
+        }
+        return text.ToString();
+    }
+
     private static int Main(string[] args)
     {
         if (args.Length < 4)
@@ -47,7 +71,7 @@ internal static class Btl
             string line;
             while ((line = reader.ReadLine()) != null)
             {
-                var input = line.Replace("\\n", "\n").Replace("\\\\", "\\");
+                var input = Unescape(line);
                 Array.Clear(buffer, 0, buffer.Length);
                 var produced = BrailleTransStringToBrailleWithOption(
                     input, buffer, buffer.Length, gradeMode, ruleVersion);

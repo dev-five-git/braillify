@@ -21,8 +21,8 @@
     "expected": "614018186026",
     "unicode": "⠽⠨⠒⠒⠼⠚",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠽ ⠸⠡⠝⠑⠟ ⠼⠚⠈⠎",
+    "jeomsarang": "⠈⠲⠽⠀⠈⠳⠝⠑⠟⠀⠼⠚⠈⠲"
   },
   {
     "input": ">",
@@ -46,8 +46,8 @@
     "expected": "134343",
     "unicode": "⠁⠢⠢⠃",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁ ⠈⠜ ⠰⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠁⠀⠢⠢⠀⠃⠈⠲"
   },
   {
     "input": "≯",
@@ -96,8 +96,8 @@
     "expected": "4520206026",
     "unicode": "⠭⠔⠔⠼⠚",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠭ ⠔⠔ ⠼⠚⠈⠎",
+    "jeomsarang": "⠈⠲⠭⠀⠈⠣⠀⠼⠚⠈⠲"
   },
   {
     "input": "-1<x<3",
@@ -113,8 +113,8 @@
     "expected": "206012020452020609",
     "unicode": "⠔⠼⠁⠔⠔⠭⠔⠔⠼⠉",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠤⠼⠁ ⠔⠔ ⠴⠭ ⠔⠔ ⠼⠉⠈⠎",
+    "jeomsarang": "⠈⠲⠤⠼⠁⠀⠈⠣⠀⠭⠀⠈⠣⠀⠼⠉⠈⠲"
   },
   {
     "input": "-5<x<-2",
@@ -130,8 +130,8 @@
     "internal": "9#e99x999#b",
     "expected": "206017202045202020603",
     "unicode": "⠔⠼⠑⠔⠔⠭⠔⠔⠔⠼⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠤⠼⠑ ⠔⠔ ⠴⠭ ⠔⠔ ⠤⠼⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠤⠼⠑⠀⠈⠣⠀⠭⠀⠈⠣⠀⠤⠼⠃⠈⠲"
   },
   {
     "input": "≮",
@@ -188,8 +188,8 @@
     "expected": "4550506017",
     "unicode": "⠭⠲⠲⠼⠑",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠭ ⠸⠡⠛⠑⠟ ⠼⠑⠈⠎",
+    "jeomsarang": "⠈⠲⠭⠀⠈⠳⠛⠑⠟⠀⠼⠑⠈⠲"
   },
   {
     "input": "≱",
@@ -246,8 +246,8 @@
     "expected": "4522226026",
     "unicode": "⠭⠖⠖⠼⠚",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠭ ⠸⠡⠇⠑⠟ ⠼⠚⠈⠎",
+    "jeomsarang": "⠈⠲⠭⠀⠈⠳⠇⠑⠟⠀⠼⠚⠈⠲"
   },
   {
     "input": "-1≤sinx≤1",
@@ -263,8 +263,8 @@
     "expected": "2060122222214452222601",
     "unicode": "⠔⠼⠁⠖⠖⠖⠎⠭⠖⠖⠼⠁",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠤⠼⠁ ⠸⠡⠴⠇⠑⠟ ⠸⠡⠎⠔ ⠰⠭ ⠸⠡⠇⠑⠟ ⠼⠁⠈⠎",
+    "jeomsarang": "⠈⠲⠤⠼⠁⠀⠈⠳⠇⠑⠟⠀⠈⠳⠎⠊⠝⠀⠭⠀⠈⠳⠇⠑⠟⠀⠼⠁⠈⠲"
   },
   {
     "input": "≰",

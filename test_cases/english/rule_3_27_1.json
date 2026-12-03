@@ -5,8 +5,8 @@
     "internal": "@.<",
     "expected": "84035",
     "unicode": "⠈⠨⠣",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠦⠆⠴⠕⠏⠢ ⠰⠞⠝⠰⠴",
+    "jeomsarang": "⠠⠶⠕⠏⠑⠝⠀⠞⠝⠶⠄"
   },
   {
     "input": "[close tn]",
@@ -14,8 +14,8 @@
     "internal": "@.>",
     "expected": "84028",
     "unicode": "⠈⠨⠜",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠦⠆⠴⠉⠇⠕⠎⠑ ⠰⠞⠝⠰⠴",
+    "jeomsarang": "⠠⠶⠉⠇⠕⠎⠑⠀⠞⠝⠶⠄"
   },
   {
     "input": "an examination of the tabular information will [open tn]Text continues on page 78.[close tn]",

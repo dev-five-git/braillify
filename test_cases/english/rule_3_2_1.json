@@ -15,8 +15,8 @@
         "unicode": "⠰⠳⠕"
       }
     ],
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠒⠕",
+    "jeomsarang": "⠒⠕"
   },
   {
     "input": "←",
@@ -34,8 +34,8 @@
         "unicode": "⠰⠳⠪"
       }
     ],
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠪⠒",
+    "jeomsarang": "⠪⠒"
   },
   {
     "input": "↑",
@@ -53,8 +53,8 @@
         "unicode": "⠰⠳⠬"
       }
     ],
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠰⠒⠕",
+    "jeomsarang": "⠰⠒⠕"
   },
   {
     "input": "Road signs of → and ← mark detours.",
@@ -89,7 +89,7 @@
       }
     ],
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠘⠒⠕"
   },
   {
     "input": "The ENTER key is the one with ↵ on it.",

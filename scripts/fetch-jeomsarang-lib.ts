@@ -5,15 +5,19 @@
  * BrailleTransLibrary-*.zip 을 쓰면 GUI 없이 같은 엔진으로 점역할 수 있다.
  *
  * 동작:
- *  1. 저장소 루트의 BrailleTransLibrary-*.zip 을 작업 폴더에 푼다.
+ *  1. BrailleTransLibrary-*.zip (JEOMSARANG_ARCHIVE, 없으면 저장소 루트) 을 작업
+ *     폴더에 푼다.
  *  2. scripts/jeomsarang-lib/btl.cs 를 x86 으로 컴파일한다 (.NET Framework csc).
- *  3. test_cases 의 각 JSON 을 순회하며 `jeomsarang` 을 채운다.
+ *  3. test_cases 의 각 JSON 을 순회하며 비어 있는 `jeomsarang` 만 채운다. 이미
+ *     수집한 값은 절대 다시 쓰지 않는다 (AGENTS.md — 경쟁사 필드는 원본 보존).
+ *     LaTeX 변형도 묵자 그대로 점역한다. 정답률 벤치마크는 LaTeX 를 따로 뺀다.
  *
  * DLL 이 32비트이므로 Windows + .NET Framework csc.exe 가 필요하다.
  *
  * Usage:
  *   bun run scripts/fetch-jeomsarang-lib.ts
  *   FETCH_JEOMSARANG_DIR=korean,math bun run scripts/fetch-jeomsarang-lib.ts
+ *   JEOMSARANG_ARCHIVE=C:/path/BrailleTransLibrary-20260410.zip bun run scripts/fetch-jeomsarang-lib.ts
  */
 
 import { spawnSync } from 'node:child_process'
@@ -42,13 +46,27 @@ interface TestCaseEntry {
   jeomsarang?: string
 }
 
-function prepareLibrary(): string {
-  const archive = readdirSync(ROOT).find((name) =>
-    /^BrailleTransLibrary.*\.zip$/.test(name),
-  )
-  if (!archive) {
-    throw new Error('BrailleTransLibrary-*.zip not found in repository root')
+function findArchive(): string {
+  const configured = process.env.JEOMSARANG_ARCHIVE
+  if (configured) {
+    if (!existsSync(configured)) {
+      throw new Error(`JEOMSARANG_ARCHIVE does not exist: ${configured}`)
+    }
+    return configured
   }
+  const name = readdirSync(ROOT).find((file) =>
+    /^BrailleTransLibrary.*\.zip$/.test(file),
+  )
+  if (!name) {
+    throw new Error(
+      'BrailleTransLibrary-*.zip not found: set JEOMSARANG_ARCHIVE or put it in the repository root',
+    )
+  }
+  return join(ROOT, name)
+}
+
+function prepareLibrary(): string {
+  const archive = findArchive()
   if (!existsSync(LIBRARY_DIRECTORY)) {
     mkdirSync(WORK_DIRECTORY, { recursive: true })
     const unzip = spawnSync(
@@ -56,7 +74,7 @@ function prepareLibrary(): string {
       [
         '-NoProfile',
         '-Command',
-        `Expand-Archive -LiteralPath '${join(ROOT, archive)}' -DestinationPath '${WORK_DIRECTORY}' -Force`,
+        `Expand-Archive -LiteralPath '${archive}' -DestinationPath '${WORK_DIRECTORY}' -Force`,
       ],
       { encoding: 'utf8' },
     )
@@ -142,6 +160,7 @@ function main(): void {
       .sort()
     let translated = 0
     let skipped = 0
+    let preserved = 0
     let crashes = 0
     for (const file of files) {
       const entries = JSON.parse(
@@ -150,8 +169,12 @@ function main(): void {
       const indices: number[] = []
       for (let i = 0; i < entries.length; i++) {
         const entry = entries[i]
-        if (entry.note === 'LaTeX' || !entry.input?.trim()) {
+        if (!entry.input?.trim()) {
           skipped++
+          continue
+        }
+        if (entry.jeomsarang) {
+          preserved++
           continue
         }
         indices.push(i)
@@ -178,7 +201,7 @@ function main(): void {
       )
     }
     console.log(
-      `${directory}: ${translated} translated, ${skipped} skipped (LaTeX/empty), ${crashes} crashed`,
+      `${directory}: ${translated} translated, ${preserved} preserved, ${skipped} skipped (empty), ${crashes} crashed`,
     )
   }
 }

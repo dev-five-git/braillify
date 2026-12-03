@@ -7,7 +7,7 @@
     "expected": "24409",
     "unicode": "⠘⠨⠉",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠀"
   },
   {
     "input": "˧",
@@ -17,7 +17,7 @@
     "expected": "244018",
     "unicode": "⠘⠨⠒",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠀"
   },
   {
     "input": "˨",
@@ -27,6 +27,6 @@
     "expected": "244036",
     "unicode": "⠘⠨⠤",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠀"
   }
 ]

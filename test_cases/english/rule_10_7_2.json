@@ -4,40 +4,40 @@
     "internal": "^u",
     "expected": "2437",
     "unicode": "⠘⠥",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠘⠥⠲",
+    "jeomsarang": "⠥⠏⠕⠝"
   },
   {
     "input": "these",
     "internal": "^!",
     "expected": "2446",
     "unicode": "⠘⠮",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠘⠮⠲",
+    "jeomsarang": "⠞⠓⠑⠎⠑"
   },
   {
     "input": "those",
     "internal": "^?",
     "expected": "2457",
     "unicode": "⠘⠹",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠘⠹⠲",
+    "jeomsarang": "⠞⠓⠕⠎⠑"
   },
   {
     "input": "whose",
     "internal": "^:",
     "expected": "2449",
     "unicode": "⠘⠱",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠘⠱⠲",
+    "jeomsarang": "⠺⠓⠕⠎⠑"
   },
   {
     "input": "there",
     "internal": "\"!",
     "expected": "1646",
     "unicode": "⠐⠮",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠐⠮⠲",
+    "jeomsarang": "⠞⠓⠑⠗⠑"
   },
   {
     "input": "hereupon",

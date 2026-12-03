@@ -4,24 +4,24 @@
     "internal": "^c",
     "expected": "249",
     "unicode": "⠘⠉",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠘⠉",
+    "jeomsarang": "⠴⠘⠉"
   },
   {
     "input": "®",
     "internal": "^r",
     "expected": "2423",
     "unicode": "⠘⠗",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠘⠗",
+    "jeomsarang": "⠴⠘⠗"
   },
   {
     "input": "™",
     "internal": "^t",
     "expected": "2430",
     "unicode": "⠘⠞",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠘⠞",
+    "jeomsarang": "⠴⠘⠞"
   },
   {
     "input": "Copyright © 2009",

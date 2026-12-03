@@ -5,8 +5,8 @@
     "internal": "#*",
     "expected": "6033",
     "unicode": "⠼⠡",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠼⠡",
+    "jeomsarang": "⠡"
   },
   {
     "input": "♭",
@@ -14,8 +14,8 @@
     "internal": "#<",
     "expected": "6035",
     "unicode": "⠼⠣",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠼⠣",
+    "jeomsarang": "⠣"
   },
   {
     "input": "♯",
@@ -23,8 +23,8 @@
     "internal": "#%",
     "expected": "6041",
     "unicode": "⠼⠩",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠼⠩",
+    "jeomsarang": "⠩"
   },
   {
     "input": "B♭ trumpet",

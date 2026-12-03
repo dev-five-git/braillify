@@ -14,8 +14,8 @@
     "internal": "6s",
     "expected": "2214",
     "unicode": "⠖⠎",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠔⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠊⠝⠈⠲"
   },
   {
     "input": "cos",
@@ -32,8 +32,8 @@
     "internal": "6c",
     "expected": "229",
     "unicode": "⠖⠉",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠉⠕⠎⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠉⠕⠎⠈⠲"
   },
   {
     "input": "tan",
@@ -50,8 +50,8 @@
     "internal": "6t",
     "expected": "2230",
     "unicode": "⠖⠞",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠞⠁⠝⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠞⠁⠝⠈⠲"
   },
   {
     "input": "csc",
@@ -68,8 +68,8 @@
     "internal": "6<",
     "expected": "2235",
     "unicode": "⠖⠣",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠉⠎⠉⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠉⠎⠉⠈⠲"
   },
   {
     "input": "cosec",
@@ -95,8 +95,8 @@
     "internal": "6-",
     "expected": "2236",
     "unicode": "⠖⠤",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠑⠉⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠑⠉⠈⠲"
   },
   {
     "input": "cot",
@@ -113,8 +113,8 @@
     "internal": "6\\",
     "expected": "2251",
     "unicode": "⠖⠳",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠉⠕⠞⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠉⠕⠞⠈⠲"
   },
   {
     "input": "sin3x",
@@ -131,8 +131,8 @@
     "internal": "6s(#cx)",
     "expected": "2214556094562",
     "unicode": "⠖⠎⠷⠼⠉⠭⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠔ ⠼⠉⠭⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠊⠝⠀⠼⠉⠭⠈⠲"
   },
   {
     "input": "sinxy",
@@ -149,8 +149,8 @@
     "internal": "6s(xy)",
     "expected": "221455456162",
     "unicode": "⠖⠎⠷⠭⠽⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠔ ⠭⠽⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠊⠝⠀⠭⠽⠈⠲"
   },
   {
     "input": "$\\sin\\frac{x}{6}$",
@@ -176,8 +176,8 @@
     "internal": "#b6cx",
     "expected": "60322945",
     "unicode": "⠼⠃⠖⠉⠭",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠃⠸⠡⠴⠉⠕⠎ ⠰⠭⠈⠎",
+    "jeomsarang": "⠲⠼⠃⠈⠳⠰⠉⠕⠎⠀⠭⠈⠲"
   },
   {
     "input": "sin²x+cos²x=1",
@@ -194,8 +194,8 @@
     "internal": "6s^#bx56c^#bx33#a",
     "expected": "221424603453422924603451818601",
     "unicode": "⠖⠎⠘⠼⠃⠭⠢⠖⠉⠘⠼⠃⠭⠒⠒⠼⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠔⠈⠢⠼⠃⠭⠐⠖⠸⠡⠉⠕⠎⠈⠢⠼⠃⠭⠒⠒⠼⠁⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠊⠝⠈⠢⠼⠃⠭⠀⠰⠖⠈⠳⠉⠕⠎⠈⠢⠼⠃⠭⠐⠶⠼⠁⠈⠲"
   },
   {
     "input": "sin³x",
@@ -212,8 +212,8 @@
     "internal": "6s^#cx",
     "expected": "22142460945",
     "unicode": "⠖⠎⠘⠼⠉⠭",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠔⠈⠢⠼⠉⠭⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠊⠝⠈⠢⠼⠉⠭⠈⠲"
   },
   {
     "input": "sinx³",
@@ -230,7 +230,7 @@
     "internal": "6sx^#c",
     "expected": "22144524609",
     "unicode": "⠖⠎⠭⠘⠼⠉",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠔ ⠰⠭⠈⠢⠼⠉⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠊⠝⠀⠭⠈⠢⠼⠉⠈⠲"
   }
 ]

@@ -5,8 +5,8 @@
     "internal": "@a",
     "expected": "81",
     "unicode": "⠈⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠈⠁",
+    "jeomsarang": "⠈⠁"
   },
   {
     "input": "FLASH@lightning.net",

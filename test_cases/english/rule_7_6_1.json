@@ -5,8 +5,8 @@
     "internal": ",8",
     "expected": "3238",
     "unicode": "⠠⠦",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠠⠦",
+    "jeomsarang": "⠠⠦"
   },
   {
     "input": "«",
@@ -15,7 +15,7 @@
     "expected": "5638",
     "unicode": "⠸⠦",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠓"
   },
   {
     "input": "»",
@@ -24,7 +24,7 @@
     "expected": "5652",
     "unicode": "⠸⠴",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠴"
   },
   {
     "input": "\"",
@@ -42,8 +42,8 @@
         "unicode": "⠰⠠⠶"
       }
     ],
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠦",
+    "jeomsarang": "⠘⠴"
   },
   {
     "input": "'",
@@ -51,8 +51,8 @@
     "internal": "'",
     "expected": "4",
     "unicode": "⠄",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠄",
+    "jeomsarang": "⠠⠦"
   },
   {
     "input": "“Why is that?” he asked.",

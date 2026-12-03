@@ -7,7 +7,7 @@
     "expected": "46",
     "unicode": "⠮",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠮"
   },
   {
     "input": "“",
@@ -25,8 +25,8 @@
         "unicode": "⠘⠦"
       }
     ],
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠦",
+    "jeomsarang": "⠦"
   },
   {
     "input": "”",
@@ -44,8 +44,8 @@
         "unicode": "⠘⠴"
       }
     ],
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠦",
+    "jeomsarang": "⠴"
   },
   {
     "input": "∥",
@@ -55,7 +55,7 @@
     "expected": "607",
     "unicode": "⠼⠇",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠰⠆"
   },
   {
     "input": "∞",
@@ -65,7 +65,7 @@
     "expected": "6063",
     "unicode": "⠼⠿",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠿"
   },
   {
     "input": "⟂",
@@ -75,7 +75,7 @@
     "expected": "6036",
     "unicode": "⠼⠤",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠀"
   },
   {
     "input": "⦀",
@@ -85,7 +85,7 @@
     "expected": "60567",
     "unicode": "⠼⠸⠇",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠳⠳⠳"
   },
   {
     "input": "⊾",
@@ -95,7 +95,7 @@
     "expected": "605642",
     "unicode": "⠼⠸⠪",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠹⠠⠗"
   },
   {
     "input": "’",
@@ -113,8 +113,8 @@
         "unicode": "⠠⠴"
       }
     ],
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠄",
+    "jeomsarang": "⠴⠄"
   },
   {
     "input": "∂",
@@ -124,7 +124,7 @@
     "expected": "825",
     "unicode": "⠈⠙",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠫"
   },
   {
     "input": "∅",
@@ -134,7 +134,7 @@
     "expected": "826",
     "unicode": "⠈⠚",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠈⠋"
   },
   {
     "input": "∮",
@@ -144,7 +144,7 @@
     "expected": "846",
     "unicode": "⠈⠮",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠾"
   },
   {
     "input": "¬",
@@ -154,7 +154,7 @@
     "expected": "857",
     "unicode": "⠈⠹",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠈⠒"
   },
   {
     "input": "∨",
@@ -164,7 +164,7 @@
     "expected": "822",
     "unicode": "⠈⠖",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠼"
   },
   {
     "input": "∧",
@@ -174,7 +174,7 @@
     "expected": "838",
     "unicode": "⠈⠦",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠹"
   },
   {
     "input": "∵",
@@ -184,7 +184,7 @@
     "expected": "812",
     "unicode": "⠈⠌",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠡⠁"
   },
   {
     "input": "∋",
@@ -194,7 +194,7 @@
     "expected": "82417",
     "unicode": "⠈⠘⠑",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠲"
   },
   {
     "input": "⊲",
@@ -204,7 +204,7 @@
     "expected": "85635",
     "unicode": "⠈⠸⠣",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠣"
   },
   {
     "input": "⊣",
@@ -214,7 +214,7 @@
     "expected": "85618",
     "unicode": "⠈⠸⠒",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠒⠇"
   },
   {
     "input": "⊳",
@@ -224,7 +224,7 @@
     "expected": "85628",
     "unicode": "⠈⠸⠜",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠜"
   },
   {
     "input": "∀",
@@ -234,7 +234,7 @@
     "expected": "241",
     "unicode": "⠘⠁",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠨⠄"
   },
   {
     "input": "∇",
@@ -244,7 +244,7 @@
     "expected": "2425",
     "unicode": "⠘⠙",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠩"
   },
   {
     "input": "∈",
@@ -254,7 +254,7 @@
     "expected": "2417",
     "unicode": "⠘⠑",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠖"
   },
   {
     "input": "⊂",
@@ -264,7 +264,7 @@
     "expected": "2435",
     "unicode": "⠘⠣",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠖⠂"
   },
   {
     "input": "∃",
@@ -274,7 +274,7 @@
     "expected": "2434",
     "unicode": "⠘⠢",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠨⠢"
   },
   {
     "input": "≈",
@@ -284,7 +284,7 @@
     "expected": "2420",
     "unicode": "⠘⠔",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠐⠤⠐⠤"
   },
   {
     "input": "⊃",
@@ -294,7 +294,7 @@
     "expected": "2428",
     "unicode": "⠘⠜",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠐⠲"
   },
   {
     "input": "⊨",
@@ -304,7 +304,7 @@
     "expected": "245618",
     "unicode": "⠘⠸⠒",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠒⠒"
   },
   {
     "input": "⇌",
@@ -314,7 +314,7 @@
     "expected": "245654",
     "unicode": "⠘⠸⠶",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠀"
   },
   {
     "input": "≏",
@@ -324,7 +324,7 @@
     "expected": "241654",
     "unicode": "⠘⠐⠶",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠀"
   },
   {
     "input": "≡",
@@ -334,7 +334,7 @@
     "expected": "5663",
     "unicode": "⠸⠿",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠶⠶"
   },
   {
     "input": "∠",
@@ -344,7 +344,7 @@
     "expected": "5642",
     "unicode": "⠸⠪",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠹"
   },
   {
     "input": "⊦",
@@ -354,7 +354,7 @@
     "expected": "5618",
     "unicode": "⠸⠒",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠒"
   },
   {
     "input": "±",
@@ -364,7 +364,7 @@
     "expected": "5622",
     "unicode": "⠸⠖",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠢⠔"
   },
   {
     "input": "≃",
@@ -374,7 +374,7 @@
     "expected": "5620",
     "unicode": "⠸⠔",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠐⠤⠒"
   },
   {
     "input": "∓",
@@ -384,7 +384,7 @@
     "expected": "5636",
     "unicode": "⠸⠤",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠔⠢"
   },
   {
     "input": "≤",
@@ -393,8 +393,8 @@
     "internal": "_@<",
     "expected": "56835",
     "unicode": "⠸⠈⠣",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠖⠖",
+    "jeomsarang": "⠖⠖"
   },
   {
     "input": "≥",
@@ -403,8 +403,8 @@
     "internal": "_@>",
     "expected": "56828",
     "unicode": "⠸⠈⠜",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠲⠲",
+    "jeomsarang": "⠲⠲"
   },
   {
     "input": "⊆",
@@ -414,7 +414,7 @@
     "expected": "562435",
     "unicode": "⠸⠘⠣",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠖⠂"
   },
   {
     "input": "⊇",
@@ -424,7 +424,7 @@
     "expected": "562428",
     "unicode": "⠸⠘⠜",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠐⠲"
   },
   {
     "input": "⊴",
@@ -434,7 +434,7 @@
     "expected": "565635",
     "unicode": "⠸⠸⠣",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠣⠒"
   },
   {
     "input": "⊵",
@@ -444,7 +444,7 @@
     "expected": "565628",
     "unicode": "⠸⠸⠜",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠜⠒"
   },
   {
     "input": "∝",
@@ -454,7 +454,7 @@
     "expected": "561654",
     "unicode": "⠸⠐⠶",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠬⠒"
   },
   {
     "input": "√",
@@ -464,7 +464,7 @@
     "expected": "1641",
     "unicode": "⠐⠩",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠻"
   },
   {
     "input": "∗",
@@ -473,8 +473,8 @@
     "internal": "\"9",
     "expected": "1620",
     "unicode": "⠐⠔",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠣",
+    "jeomsarang": "⠔⠔"
   },
   {
     "input": "∘",
@@ -483,8 +483,8 @@
     "internal": "\"0",
     "expected": "1652",
     "unicode": "⠐⠴",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠂",
+    "jeomsarang": "⠂"
   },
   {
     "input": "≅",
@@ -494,7 +494,7 @@
     "expected": "165620",
     "unicode": "⠐⠸⠔",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠐⠤⠒⠒"
   },
   {
     "input": "ß",
@@ -514,7 +514,7 @@
     "expected": "4033",
     "unicode": "⠨⠡",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠈"
   },
   {
     "input": "¦",
@@ -534,7 +534,7 @@
     "expected": "4022",
     "unicode": "⠨⠖",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠬"
   },
   {
     "input": "∩",
@@ -544,7 +544,7 @@
     "expected": "4038",
     "unicode": "⠨⠦",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠩"
   },
   {
     "input": "≪",
@@ -554,7 +554,7 @@
     "expected": "40835",
     "unicode": "⠨⠈⠣",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠓"
   },
   {
     "input": "≫",
@@ -564,7 +564,7 @@
     "expected": "40828",
     "unicode": "⠨⠈⠜",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠴"
   },
   {
     "input": "⊊",
@@ -574,7 +574,7 @@
     "expected": "402435",
     "unicode": "⠨⠘⠣",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠖⠂⠨⠒"
   },
   {
     "input": "⊋",
@@ -584,7 +584,7 @@
     "expected": "402428",
     "unicode": "⠨⠘⠜",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠐⠲⠨⠒"
   },
   {
     "input": "∡",
@@ -594,7 +594,7 @@
     "expected": "405642",
     "unicode": "⠨⠸⠪",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠹"
   },
   {
     "input": "⫤",
@@ -604,7 +604,7 @@
     "expected": "405618",
     "unicode": "⠨⠸⠒",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠒⠒⠇⠇"
   },
   {
     "input": "≑",
@@ -614,7 +614,7 @@
     "expected": "401654",
     "unicode": "⠨⠐⠶",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠒⠒"
   },
   {
     "input": "∴",
@@ -624,7 +624,7 @@
     "expected": "3233",
     "unicode": "⠠⠡",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠌⠄"
   },
   {
     "input": "ẞ",
@@ -634,6 +634,6 @@
     "expected": "324046",
     "unicode": "⠠⠨⠮",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠨⠮"
   }
 ]

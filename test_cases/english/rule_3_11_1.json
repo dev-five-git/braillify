@@ -5,8 +5,8 @@
     "internal": "7",
     "expected": "54",
     "unicode": "⠶",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠤",
+    "jeomsarang": "⠴⠤"
   },
   {
     "input": "″",
@@ -14,8 +14,8 @@
     "internal": "77",
     "expected": "5454",
     "unicode": "⠶⠶",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠤⠤",
+    "jeomsarang": "⠴⠤⠤"
   },
   {
     "input": "°",
@@ -23,8 +23,8 @@
     "internal": "^j",
     "expected": "2426",
     "unicode": "⠘⠚",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠙",
+    "jeomsarang": "⠴⠙"
   },
   {
     "input": "60 °",

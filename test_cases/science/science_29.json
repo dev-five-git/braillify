@@ -7,7 +7,7 @@
     "expected": "4418",
     "unicode": "⠬⠒",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠬⠒"
   },
   {
     "input": "위치에너지 ∝ 질량",
@@ -15,8 +15,8 @@
     "internal": "mr;oncs.o`+3`.o1\">7",
     "expected": "1323482129914402104418040212162854",
     "unicode": "⠍⠗⠰⠕⠝⠉⠎⠨⠕⠀⠬⠒⠀⠨⠕⠂⠐⠜⠶",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠍⠗⠰⠕⠝⠉⠎⠨⠕  ⠨⠕⠂⠐⠜⠶",
+    "jeomsarang": "⠍⠗⠰⠕⠝⠉⠎⠨⠕⠀⠬⠒⠀⠨⠕⠂⠐⠜⠶"
   },
   {
     "input": "$Q∝\\frac{1}{R}$",
@@ -25,7 +25,7 @@
     "internal": ",q+3,r/#a",
     "expected": "32314418322312601",
     "unicode": "⠠⠟⠬⠒⠠⠗⠌⠼⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠟⠸⠐⠶⠸⠡⠋⠗⠁⠉⠸⠣⠼⠁⠸⠜⠸⠣⠠⠗⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠟⠬⠒⠈⠳⠋⠗⠁⠉⠪⠼⠁⠻⠪⠠⠗⠻⠈⠲"
   }
 ]

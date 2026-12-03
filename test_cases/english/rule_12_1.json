@@ -6,7 +6,7 @@
     "expected": "6061",
     "unicode": "⠼⠽",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠿⠽⠕⠛⠓⠸⠿"
   },
   {
     "input": "Ȝ",
@@ -15,7 +15,7 @@
     "expected": "326061",
     "unicode": "⠠⠼⠽",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠿⠠⠠⠽⠕⠛⠓⠸⠿"
   },
   {
     "input": "þ",
@@ -60,7 +60,7 @@
     "expected": "6058",
     "unicode": "⠼⠺",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠿⠺⠽⠝⠸⠿"
   },
   {
     "input": "Ƿ",
@@ -69,7 +69,7 @@
     "expected": "326058",
     "unicode": "⠠⠼⠺",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠸⠿⠠⠠⠺⠽⠝⠸⠿"
   },
   {
     "input": "æ",
@@ -96,7 +96,7 @@
     "expected": "21242217",
     "unicode": "⠕⠘⠖⠑",
     "world": "",
-    "jeomsarang": ""
+    "jeomsarang": "⠪"
   },
   {
     "input": "Œ",

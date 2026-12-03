@@ -15,8 +15,8 @@
     "internal": "8",
     "expected": "38",
     "unicode": "⠦",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠦⠄⠴⠈⠎",
+    "jeomsarang": "⠈⠎⠦⠄⠈⠎"
   },
   {
     "input": ")",
@@ -34,8 +34,8 @@
     "internal": "0",
     "expected": "52",
     "unicode": "⠴",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠠⠴⠴⠈⠎",
+    "jeomsarang": "⠈⠎⠠⠴⠈⠎"
   },
   {
     "input": "{",
@@ -91,8 +91,8 @@
     "internal": "('",
     "expected": "554",
     "unicode": "⠷⠄",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠦⠆⠴⠈⠎",
+    "jeomsarang": "⠈⠎⠦⠆⠈⠎"
   },
   {
     "input": "]",
@@ -110,8 +110,8 @@
     "internal": ",)",
     "expected": "3262",
     "unicode": "⠠⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠰⠴⠴⠈⠎",
+    "jeomsarang": "⠈⠎⠰⠴⠈⠎"
   },
   {
     "input": "$\\left\\{\\right.$",
@@ -137,8 +137,8 @@
     "internal": "#eh98#ag5#ad0",
     "expected": "601719203860127346012552",
     "unicode": "⠼⠑⠓⠔⠦⠼⠁⠛⠢⠼⠁⠙⠴",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠑⠓⠤⠦⠄⠼⠁⠛⠢⠼⠁⠙⠠⠴⠴⠈⠎",
+    "jeomsarang": "⠴⠈⠎⠼⠑⠓⠤⠦⠄⠼⠁⠛⠢⠼⠁⠙⠠⠴⠈⠎"
   },
   {
     "input": "A={2, 4, 6, ...}",
@@ -155,8 +155,8 @@
     "internal": ",a337#b\"`#d\"`#f\"`,,,7",
     "expected": "3211818546031606025160601116032323254",
     "unicode": "⠠⠁⠒⠒⠶⠼⠃⠐⠀⠼⠙⠐⠀⠼⠋⠐⠀⠠⠠⠠⠶",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠁⠒⠒⠸⠡⠦⠂⠼⠃⠂ ⠼⠙⠂ ⠼⠋⠂ ⠲⠲⠲⠸⠡⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠁⠰⠶⠈⠳⠪⠼⠃⠂⠀⠼⠙⠂⠀⠼⠋⠂⠀⠲⠲⠲⠈⠳⠻⠈⠲"
   },
   {
     "input": "y=[x]",
@@ -173,8 +173,8 @@
     "internal": "y33('x,)",
     "expected": "611818554453262",
     "unicode": "⠽⠒⠒⠷⠄⠭⠠⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠽⠐⠶⠨⠣⠭⠰⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠽⠰⠶⠠⠶⠭⠶⠄⠈⠲"
   },
   {
     "input": "$f(x)=\\begin{cases}a(1-x) & (0 \\le x \\le 1)\\quad \\cdots\\ \\text{①} \\\\ b(x-1) & (1 \\le x \\le 2)\\quad \\cdots\\ \\text{②}\\end{cases}$",
@@ -229,8 +229,8 @@
     "internal": ">(xy)",
     "expected": "2855456162",
     "unicode": "⠜⠷⠭⠽⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠟⠗⠞⠸⠣⠭⠽⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠟⠗⠞⠪⠭⠽⠻⠈⠲"
   },
   {
     "input": "$\\log_a\\frac{u}{v}$",
@@ -266,7 +266,7 @@
     "internal": "8p3w`i&\"n0338^3.o\"[50*#b*#c4ad",
     "expected": "38151858010471629521818382418402116423452336033360950125",
     "unicode": "⠦⠏⠒⠺⠀⠊⠯⠐⠝⠴⠒⠒⠦⠘⠒⠨⠕⠐⠪⠢⠴⠡⠼⠃⠡⠼⠉⠲⠁⠙",
-    "world": "",
+    "world": "⠴⠈⠎⠦⠄⠏⠒⠺ ⠊⠯⠐⠝⠠⠴⠒⠒⠦⠄⠘⠒⠨⠕⠐⠪⠢⠠⠴⠸⠡⠴⠐⠞⠎ ⠼⠃⠸⠡⠞⠊⠍⠑⠎ ⠼⠉⠲⠁⠙⠈⠎",
     "jeomsarang": "⠏⠒⠺⠀⠊⠯⠐⠝⠀⠒⠒⠀⠘⠒⠨⠕⠐⠪⠢⠀⠡⠀⠼⠃⠀⠡⠀⠼⠉⠲⠁⠙",
     "context": "math"
   },
@@ -295,7 +295,7 @@
     "internal": "d+.gd*;<`33>_(^gl3_)",
     "expected": "25444027253348350181828565524277185662",
     "unicode": "⠙⠬⠨⠛⠙⠡⠰⠣⠀⠒⠒⠜⠸⠷⠘⠛⠇⠒⠸⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎ ⠙⠬⠨⠛⠙⠡⠰⠣ ⠒⠒⠸⠡ ⠴⠎⠟⠗⠞⠦⠂⠘⠛⠇⠒⠐⠴⠴⠈⠎",
+    "jeomsarang": "⠴⠈⠎⠀⠙⠬⠨⠛⠙⠡⠰⠣⠒⠒⠸⠡⠴⠎⠟⠗⠞⠦⠂⠘⠛⠇⠒⠐⠴⠴⠈⠎"
   }
 ]

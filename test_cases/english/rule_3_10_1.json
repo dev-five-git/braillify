@@ -4,8 +4,8 @@
     "internal": "@c",
     "expected": "89",
     "unicode": "⠈⠉",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠉",
+    "jeomsarang": "⠴⠈⠉"
   },
   {
     "input": "€",
@@ -13,8 +13,8 @@
     "internal": "@e",
     "expected": "817",
     "unicode": "⠈⠑",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠑",
+    "jeomsarang": "⠴⠈⠑"
   },
   {
     "input": "₣",
@@ -22,16 +22,16 @@
     "internal": "@f",
     "expected": "811",
     "unicode": "⠈⠋",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠋",
+    "jeomsarang": "⠴⠈⠋"
   },
   {
     "input": "£",
     "internal": "@l",
     "expected": "87",
     "unicode": "⠈⠇",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠇",
+    "jeomsarang": "⠴⠈⠇"
   },
   {
     "input": "₦",
@@ -39,8 +39,8 @@
     "internal": "@n",
     "expected": "829",
     "unicode": "⠈⠝",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠝",
+    "jeomsarang": "⠴⠈⠝"
   },
   {
     "input": "$",
@@ -48,16 +48,16 @@
     "internal": "@s",
     "expected": "814",
     "unicode": "⠈⠎",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎",
+    "jeomsarang": "⠴⠈⠎"
   },
   {
     "input": "¥",
     "internal": "@y",
     "expected": "861",
     "unicode": "⠈⠽",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠽",
+    "jeomsarang": "⠴⠈⠽"
   },
   {
     "input": "10¢",

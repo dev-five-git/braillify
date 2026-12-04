@@ -9,6 +9,7 @@ mod bibliography;
 mod caps;
 mod documents;
 mod drawing;
+mod table;
 mod foreign;
 mod listings;
 mod passage;
@@ -517,6 +518,9 @@ impl EnglishUebEngine {
             return Some(cells);
         }
         let plain: String = token_plain_chars(tokens).into_iter().collect();
+        if let Some(cells) = table::encode_table(&plain) {
+            return Some(cells);
+        }
         if let Some(cells) = drawing::encode_drawing(&plain) {
             return Some(cells);
         }

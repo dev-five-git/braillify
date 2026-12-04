@@ -1,34 +1,35 @@
 # 점사랑 (BrailleTransLibrary) 정답률 벤치마크
 
-- 측정일: 2026-09-07
+- 측정일: 2026-12-03
 - 비교 기준: PDF 규정 (2024 개정 한국 점자 규정)
   - PDF 정답 = test_cases JSON 의 `unicode` 필드
   - 점사랑 결과 = test_cases JSON 의 `jeomsarang` 필드 (BrailleTransLibrary DLL 로 직접 점역)
-- 비교 방식: 단순 유니코드 문자열 동치 (`jeomsarang === unicode`)
-- Skip 정책: LaTeX 변형, 빈 input, jeomsarang 미수집, unicode 미정의 항목 제외
+- 비교 방식: 유니코드 문자열 동치. ASCII 공백은 점자 빈칸으로 맞추고, 입력 경계가 영문자이면 외곽 ⠴/⠲ 를 양쪽에서 뗀다 (three_way_bench 와 같은 기준).
+- Skip 정책: LaTeX 변형, 빈 input, jeomsarang 키 없음, unicode 미정의 항목 제외
 
 ## 전체 요약
 
 | 항목 | 값 |
 |---|---:|
-| 전체 testcase | 5141 |
-| 측정 대상 | 4781 |
+| 전체 testcase | 6247 |
+| 측정 대상 | 5896 |
 | 제외 (LaTeX) | 351 |
 | 제외 (빈 input) | 0 |
-| 제외 (jeomsarang 미수집) | 9 |
+| 제외 (jeomsarang 키 없음) | 0 |
 | 제외 (unicode 없음) | 0 |
-| **점사랑 PDF 정답 일치** | **1698 (35.52%)** |
-| **점사랑 PDF 정답 불일치** | **3083 (64.48%)** |
+| **점사랑 PDF 정답 일치** | **1858 (31.51%)** |
+| **점사랑 PDF 정답 불일치** | **4038 (68.49%)** |
 
-> 참고 — braillify 의 PDF 정답 일치: **2419/2419 = 100.00%** (cargo test test_by_testcase).
+> 참고 — braillify 의 PDF 정답 일치는 `cargo test --release -p braillify test_by_testcase` 로 본다 (`limitation` 항목 외 100%).
 
 ## 카테고리별
 
 | 카테고리 | 전체 | 측정 | 일치 | 불일치 | 일치율 |
 |---|---:|---:|---:|---:|---:|
-| english/ | 2722 | 2716 | 294 | 2422 | 10.82% |
-| korean/ | 1527 | 1515 | 1265 | 250 | 83.50% |
-| math/ | 892 | 550 | 139 | 411 | 25.27% |
+| english/ | 3606 | 3606 | 340 | 3266 | 9.43% |
+| korean/ | 1537 | 1526 | 1310 | 216 | 85.85% |
+| math/ | 892 | 552 | 168 | 384 | 30.43% |
+| science/ | 212 | 212 | 40 | 172 | 18.87% |
 
 ## 파일별 (상위 30개, 일치율 낮은 순)
 
@@ -62,7 +63,7 @@
 | english/rule_10_13_7.json | 2 | 0 | 2 | 0.00% |
 | english/rule_10_13_8.json | 4 | 0 | 4 | 0.00% |
 | english/rule_10_13_9.json | 9 | 0 | 9 | 0.00% |
-| english/rule_10_2_1.json | 19 | 0 | 19 | 0.00% |
+| english/rule_10_2_1.json | 24 | 0 | 24 | 0.00% |
 | english/rule_10_2_2.json | 6 | 0 | 6 | 0.00% |
 
 ## 해석

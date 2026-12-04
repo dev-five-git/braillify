@@ -45,8 +45,8 @@
     "internal": "#cg5#be",
     "expected": "609273460317",
     "unicode": "⠼⠉⠛⠢⠼⠃⠑",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠉⠛⠢⠼⠃⠑⠴⠈⠎",
+    "jeomsarang": "⠴⠈⠎⠼⠉⠛⠢⠼⠃⠑⠴⠈⠎"
   },
   {
     "input": "23−18",
@@ -79,8 +79,8 @@
     "internal": "#ac*#c",
     "expected": "601933609",
     "unicode": "⠼⠁⠉⠡⠼⠉",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠁⠉ ⠸⠡⠴⠐⠞⠎ ⠼⠉⠈⠎",
+    "jeomsarang": "⠲⠼⠁⠉⠀⠈⠳⠞⠊⠍⠑⠎⠀⠼⠉⠈⠲"
   },
   {
     "input": "72÷8",
@@ -96,8 +96,8 @@
     "internal": "#gb//#h",
     "expected": "6027312126019",
     "unicode": "⠼⠛⠃⠌⠌⠼⠓",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠛⠃ ⠸⠡⠴⠙⠊⠧ ⠼⠓⠈⠎",
+    "jeomsarang": "⠲⠼⠛⠃⠀⠈⠳⠙⠊⠧⠀⠼⠓⠈⠲"
   },
   {
     "input": "·",
@@ -122,8 +122,8 @@
     "internal": "#f\"#i",
     "expected": "6011166010",
     "unicode": "⠼⠋⠐⠼⠊",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠋ ⠸⠡⠴⠉⠙⠕⠞ ⠼⠊⠈⠎",
+    "jeomsarang": "⠲⠼⠋⠀⠈⠳⠉⠙⠕⠞⠀⠼⠊⠈⠲"
   },
   {
     "input": "$\\frac{dy}{dt} \\cdot \\frac{dt}{du} \\cdot \\frac{du}{dx}$",

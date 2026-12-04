@@ -8,6 +8,8 @@
 mod bibliography;
 mod caps;
 mod documents;
+mod drawing;
+mod table;
 mod foreign;
 mod listings;
 mod passage;
@@ -60,6 +62,15 @@ pub(super) const SPACE: u8 = 0;
 
 type ForeignScope = Option<(super::rule_13::AccentCode, bool)>;
 type ActiveTypeformPassage = (usize, super::token::Typeform, bool, ForeignScope);
+
+fn settle_inline_technical_attribution(start: Option<(usize, usize)>, out: &[u8]) {
+    if let Some((start, checkpoint)) = start
+        && out.len() > start
+    {
+        super::rollback_attributions(checkpoint);
+        super::record_direct(super::UebMoveSource::InlineNemethCode, &out[start..], start);
+    }
+}
 
 /// Capitalisation pattern of a word (§8 subset currently supported).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,6 +149,9 @@ struct StyledContext<'a> {
 
 pub struct EnglishUebEngine {
     contractions: ContractionEngine,
+    /// §13: the caller declares the text foreign (`context: fr`), so it is
+    /// a foreign passage whatever the vocabulary looks like.
+    declared_foreign: bool,
 }
 
 impl Default for EnglishUebEngine {
@@ -147,6 +161,26 @@ impl Default for EnglishUebEngine {
 }
 
 impl EnglishUebEngine {
+    /// §4.2.4: a word with a modified letter, contracted only around that letter.
+    pub(super) fn encode_modified(&self, chars: &[char]) -> Option<Vec<u8>> {
+        let mut out = Vec::new();
+        match classify_caps(chars)? {
+            Caps::None => {}
+            Caps::Single => out.push(CAPITAL),
+            Caps::Word => out.extend([CAPITAL, CAPITAL]),
+        }
+        encode_modified_word(&self.contractions, chars, true, true, &mut out)?;
+        Some(out)
+    }
+
+    /// The engine for a text the caller declares foreign (§13).
+    pub fn declared_foreign() -> Self {
+        Self {
+            declared_foreign: true,
+            ..Self::new()
+        }
+    }
+
     /// Build the engine with the currently-implemented contraction rules.
     pub fn new() -> Self {
         let mut contractions = ContractionEngine::default();
@@ -190,7 +224,15 @@ impl EnglishUebEngine {
                 super::pronunciation::cmudict::CmuDictProvider::new(),
             )),
         ));
-        Self { contractions }
+        Self {
+            contractions,
+            declared_foreign: false,
+        }
+    }
+
+    /// Metadata of every contraction rule, in registration index order.
+    pub(super) fn contraction_rule_metas(&self) -> Vec<&'static crate::rules::RuleMeta> {
+        self.contractions.registry()
     }
 
     /// Encode one Roman word embedded in Korean text according to Korean rule 37.
@@ -203,7 +245,9 @@ impl EnglishUebEngine {
     /// Rule 37 lists wordsigns only, so a §10.9 shortform is governed by the
     /// separate `shortform_usable` (§2.6 standing alone) gate even for the
     /// entry word. Keeping both paths on the same contraction engine makes rule
-    /// 10 preference and morphology gates identical. Roman mode transitions
+    /// 10 preference and morphology gates identical. `restricted_prefix_usable`
+    /// says whether a word-initial `be`/`con`/`dis` (§10.6.2) may contract here;
+    /// the Korean caller decides it (제37항, 국립국어원 회신 2026-09-14). Roman mode transitions
     /// remain the Korean engine's job.
     #[expect(
         clippy::too_many_arguments,
@@ -217,12 +261,14 @@ impl EnglishUebEngine {
         standing_alone: bool,
         shortform_usable: bool,
         word_initial: bool,
+        restricted_prefix_usable: bool,
         digit_adjacent: bool,
         numeric_grade1_active: bool,
         apostrophe_joined_lexeme: bool,
         letter_initialism: bool,
     ) -> Option<Vec<u8>> {
         let mut out = Vec::new();
+        let restricted_prefix_boundary = word_initial && restricted_prefix_usable;
         if prepend_grade1_indicator {
             out.push(GRADE1);
         }
@@ -295,7 +341,7 @@ impl EnglishUebEngine {
                 &lower,
                 &self.contractions,
                 word_initial,
-                word_initial,
+                restricted_prefix_boundary,
             )?);
             return Some(out);
         }
@@ -309,7 +355,7 @@ impl EnglishUebEngine {
                 lower_usable: standing_alone,
                 suppress_caps,
                 word_initial,
-                restricted_prefix_boundary: word_initial,
+                restricted_prefix_boundary,
                 digit_adjacent,
             },
             apostrophe_joined_lexeme,
@@ -331,7 +377,7 @@ impl EnglishUebEngine {
         let mut numeric_mode = false;
         let mut quote_open = false;
         let mut internal_double_quote_open = false;
-        let caret_note = contains_caret(tokens);
+        let caret_note = contains_caret(tokens) && tokens.len() > 1;
         let transcriber_note = contains_transcriber_note(tokens);
         // §9: index past a styled run already emitted as a word indicator, so its
         // member tokens are not re-emitted individually.
@@ -357,12 +403,13 @@ impl EnglishUebEngine {
         let doc_letters = document_letters(tokens);
         let foreign_code = super::rule_13::has_foreign_code_signal(&doc_letters);
         let spanish_foreign = super::rule_13::spanish_context(&doc_letters);
-        let foreign_passage = !explicit_english
-            && !bibliography_entry_context(tokens)
-            && (super::rule_13::likely_foreign_passage(
-                &document_prose_words(tokens),
-                &doc_letters,
-            ) || is_short_typeform_foreign_sentence(tokens));
+        let foreign_passage = self.declared_foreign
+            || !explicit_english
+                && !bibliography_entry_context(tokens)
+                && (super::rule_13::likely_foreign_passage(
+                    &document_prose_words(tokens),
+                    &doc_letters,
+                ) || is_short_typeform_foreign_sentence(tokens));
         let scansion_stress_context = tokens
             .iter()
             .any(|t| matches!(t, EnglishToken::Symbol('/' | '|')))
@@ -372,7 +419,17 @@ impl EnglishUebEngine {
                     'ā' | 'ē' | 'ī' | 'ō' | 'ū' | 'ȳ' | 'ă' | 'ĕ' | 'ĭ' | 'ŏ' | 'ŭ'
                 )
             });
+        // §15.2: a pronunciation respelling (schwa, stress primes) marks vowel
+        // length with the same macron (`gō`) that §12 reads as early English.
+        let pronunciation_context = tokens.iter().any(|t| match t {
+            EnglishToken::Word(chars) => chars.contains(&'ə'),
+            EnglishToken::Symbol(c) | EnglishToken::Styled(c, _) => {
+                matches!(c, 'ə' | 'ʹ' | '′' | 'ˈ' | 'ˌ')
+            }
+            _ => false,
+        });
         let early_english = !scansion_stress_context
+            && !pronunciation_context
             && (doc_letters
                 .iter()
                 .any(|c| matches!(c, 'þ' | 'Þ' | 'ð' | 'Ð' | 'ȝ' | 'Ȝ' | 'ƿ' | 'Ƿ'))
@@ -460,13 +517,17 @@ impl EnglishUebEngine {
             }
             return Some(cells);
         }
+        let plain: String = token_plain_chars(tokens).into_iter().collect();
+        if let Some(cells) = table::encode_table(&plain) {
+            return Some(cells);
+        }
+        if let Some(cells) = drawing::encode_drawing(&plain) {
+            return Some(cells);
+        }
         if let Some(cells) = encode_rule_3_14_punctuation_box(tokens) {
             return Some(cells);
         }
         if let Some(cells) = encode_rule_3_14_letter_grid(tokens) {
-            return Some(cells);
-        }
-        if let Some(cells) = encode_compact_spatial_example(tokens) {
             return Some(cells);
         }
         let has_box_run = chars
@@ -477,8 +538,21 @@ impl EnglishUebEngine {
         let has_tab = tokens
             .iter()
             .any(|t| matches!(t, EnglishToken::Symbol('\t')));
-        let preserve_spatial_newlines = has_spatial_segment || has_tab;
-        let flatten_line_layout = has_line_only_layout && !has_tab;
+        // §16.1.5: a row that is only a line (under a column of figures) belongs
+        // to the rows around it, so the layout keeps its rows.
+        let has_line_row = tokens.contains(&EnglishToken::LineBreak)
+            && tokens
+                .split(|t| matches!(t, EnglishToken::LineBreak))
+                .any(|row| {
+                    row.iter().any(|t| !matches!(t, EnglishToken::Space))
+                        && row.iter().all(|t| match t {
+                            EnglishToken::Space => true,
+                            EnglishToken::Symbol(c) => super::rule_16::is_line_char(*c),
+                            _ => false,
+                        })
+                });
+        let preserve_spatial_newlines = has_spatial_segment || has_tab || has_line_row;
+        let flatten_line_layout = has_line_only_layout && !has_tab && !has_line_row;
         let spatial_grade1_passage = preserve_spatial_newlines
             && tokens
                 .iter()
@@ -544,7 +618,24 @@ impl EnglishUebEngine {
                 255,
             ]);
         }
+        // Most word branches leave the match with `continue`, so a word cannot be
+        // checked right after its arm. Carrying the mark to the next iteration
+        // (and past the loop) reaches every branch without touching any of them.
+        let mut pending_word: Option<(usize, usize)> = None;
+        let mut pending_symbol = None;
+        let mut inline_technical_start = None;
+        let mut pending_inline_technical = None;
+        let mut suppress_next_inline_dollar = false;
+
         for i in 0..tokens.len() {
+            settle_inline_technical_attribution(pending_inline_technical.take(), &out);
+            super::settle_word_attribution(pending_word.take(), &out);
+            super::settle_symbol_attribution(pending_symbol.take(), &out);
+            if matches!(tokens[i], EnglishToken::Technical(_)) {
+                let start = inline_technical_start.take();
+                suppress_next_inline_dollar |= start.is_some();
+                settle_inline_technical_attribution(start, &out);
+            }
             if let Some((end, form)) = nested_inner_passage
                 && i >= end
             {
@@ -622,6 +713,18 @@ impl EnglishUebEngine {
             if !spatial_grade1_passage && cap_start[i] {
                 out.extend([CAPITAL, CAPITAL, CAPITAL]);
             }
+            if matches!(tokens[i], EnglishToken::Symbol(_)) {
+                pending_symbol = Some(out.len());
+            }
+            if matches!(tokens[i], EnglishToken::Symbol('$')) {
+                if suppress_next_inline_dollar {
+                    suppress_next_inline_dollar = false;
+                } else if let Some(start) = inline_technical_start.take() {
+                    pending_inline_technical = Some(start);
+                } else {
+                    inline_technical_start = Some((out.len(), super::attribution_checkpoint()));
+                }
+            }
             match &tokens[i] {
                 EnglishToken::Space => {
                     encode_space_arm!(tokens, out, prev_was_number, numeric_mode, skip_to, line_mode_active, preserve_spatial_newlines, flatten_line_layout, spatial_grade1_passage, poem_linear_context, collapse_prose_double_space, skip_flattened_line_indent, numeric_separator_count, i)
@@ -629,6 +732,7 @@ impl EnglishUebEngine {
                 EnglishToken::Number(digits) => {
                     skip_flattened_line_indent = false;
                     line_mode_active = false;
+                    let number_start = out.len();
                     if numeric_mode {
                         // §6.3: already in numeric mode (digit-separator `,`/`.`
                         // bridged us here) — emit digits only, no second `⠼`.
@@ -639,16 +743,26 @@ impl EnglishUebEngine {
                         out.extend(super::rule_6::encode_number(digits)?);
                         numeric_separator_count = 0;
                     }
+                    super::record_whole_word(super::UebMoveSource::Numeric, &out[number_start..]);
                     prev_was_number = true;
                     numeric_mode = true;
                 }
                 EnglishToken::Technical(chars) => {
                     skip_flattened_line_indent = false;
-                    out.extend(super::rule_11::encode_technical(chars)?);
+                    let cells = super::rule_11::encode_technical(chars)?;
+                    // Direct records do not change `attempt_count`, so the next
+                    // spelled-out word can still settle to §4.1. They also mask
+                    // any nested word attempts from this complete §14.6.2 span.
+                    super::push_direct(
+                        &mut out,
+                        super::UebMoveSource::InlineNemethCode,
+                        &cells,
+                    );
                     prev_was_number = false;
                     numeric_mode = false;
                 }
                 EnglishToken::Word(chars) => {
+                    pending_word = Some((out.len(), super::attempt_count()));
                     encode_word_arm!(self, tokens, explicit_english, out, prev_was_number, numeric_mode, skip_to, line_mode_active, grade1_passage, cap_start_grade1, in_passage, escaped_code, regex_listing, spanish_foreign, foreign_passage, scansion_stress_context, early_english, spatial_grade1_passage, skip_flattened_line_indent, i, chars)
                 }
                 EnglishToken::WordDivision { chars, break_at } if poem_linear_context => {
@@ -886,7 +1000,7 @@ impl EnglishUebEngine {
                     numeric_mode = true;
                 }
                 EnglishToken::Symbol(c) => {
-                    encode_symbol_arm!(self, tokens, out, prev_was_number, numeric_mode, skip_to, line_mode_active, passage, cap_term, in_passage, url_listing, regex_listing, foreign_code, spanish_foreign, foreign_passage, early_english, preserve_spatial_newlines, skip_flattened_line_indent, numeric_separator_count, i, c)
+                    encode_symbol_arm!(self, tokens, out, prev_was_number, numeric_mode, skip_to, line_mode_active, passage, cap_term, in_passage, url_listing, regex_listing, foreign_code, spanish_foreign, foreign_passage, early_english, preserve_spatial_newlines, skip_flattened_line_indent, numeric_separator_count, explicit_english, i, c);
                 }
                 EnglishToken::Styled(_, form) => {
                     encode_styled_arm!(self, tokens, out, prev_was_number, numeric_mode, skip_to, passage, in_passage, foreign_code, spanish_foreign, foreign_passage, drop_styled_typeform_for_code_switch, skip_flattened_line_indent, nested_inner_passage, i, form)
@@ -897,6 +1011,9 @@ impl EnglishUebEngine {
                 out.extend([CAPITAL, decode_unicode('⠄')]);
             }
         }
+        settle_inline_technical_attribution(pending_inline_technical.take(), &out);
+        super::settle_word_attribution(pending_word.take(), &out);
+        super::settle_symbol_attribution(pending_symbol.take(), &out);
         if let Some(span) = grade1_passage
             && span.needs_terminator
         {
@@ -909,7 +1026,8 @@ impl EnglishUebEngine {
             out.extend(super::rule_9::terminator(form));
         }
         if spatial_grade1_passage {
-            out.extend([255, GRADE1, decode_unicode('⠄')]);
+            out.push(255);
+            out.extend("⠐⠐⠿⠰⠄".chars().map(decode_unicode));
         }
         if caret_note {
             out.extend([decode_unicode('⠈'), decode_unicode('⠄')]);
@@ -936,7 +1054,7 @@ mod test_support {
         let chars = input.chars().collect::<Vec<_>>();
         let encoded = EnglishUebEngine::new()
             .encode_korean_word(
-                &chars, false, false, false, false, true, false, false, false, false,
+                &chars, false, false, false, false, true, true, false, false, false, false,
             )
             .expect("ASCII Roman word must encode");
 
@@ -968,6 +1086,7 @@ mod test_support {
                 standing_alone,
                 true,
                 true,
+                true,
                 false,
                 false,
                 false,
@@ -983,7 +1102,7 @@ mod test_support {
         let chars = "good".chars().collect::<Vec<_>>();
         let encoded = EnglishUebEngine::new()
             .encode_korean_word(
-                &chars, false, false, false, false, true, false, false, false, false,
+                &chars, false, false, false, false, true, true, false, false, false, false,
             )
             .expect("ASCII Roman word must encode");
 
@@ -1002,7 +1121,7 @@ mod test_support {
         let chars = input.chars().collect::<Vec<_>>();
         let encoded = EnglishUebEngine::new()
             .encode_korean_word(
-                &chars, false, false, false, false, false, true, true, false, false,
+                &chars, false, false, false, false, false, true, true, true, false, false,
             )
             .expect("ASCII Roman suffix must encode");
 
@@ -1021,7 +1140,7 @@ mod test_support {
         let chars = input.chars().collect::<Vec<_>>();
         let encoded = EnglishUebEngine::new()
             .encode_korean_word(
-                &chars, false, false, false, false, false, true, false, false, false,
+                &chars, false, false, false, false, false, true, true, false, false, false,
             )
             .expect("ASCII Roman suffix must encode");
 
@@ -1046,6 +1165,7 @@ mod test_support {
                 false,
                 false,
                 false,
+                true,
                 true,
                 false,
                 false,
@@ -1073,6 +1193,7 @@ mod test_support {
                 false,
                 false,
                 false,
+                true,
                 true,
                 true,
                 false,

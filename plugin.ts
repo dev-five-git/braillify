@@ -6,18 +6,19 @@ plugin({
     build.onLoad({ filter: /_bg\.wasm$/ }, async ({ path }) => {
       const jsPath = `${path.slice(0, -5)}.js`
       const glue = await import(jsPath)
-      const bytes = await Bun.file(path).arrayBuffer()
-      const instantiated = await WebAssembly.instantiate(bytes, {
-        './index_bg.js': {
-          __wbindgen_cast_0000000000000001:
-            glue.__wbindgen_cast_0000000000000001,
-          __wbindgen_init_externref_table: glue.__wbindgen_init_externref_table,
-        },
-      })
-      const instance =
-        instantiated instanceof WebAssembly.Instance
-          ? instantiated
-          : instantiated.instance
+      const wasmModule = await WebAssembly.compile(
+        await Bun.file(path).arrayBuffer(),
+      )
+      // Hand the module every import it declares from the glue file, so the
+      // loader does not depend on wasm-bindgen's generated import names.
+      const imports: WebAssembly.Imports = {}
+      for (const { module: from, name } of WebAssembly.Module.imports(
+        wasmModule,
+      )) {
+        imports[from] ??= {}
+        imports[from][name] = glue[name]
+      }
+      const instance = await WebAssembly.instantiate(wasmModule, imports)
 
       return {
         exports: Object.fromEntries(Object.entries(instance.exports)),

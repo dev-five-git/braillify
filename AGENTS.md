@@ -31,8 +31,13 @@ bun run scripts/fetch-world.ts                       # 규정 fixture
 FETCH_WORLD_CORPUS=1 bun run scripts/fetch-world.ts  # 말뭉치 (FETCH_WORLD_CORPUS_DIR 로 연도 지정)
 
 # 점사랑 (BrailleTransLibrary-*.zip DLL 직접 호출, Windows + .NET Framework csc 필요)
-bun run scripts/fetch-jeomsarang-lib.ts
+JEOMSARANG_ARCHIVE="<절대경로>\BrailleTransLibrary-20260410.zip" bun run scripts/fetch-jeomsarang-lib.ts
 ```
+
+두 스크립트는 `world`/`jeomsarang` 이 **비어 있는 entry 만** 채운다(LaTeX 변형 포함).
+이미 있는 값은 다시 쓰지 않는다. 경쟁사가 빈 결과를 내거나 입력을 거부하면 빈
+문자열로 남고, 다음 실행에서 다시 시도한다. fixture 를 추가하면 두 스크립트를
+돌린다 — `testcase-integrity.test.ts` 가 모든 entry 에 두 필드가 있는지 검사한다.
 
 ## 빌드 & 테스트
 
@@ -108,7 +113,8 @@ braille: ⠀⠁⠂⠃⠄⠅⠆⠇⠈⠉⠊⠋⠌⠍⠎⠏⠐⠑⠒⠓⠔⠕⠖�
 - `paginate_rows`는 행이 없어도 **빈 1쪽을 반드시 만든다.** 모든 그룹에 `page-1.json`이 있어야 클라이언트에 분기가 생기지 않는다.
 - `bun scripts/check-landing-size.ts`가 프리렌더 문서 하나당 6 MiB 상한을 강제한다. **상한을 올려서 통과시키지 말고** 행을 프리렌더에서 빼낸다.
 - `output: 'export'`라 `searchParams`·PPR(`cacheComponents`)은 쓸 수 없다. 쿼리스트링으로는 정적 파일이 갈리지 않고, PPR은 요청 시점 서버를 요구한다.
-- ⚠️ 전량 발행이므로 `out/` 총량이 말뭉치 크기에 비례한다 (83,528행 → 약 649 MB). **GitHub Pages 발행 사이트 상한은 1 GB**이므로, 말뭉치를 크게 늘리기 전에 총량을 먼저 확인한다.
+- ⚠️ 전량 발행이므로 `out/` 총량이 말뭉치 크기에 비례한다 (467,121행 + fixture → 약 755 MB, 2026-12 실측). **GitHub Pages 발행 사이트 상한은 1 GB**이므로, 말뭉치를 크게 늘리기 전에 총량을 먼저 확인한다.
+- 행의 경쟁사 칸(`world`/`jeomsarang`)은 **정답과 다를 때만** 점자를 싣고, 일치하면 빈 문자열과 `true` 만 싣는다 (`competitor_row`). 말뭉치 전 행에 경쟁사 비교를 넣고도 1 GB 안에 들게 하는 장치이므로 되돌리지 않는다.
 
 ### 테스트 케이스 작성 원칙
 

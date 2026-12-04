@@ -352,18 +352,16 @@ pub(super) fn punctuation_grade1(tokens: &[EnglishToken], i: usize, c: char) -> 
 }
 
 pub(super) fn angle_group_comma(tokens: &[EnglishToken], i: usize) -> bool {
-    let before_open = tokens[..i]
+    let before = &tokens[..i];
+    before
         .iter()
-        .rev()
-        .any(|token| matches!(token, EnglishToken::Symbol('⟨')));
-    let before_close = tokens[..i]
-        .iter()
-        .rev()
-        .any(|token| matches!(token, EnglishToken::Symbol('⟩')));
-    let after_close = tokens[i + 1..]
-        .iter()
-        .any(|token| matches!(token, EnglishToken::Symbol('⟩')));
-    before_open && !before_close && after_close
+        .any(|token| matches!(token, EnglishToken::Symbol('⟨')))
+        && !before
+            .iter()
+            .any(|token| matches!(token, EnglishToken::Symbol('⟩')))
+        && tokens[i + 1..]
+            .iter()
+            .any(|token| matches!(token, EnglishToken::Symbol('⟩')))
 }
 
 #[cfg(test)]

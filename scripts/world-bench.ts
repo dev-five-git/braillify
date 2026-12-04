@@ -10,7 +10,7 @@
  * Skip 정책 (fetch-world.ts 와 동일):
  *  - note === "LaTeX" : 동일 input 의 LaTeX 변형 → 의미적 중복, 제외
  *  - input 이 비어있음 : 제외
- *  - world 가 비어있음 : (fetch 에러 또는 skip 표식) 제외
+ *  - world 키가 없음 : 제외 (빈 결과는 불일치)
  *  - unicode 가 비어있음 : (대문자 수학 변수 등 base64 패턴 외) → 제외
  *
  * Usage:
@@ -102,13 +102,12 @@ function unicodeForms(entry: TestCaseEntry): string[] {
 }
 
 /**
- * 점자세상 API는 한글 모드로만 호출된다. 입력 경계의 영문자에 붙는
- * UI용 영문 시작/끝 표지는 점역 규칙 결과가 아니므로 비교에서만 제외한다.
- * 끝 표지(⠲)는 문장부호와 같으므로 입력이 영문자로 끝날 때만 제거한다.
- * 원본 `world` 값은 절대 변경하지 않는다.
+ * 경쟁 점역기는 한글 모드만 제공한다. 영문자로 시작/끝나는 입력의 외곽 로마자표(⠴)/
+ * 종료표(⠲)는 점역 결과와 정답 양쪽에서 똑같이 떼고, ASCII 공백은 점자 빈칸(⠀)으로
+ * 맞춘다 (three_way_bench.rs 와 같은 기준). 원본 필드는 절대 변경하지 않는다.
  */
-function normalizeWorldForComparison(world: string, input: string): string {
-  let normalized = world
+function normalizeForComparison(braille: string, input: string): string {
+  let normalized = braille.replaceAll(' ', '⠀')
   if (/^[A-Za-z]/.test(input)) normalized = normalized.replace(/^⠴/, '')
   if (/[A-Za-z]$/.test(input)) normalized = normalized.replace(/⠲$/, '')
   return normalized
@@ -133,7 +132,8 @@ async function processFile(
       s.skipped_empty_input++
       return
     }
-    if (!entry.world || entry.world === '') {
+    // 빈 결과는 점역기가 아무것도 내지 못한 것이므로 불일치로 센다.
+    if (typeof entry.world !== 'string') {
       s.skipped_no_world++
       return
     }
@@ -144,8 +144,9 @@ async function processFile(
     }
 
     s.measured++
-    const normalizedWorld = normalizeWorldForComparison(entry.world, entry.input)
-    if (pdfForms.includes(normalizedWorld)) {
+    const normalizedWorld = normalizeForComparison(entry.world, entry.input)
+    const answers = pdfForms.map((unicode) => normalizeForComparison(unicode, entry.input))
+    if (answers.includes(normalizedWorld)) {
       s.match++
     } else {
       s.mismatch++
@@ -204,8 +205,8 @@ async function main() {
   lines.push('- 비교 기준: PDF 규정 (2024 개정 한국 점자 규정)')
   lines.push('  - PDF 정답 = test_cases JSON 의 `unicode` 필드')
   lines.push('  - 점자세상 결과 = test_cases JSON 의 `world` 필드 (fetch-world.ts 가 braillekorea.org API 에서 수집)')
-  lines.push('- 비교 방식: 유니코드 문자열 동치. 입력 경계가 영문자인 경우에만 API의 외곽 영문 시작(⠴)/끝(⠲) 표지를 비교에서 제외한다.')
-  lines.push('- Skip 정책: LaTeX 변형, 빈 input, world 미수집, unicode 미정의 항목 제외')
+  lines.push('- 비교 방식: 유니코드 문자열 동치. ASCII 공백은 점자 빈칸으로 맞추고, 입력 경계가 영문자이면 외곽 ⠴/⠲ 를 양쪽에서 뗀다 (three_way_bench 와 같은 기준).')
+  lines.push('- Skip 정책: LaTeX 변형, 빈 input, world 키 없음, unicode 미정의 항목 제외')
   lines.push('')
 
   lines.push('## 전체 요약')
@@ -216,13 +217,12 @@ async function main() {
   lines.push(`| 측정 대상 | ${grand.measured} |`)
   lines.push(`| 제외 (LaTeX) | ${grand.skipped_latex} |`)
   lines.push(`| 제외 (빈 input) | ${grand.skipped_empty_input} |`)
-  lines.push(`| 제외 (world 미수집) | ${grand.skipped_no_world} |`)
+  lines.push(`| 제외 (world 키 없음) | ${grand.skipped_no_world} |`)
   lines.push(`| 제외 (unicode 없음) | ${grand.skipped_no_unicode} |`)
   lines.push(`| **점자세상 PDF 정답 일치** | **${grand.match} (${pct(grand.match, grand.measured)})** |`)
   lines.push(`| **점자세상 PDF 정답 불일치** | **${grand.mismatch} (${pct(grand.mismatch, grand.measured)})** |`)
   lines.push('')
-  lines.push('> 참고 — braillify 의 PDF 정답 일치: **2419/2419 = 100.00%** (cargo test test_by_testcase).')
-  lines.push('> 단, braillify 측정에는 `KNOWN_FAILURES` 라우팅이 포함되어 있어 raw encode 정답률은 별도 측정 필요.')
+  lines.push('> 참고 — braillify 의 PDF 정답 일치는 `cargo test --release -p braillify test_by_testcase` 로 본다 (`limitation` 항목 외 100%).')
   lines.push('')
 
   lines.push('## 카테고리별')
@@ -292,7 +292,7 @@ async function main() {
   console.log(`Skip:     ${grand.skipped_latex + grand.skipped_empty_input + grand.skipped_no_world + grand.skipped_no_unicode}`)
   console.log(`  - LaTeX:           ${grand.skipped_latex}`)
   console.log(`  - 빈 input:        ${grand.skipped_empty_input}`)
-  console.log(`  - world 미수집:    ${grand.skipped_no_world}`)
+  console.log(`  - world 키 없음:    ${grand.skipped_no_world}`)
   console.log(`  - unicode 없음:    ${grand.skipped_no_unicode}`)
   console.log('')
   console.log(`보고서: bench/WORLD_BENCH.md`)

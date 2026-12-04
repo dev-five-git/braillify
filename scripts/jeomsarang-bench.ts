@@ -5,12 +5,12 @@
  * 점역 라이브러리 결과) 가 PDF 정답 (`unicode` 필드) 과 얼마나 일치하는지
  * 통계를 낸다. 말뭉치(`*_corpus`)는 jeomsarang-corpus-bench.ts 가 담당한다.
  *
- * 비교 방식은 world-bench.ts 와 동일 (단순 유니코드 문자열 동치).
+ * 비교 방식은 world-bench.ts · three_way_bench.rs 와 같다.
  *
  * Skip 정책:
  *  - note === "LaTeX" : 동일 input 의 LaTeX 변형 → 의미적 중복, 제외
  *  - input 이 비어있음 : 제외
- *  - jeomsarang 이 비어있음 : (수집 실패 또는 skip 표식) 제외
+ *  - jeomsarang 키가 없음 : 제외 (빈 결과는 불일치)
  *  - unicode 가 비어있음 : (대문자 수학 변수 등 base64 패턴 외) → 제외
  *
  * Usage:
@@ -101,6 +101,18 @@ function unicodeForms(entry: TestCaseEntry): string[] {
   return entry.unicode ? [entry.unicode] : []
 }
 
+/**
+ * 경쟁 점역기는 한글 모드만 제공한다. 영문자로 시작/끝나는 입력의 외곽 로마자표(⠴)/
+ * 종료표(⠲)는 점역 결과와 정답 양쪽에서 똑같이 떼고, ASCII 공백은 점자 빈칸(⠀)으로
+ * 맞춘다 (three_way_bench.rs 와 같은 기준). 원본 필드는 절대 변경하지 않는다.
+ */
+function normalizeForComparison(braille: string, input: string): string {
+  let normalized = braille.replaceAll(' ', '⠀')
+  if (/^[A-Za-z]/.test(input)) normalized = normalized.replace(/^⠴/, '')
+  if (/[A-Za-z]$/.test(input)) normalized = normalized.replace(/⠲$/, '')
+  return normalized
+}
+
 async function processFile(
   filePath: string,
   relPath: string,
@@ -120,7 +132,8 @@ async function processFile(
       s.skipped_empty_input++
       return
     }
-    if (!entry.jeomsarang || entry.jeomsarang === '') {
+    // 빈 결과는 점역기가 아무것도 내지 못한 것이므로 불일치로 센다.
+    if (typeof entry.jeomsarang !== 'string') {
       s.skipped_no_jeomsarang++
       return
     }
@@ -131,7 +144,9 @@ async function processFile(
     }
 
     s.measured++
-    if (pdfForms.includes(entry.jeomsarang)) {
+    const normalized = normalizeForComparison(entry.jeomsarang, entry.input)
+    const answers = pdfForms.map((unicode) => normalizeForComparison(unicode, entry.input))
+    if (answers.includes(normalized)) {
       s.match++
     } else {
       s.mismatch++
@@ -141,7 +156,7 @@ async function processFile(
           line: lineNumber,
           input: entry.input,
           pdf: pdfForms.join(' / '),
-          jeomsarang: entry.jeomsarang,
+          jeomsarang: normalized,
         })
       }
     }
@@ -187,8 +202,8 @@ async function main() {
   lines.push(
     '  - 점사랑 결과 = test_cases JSON 의 `jeomsarang` 필드 (BrailleTransLibrary DLL 로 직접 점역)',
   )
-  lines.push('- 비교 방식: 단순 유니코드 문자열 동치 (`jeomsarang === unicode`)')
-  lines.push('- Skip 정책: LaTeX 변형, 빈 input, jeomsarang 미수집, unicode 미정의 항목 제외')
+  lines.push('- 비교 방식: 유니코드 문자열 동치. ASCII 공백은 점자 빈칸으로 맞추고, 입력 경계가 영문자이면 외곽 ⠴/⠲ 를 양쪽에서 뗀다 (three_way_bench 와 같은 기준).')
+  lines.push('- Skip 정책: LaTeX 변형, 빈 input, jeomsarang 키 없음, unicode 미정의 항목 제외')
   lines.push('')
 
   lines.push('## 전체 요약')
@@ -199,7 +214,7 @@ async function main() {
   lines.push(`| 측정 대상 | ${grand.measured} |`)
   lines.push(`| 제외 (LaTeX) | ${grand.skipped_latex} |`)
   lines.push(`| 제외 (빈 input) | ${grand.skipped_empty_input} |`)
-  lines.push(`| 제외 (jeomsarang 미수집) | ${grand.skipped_no_jeomsarang} |`)
+  lines.push(`| 제외 (jeomsarang 키 없음) | ${grand.skipped_no_jeomsarang} |`)
   lines.push(`| 제외 (unicode 없음) | ${grand.skipped_no_unicode} |`)
   lines.push(
     `| **점사랑 PDF 정답 일치** | **${grand.match} (${pct(grand.match, grand.measured)})** |`,
@@ -208,7 +223,7 @@ async function main() {
     `| **점사랑 PDF 정답 불일치** | **${grand.mismatch} (${pct(grand.mismatch, grand.measured)})** |`,
   )
   lines.push('')
-  lines.push('> 참고 — braillify 의 PDF 정답 일치: **2419/2419 = 100.00%** (cargo test test_by_testcase).')
+  lines.push('> 참고 — braillify 의 PDF 정답 일치는 `cargo test --release -p braillify test_by_testcase` 로 본다 (`limitation` 항목 외 100%).')
   lines.push('')
 
   lines.push('## 카테고리별')
@@ -289,7 +304,7 @@ async function main() {
   console.log(`Skip:     ${skipTotal}`)
   console.log(`  - LaTeX:              ${grand.skipped_latex}`)
   console.log(`  - 빈 input:           ${grand.skipped_empty_input}`)
-  console.log(`  - jeomsarang 미수집:  ${grand.skipped_no_jeomsarang}`)
+  console.log(`  - jeomsarang 키 없음:  ${grand.skipped_no_jeomsarang}`)
   console.log(`  - unicode 없음:       ${grand.skipped_no_unicode}`)
   console.log('')
   console.log('보고서:   bench/JEOMSARANG_BENCH.md')

@@ -14,8 +14,8 @@
     "internal": "lim",
     "expected": "71013",
     "unicode": "⠇⠊⠍",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠇⠊⠍⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠇⠊⠍⠈⠲"
   },
   {
     "input": "$\\lim_{x \\to b} g(x)$",

@@ -15,8 +15,8 @@
     "internal": "\\",
     "expected": "51",
     "unicode": "⠳",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠳⠴⠈⠎",
+    "jeomsarang": "⠈⠎⠸⠳⠈⠎"
   },
   {
     "input": "$P(B|A) = \\frac{1}{6}$",

@@ -23,8 +23,8 @@
     "internal": "p@@5",
     "expected": "158834",
     "unicode": "⠏⠈⠈⠢",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠓⠁⠞⠸⠣⠏⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠓⠁⠞⠪⠏⠻⠈⠲"
   },
   {
     "input": "$\\sigma(\\hat{p}) = \\sqrt{V(\\hat{p})}$",

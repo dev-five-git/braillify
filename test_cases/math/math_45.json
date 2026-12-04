@@ -14,8 +14,8 @@
     "internal": "y33f8x0",
     "expected": "61181811384552",
     "unicode": "⠽⠒⠒⠋⠦⠭⠴",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠽⠐⠶⠋⠐⠣⠭⠠⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠽⠰⠶⠋⠶⠭⠶⠈⠲"
   },
   {
     "input": "f(x-1)",
@@ -32,8 +32,8 @@
     "internal": "f8x9#a0",
     "expected": "1138452060152",
     "unicode": "⠋⠦⠭⠔⠼⠁⠴",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠋⠐⠣⠭⠤⠼⠁⠠⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠋⠶⠭⠤⠼⠁⠶⠈⠲"
   },
   {
     "input": "(g∘f)(x)=g(f(x))",
@@ -50,8 +50,8 @@
     "internal": "8g_0f08x033g8f8x00",
     "expected": "382756521152384552181827381138455252",
     "unicode": "⠦⠛⠸⠴⠋⠴⠦⠭⠴⠒⠒⠛⠦⠋⠦⠭⠴⠴",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠦⠄⠴⠛ ⠸⠡⠉⠊⠗⠉ ⠋⠐⠜⠐⠣⠭⠐⠜⠐⠶⠛⠐⠣⠋⠐⠣⠭⠠⠴⠠⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠶⠛⠀⠈⠳⠉⠊⠗⠉⠀⠋⠶⠶⠭⠶⠰⠶⠛⠶⠋⠶⠭⠶⠶⠈⠲"
   },
   {
     "input": "y=f⁻¹(x)",
@@ -68,8 +68,8 @@
     "internal": "y33f^9#a8x0",
     "expected": "611818112420601384552",
     "unicode": "⠽⠒⠒⠋⠘⠔⠼⠁⠦⠭⠴",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠽⠐⠶⠋⠈⠢⠸⠣⠤⠼⠁⠸⠜⠐⠣⠭⠠⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠽⠰⠶⠋⠈⠢⠪⠤⠼⠁⠻⠶⠭⠶⠈⠲"
   },
   {
     "input": "$x \\xrightarrow{f} y$",

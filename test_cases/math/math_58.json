@@ -14,8 +14,8 @@
     "internal": "!!",
     "expected": "4646",
     "unicode": "⠮⠮",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠊⠔⠞⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠊⠊⠝⠞⠈⠲"
   },
   {
     "input": "∬_A f(x,y)dxdy",
@@ -32,8 +32,8 @@
     "internal": "!!;,a`f8x\"`y0dxdy",
     "expected": "4646483210113845160615225452561",
     "unicode": "⠮⠮⠰⠠⠁⠀⠋⠦⠭⠐⠀⠽⠴⠙⠭⠙⠽",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠊⠔⠞⠨⠤⠠⠁ ⠋⠐⠣⠭⠰⠂⠽⠐⠜⠙⠭⠙⠽⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠊⠊⠝⠞⠈⠸⠠⠁⠀⠋⠶⠭⠂⠽⠶⠙⠭⠙⠽⠈⠲"
   },
   {
     "input": "$\\int_a^b \\int_c^d f(r)drd\\theta$",

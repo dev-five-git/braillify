@@ -21,8 +21,8 @@
     "expected": "609334603251818601711",
     "unicode": "⠼⠉⠃⠢⠼⠃⠙⠒⠒⠼⠑⠋",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠉⠃⠢⠼⠃⠙⠒⠒⠼⠑⠋⠴⠈⠎",
+    "jeomsarang": "⠴⠈⠎⠼⠉⠃⠢⠼⠃⠙⠒⠒⠼⠑⠋⠴⠈⠎"
   },
   {
     "input": "ax=b",
@@ -38,7 +38,7 @@
     "expected": "14518183",
     "unicode": "⠁⠭⠒⠒⠃",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁⠭⠐⠶⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠁⠭⠰⠶⠃⠈⠲"
   }
 ]

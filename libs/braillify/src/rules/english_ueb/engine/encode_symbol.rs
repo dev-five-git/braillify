@@ -1,13 +1,3 @@
-fn spatial_row_has_earlier_vertical(tokens: &[EnglishToken], i: usize) -> bool {
-    let row_start = tokens[..i]
-        .iter()
-        .rposition(|token| matches!(token, EnglishToken::LineBreak))
-        .map_or(0, |position| position + 1);
-    tokens[row_start..i]
-        .iter()
-        .any(|token| matches!(token, EnglishToken::Symbol('│')))
-}
-
 struct SymbolPassageContext<'a> {
     tokens: &'a [EnglishToken],
     index: usize,
@@ -63,10 +53,56 @@ fn ueb_inverted_punctuation_cells(c: char) -> Vec<u8> {
     ]
 }
 
+/// A symbol that is the whole text: Appendix 3 lists it with its grade 1 form.
+/// A sign with several uses takes its primary one there — the §3.11 prime, not a
+/// §15.2 stress mark; the §7.2 dash, not the long dash for omitted letters; the
+/// §13.5.1 inverted marks, not the foreign-code cells.
+fn lone_symbol_cells(c: char) -> Option<Vec<u8>> {
+    match c {
+        '′' => Some(vec![decode_unicode('⠶')]),
+        '″' => Some(vec![decode_unicode('⠶'), decode_unicode('⠶')]),
+        '—' => Some(vec![decode_unicode('⠠'), decode_unicode('⠤')]),
+        '¡' | '¿' => Some(ueb_inverted_punctuation_cells(c)),
+        _ => super::appendix_3::encode_symbol(c),
+    }
+}
+
+/// §3.22 with §11.7: a sign printed inside a circle (U+20DD after it) is the
+/// circle shape holding that sign — `⠰⠫`, the circle `⠿`, `⠪`, then the sign.
+fn circled_sign_cells(c: char) -> Option<Vec<u8>> {
+    let sign = super::rule_7::encode_punctuation(c).or_else(|| super::rule_3::encode_symbol(c))?;
+    let mut cells = vec![
+        GRADE1,
+        decode_unicode('⠫'),
+        decode_unicode('⠿'),
+        decode_unicode('⠪'),
+    ];
+    cells.extend(sign);
+    Some(cells)
+}
+
 macro_rules! encode_symbol_arm {
-    ($engine:expr, $tokens:ident, $out:ident, $prev_was_number:ident, $numeric_mode:ident, $skip_to:ident, $line_mode_active:ident, $passage:ident, $cap_term:ident, $in_passage:ident, $url_listing:ident, $regex_listing:ident, $foreign_code:ident, $spanish_foreign:ident, $foreign_passage:ident, $early_english:ident, $preserve_spatial_newlines:ident, $skip_flattened_line_indent:ident, $numeric_separator_count:ident, $i:ident, $c:ident) => {
+    ($engine:expr, $tokens:ident, $out:ident, $prev_was_number:ident, $numeric_mode:ident, $skip_to:ident, $line_mode_active:ident, $passage:ident, $cap_term:ident, $in_passage:ident, $url_listing:ident, $regex_listing:ident, $foreign_code:ident, $spanish_foreign:ident, $foreign_passage:ident, $early_english:ident, $preserve_spatial_newlines:ident, $skip_flattened_line_indent:ident, $numeric_separator_count:ident, $explicit_english:ident, $i:ident, $c:ident) => {
 			                {
 			                    $skip_flattened_line_indent = false;
+			                    if let Some(cells) = ($tokens.len() == 1)
+			                        .then(|| lone_symbol_cells(*$c))
+			                        .flatten()
+			                    {
+			                        $out.extend(cells);
+			                        $prev_was_number = false;
+			                        $numeric_mode = false;
+			                        continue;
+			                    }
+			                    if matches!($tokens.get($i + 1), Some(EnglishToken::Symbol('\u{20DD}')))
+			                        && let Some(cells) = circled_sign_cells(*$c)
+			                    {
+			                        $out.extend(cells);
+			                        $skip_to = $i + 2;
+			                        $prev_was_number = false;
+			                        $numeric_mode = false;
+			                        continue;
+			                    }
 			                    if $passage.is_none()
 			                        && let Some(active_passage) = guillemet_styled_passage(
 			                            SymbolPassageContext {
@@ -432,40 +468,6 @@ macro_rules! encode_symbol_arm {
 	                        $numeric_mode = false;
 	                        continue;
 	                    }
-                    if $preserve_spatial_newlines && *$c == '│' {
-                        if let Some(EnglishToken::Symbol(next @ ('╲' | '╱'))) = $tokens.get($i + 1) {
-                            let mut k = $i + 2;
-                            let mut later_vertical = false;
-                            while !matches!($tokens.get(k), None | Some(EnglishToken::LineBreak)) {
-                                if matches!($tokens.get(k), Some(EnglishToken::Symbol('│'))) {
-                                    later_vertical = true;
-                                    break;
-                                }
-                                k += 1;
-                            }
-                            let earlier_vertical = spatial_row_has_earlier_vertical($tokens, $i);
-                            if later_vertical || earlier_vertical {
-                                $out.push(decode_unicode('⠸'));
-                                $prev_was_number = false;
-                                $numeric_mode = false;
-                                continue;
-                            }
-                            $out.push(decode_unicode(if *next == '╲' { '⠣' } else { '⠜' }));
-                            $prev_was_number = false;
-                            $numeric_mode = false;
-                            continue;
-                        }
-                        if matches!($i.checked_sub(1).and_then(|p| $tokens.get(p)), Some(EnglishToken::Symbol('╲' | '╱'))) {
-                            let later_diagonal = $tokens.get($i + 1).is_some_and(|next| {
-                                matches!(next, EnglishToken::Symbol('╲' | '╱'))
-                            });
-                            if !later_diagonal {
-                                $prev_was_number = false;
-                                $numeric_mode = false;
-                                continue;
-                            }
-                        }
-                    }
 	                    if $preserve_spatial_newlines
 	                        && let Some(cells) = super::rule_16::line_arrow(*$c)
 	                    {
@@ -489,7 +491,10 @@ macro_rules! encode_symbol_arm {
                         $numeric_mode = false;
                         continue;
                     }
-                    let tone_level_context = $tokens.iter().any(|t| matches!(t, EnglishToken::Symbol('↑')))
+                    // Only an arrow can be a tone mark, so the document is scanned
+                    // for the other arrow only when this symbol is one.
+                    let tone_level_context = matches!(*$c, '↑' | '↓')
+                        && $tokens.iter().any(|t| matches!(t, EnglishToken::Symbol('↑')))
                         && $tokens.iter().any(|t| matches!(t, EnglishToken::Symbol('↓')));
                     if tone_level_context
                         && matches!(*$c, '↑' | '↓')
@@ -667,6 +672,14 @@ macro_rules! encode_symbol_arm {
                             .or_else(|| super::rule_7::encode_punctuation(*$c))
                             .or_else(|| super::rule_3::encode_symbol(*$c))
                             .or_else(|| super::rule_6::encode_vulgar_fraction(*$c))
+                            .or_else(|| super::rule_4::eng_schwa_cells(*$c))
+                            // Text not declared English leaves these technical signs
+                            // unread here, so it goes on to the math path instead.
+                            .or_else(|| {
+                                $explicit_english
+                                    .then(|| super::appendix_3::encode_symbol(*$c))
+                                    .flatten()
+                            })
                     }?;
 		                    $out.extend(cells);
 		                    if solidus_linebreak_space_after($tokens, $i) {
@@ -676,8 +689,8 @@ macro_rules! encode_symbol_arm {
 		                        $out.extend([decode_unicode('⠐'), SPACE]);
 		                    }
 	                    if *$c == ','
-	                        && angle_group_comma($tokens, $i)
                         && !matches!($tokens.get($i + 1), Some(EnglishToken::Space))
+	                        && angle_group_comma($tokens, $i)
                     {
                         $out.push(SPACE);
                     }

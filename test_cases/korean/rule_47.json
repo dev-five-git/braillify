@@ -13,8 +13,8 @@
     "expected": "602512609",
     "unicode": "⠼⠙⠌⠼⠉",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠋⠗⠁⠉⠦⠂⠼⠉⠐⠴⠦⠂⠼⠙⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠋⠗⠁⠉⠪⠼⠉⠻⠪⠼⠙⠻⠈⠲"
   },
   {
     "input": "⅔",
@@ -30,8 +30,8 @@
     "expected": "60912603",
     "unicode": "⠼⠉⠌⠼⠃",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠋⠗⠁⠉⠦⠂⠼⠃⠐⠴⠦⠂⠼⠉⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠋⠗⠁⠉⠪⠼⠃⠻⠪⠼⠉⠻⠈⠲"
   },
   {
     "input": "3⅙",
@@ -47,8 +47,8 @@
     "expected": "609601112601",
     "unicode": "⠼⠉⠼⠋⠌⠼⠁",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠉⠸⠡⠴⠋⠗⠁⠉⠦⠂⠼⠁⠐⠴⠦⠂⠼⠋⠐⠴⠈⠎",
+    "jeomsarang": "⠲⠼⠉⠈⠳⠰⠋⠗⠁⠉⠪⠼⠁⠻⠪⠼⠋⠻⠈⠲"
   },
   {
     "input": "학생들 가운데 $\\frac{3}{5}$은 피자를 주문했고, $\\frac{2}{5}$는 햄버거를 주문했다.",

@@ -14,8 +14,8 @@
     "internal": "arc6s,a",
     "expected": "12392214321",
     "unicode": "⠁⠗⠉⠖⠎⠠⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠜⠉⠎⠔ ⠠⠁⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠁⠗⠉⠎⠊⠝⠀⠠⠁⠈⠲"
   },
   {
     "input": "sin⁻¹A",
@@ -32,8 +32,8 @@
     "internal": "6s^9#a,a",
     "expected": "22142420601321",
     "unicode": "⠖⠎⠘⠔⠼⠁⠠⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠔⠈⠢⠸⠣⠤⠼⠁⠸⠜⠠⠁⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠊⠝⠈⠢⠪⠤⠼⠁⠻⠠⠁⠈⠲"
   },
   {
     "input": "3sin⁻¹x",
@@ -50,8 +50,8 @@
     "internal": "#c6s^9#ax",
     "expected": "6092214242060145",
     "unicode": "⠼⠉⠖⠎⠘⠔⠼⠁⠭",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠉⠸⠡⠴⠎⠔⠈⠢⠸⠣⠤⠼⠁⠸⠜⠭⠈⠎",
+    "jeomsarang": "⠲⠼⠉⠈⠳⠎⠊⠝⠈⠢⠪⠤⠼⠁⠻⠭⠈⠲"
   },
   {
     "input": "$\\sin^{-1}\\frac{x}{3}$",
@@ -77,7 +77,7 @@
     "internal": "6s86s^9#ax0",
     "expected": "221438221424206014552",
     "unicode": "⠖⠎⠦⠖⠎⠘⠔⠼⠁⠭⠴",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠔⠐⠣⠸⠡⠎⠔⠈⠢⠸⠣⠤⠼⠁⠸⠜⠭⠠⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠊⠝⠶⠈⠳⠎⠊⠝⠈⠢⠪⠤⠼⠁⠻⠭⠶⠈⠲"
   }
 ]

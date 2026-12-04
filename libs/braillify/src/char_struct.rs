@@ -78,6 +78,11 @@ impl CharType {
         if c.is_ascii_digit() {
             return Ok(Self::Number(c));
         }
+        // A Hangul syllable is never a symbol (`hangul_syllables_are_not_symbols`),
+        // so the commonest character skips every symbol table below.
+        if (0xAC00..=0xD7A3).contains(&code) {
+            return Ok(Self::Korean(KoreanChar::new(c)?));
+        }
         if is_symbol_char(c) {
             return Ok(Self::Symbol(c));
         }
@@ -107,9 +112,6 @@ impl CharType {
         // if !(0xAC00 <= code && code <= 0xD7A3) {
         //     return Ok(Self::Char(c));
         // }
-        if (0xAC00..=0xD7A3).contains(&code) {
-            return Ok(Self::Korean(KoreanChar::new(c)?));
-        }
         if c.is_whitespace() {
             return Ok(Self::Space(c));
         }
@@ -231,6 +233,18 @@ mod test {
 
     use super::*;
     use proptest::prelude::*;
+
+    /// `CharType::new` classifies a Hangul syllable before consulting the symbol
+    /// tables, which is only the same answer while no syllable is in them.
+    #[test]
+    fn hangul_syllables_are_not_symbols() {
+        for ch in '\u{AC00}'..='\u{D7A3}' {
+            assert!(
+                !is_symbol_char(ch) && !is_math_symbol_char(ch) && !is_unicode_fraction(ch),
+                "{ch}"
+            );
+        }
+    }
 
     /// `CharType::new` 분류 표 — 각 variant의 대표 입력.
     /// `$`, `\` 는 line 61 `is_symbol_char` 또는 line 66 `is_math_symbol_char`에서 Symbol/MathSymbol로 분류.

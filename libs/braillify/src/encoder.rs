@@ -16,6 +16,9 @@ pub struct Encoder {
     math_mode_active: bool,
     rule_engine: rules::engine::RuleEngine,
     token_engine: rules::token_engine::TokenRuleEngine,
+    /// Blank cells of the word-separating spaces in the last token-pipeline encode;
+    /// `None` when the last encode took a whole-input route instead.
+    space_cells: Option<Vec<usize>>,
 }
 
 fn document_has_ascii_and_korean(tokens: &[Token<'_>]) -> bool {
@@ -186,6 +189,7 @@ impl Encoder {
             math_mode_active: false,
             rule_engine,
             token_engine,
+            space_cells: None,
         }
     }
 
@@ -193,7 +197,13 @@ impl Encoder {
         self.english_indicator
     }
 
+    /// Takes the blank cells recorded by the last encode, if it used the token pipeline.
+    pub(crate) fn take_space_cells(&mut self) -> Option<Vec<usize>> {
+        self.space_cells.take()
+    }
+
     pub fn reset_state(&mut self) {
+        self.space_cells = None;
         self.is_english = false;
         self.triple_big_english = false;
         self.has_processed_word = false;
@@ -267,6 +277,13 @@ impl Encoder {
         transform(text, &mut ir.tokens)?;
 
         let output = rules::emit::emit(&mut ir, &mut self.rule_engine)?;
+        let offset = result.len();
+        self.space_cells = Some(
+            std::mem::take(&mut ir.state.space_cells)
+                .into_iter()
+                .map(|cell| cell + offset)
+                .collect(),
+        );
         result.extend(output);
 
         self.is_english = ir.state.is_english;
@@ -278,6 +295,7 @@ impl Encoder {
     }
 
     pub fn encode(&mut self, text: &str, result: &mut Vec<u8>) -> Result<(), String> {
+        self.space_cells = None;
         // UEB Grade-2 path: pure-English input (no Korean, UEB-eligible, no
         // explicit mode) is encoded by the unified English engine. It returns
         // `Some` only when it fully handles the input; otherwise we fall through

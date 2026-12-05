@@ -115,12 +115,16 @@ pub struct EncoderState {
     /// 0보다 크면 현재 위치는 paired closing 위치이므로 `’`를 `⠴⠄`로 emit.
     /// 0이면 standalone apostrophe로 `⠄` 한 셀만 emit. (PDF 제61항)
     pub unmatched_open_single_quotes: i32,
+    /// Output index of each blank cell emitted for a word-separating space token, in
+    /// order. [`crate::encode_with_word_spans`] turns them into word spans.
+    pub space_cells: Vec<usize>,
 }
 
 impl EncoderState {
     pub fn new(english_indicator: bool) -> Self {
         Self {
             mode_stack: vec![EncodingMode::Korean],
+            space_cells: Vec::new(),
             english_indicator,
             is_english: false,
             triple_big_english: false,

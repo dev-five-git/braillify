@@ -468,6 +468,7 @@ pub fn emit(ir: &mut DocumentIR, char_engine: &mut RuleEngine) -> Result<Vec<u8>
             }
             Token::Space(SpaceKind::Regular) => {
                 if !is_math_operator_space_suppression(&ir.tokens, idx) {
+                    ir.state.space_cells.push(result.len());
                     result.push(0);
                 }
             }

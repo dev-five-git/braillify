@@ -152,6 +152,9 @@ pub struct EnglishUebEngine {
     /// §13: the caller declares the text foreign (`context: fr`), so it is
     /// a foreign passage whatever the vocabulary looks like.
     declared_foreign: bool,
+    /// §2.5.1: the caller chose uncontracted (grade 1) braille, so no word
+    /// takes a contraction and no grade 1 indicator guards one (§5.11.1).
+    uncontracted: bool,
 }
 
 impl Default for EnglishUebEngine {
@@ -179,6 +182,21 @@ impl EnglishUebEngine {
             declared_foreign: true,
             ..Self::new()
         }
+    }
+
+    /// The engine for uncontracted (grade 1) braille (§2.5.1). It registers no
+    /// contraction rule, and its word paths spell every word.
+    pub fn uncontracted() -> Self {
+        Self {
+            contractions: ContractionEngine::default(),
+            declared_foreign: false,
+            uncontracted: true,
+        }
+    }
+
+    /// Whether this engine writes uncontracted braille (§2.5.1).
+    pub(super) fn is_uncontracted(&self) -> bool {
+        self.uncontracted
     }
 
     /// Build the engine with the currently-implemented contraction rules.
@@ -227,6 +245,7 @@ impl EnglishUebEngine {
         Self {
             contractions,
             declared_foreign: false,
+            uncontracted: false,
         }
     }
 
@@ -763,7 +782,7 @@ impl EnglishUebEngine {
                 }
                 EnglishToken::Word(chars) => {
                     pending_word = Some((out.len(), super::attempt_count()));
-                    encode_word_arm!(self, tokens, explicit_english, out, prev_was_number, numeric_mode, skip_to, line_mode_active, grade1_passage, cap_start_grade1, in_passage, escaped_code, regex_listing, spanish_foreign, foreign_passage, scansion_stress_context, early_english, spatial_grade1_passage, skip_flattened_line_indent, i, chars)
+                    encode_word_arm!(self, tokens, explicit_english, out, prev_was_number, numeric_mode, skip_to, line_mode_active, grade1_passage, cap_start_grade1, in_passage, cap_term, escaped_code, regex_listing, spanish_foreign, foreign_passage, scansion_stress_context, early_english, spatial_grade1_passage, skip_flattened_line_indent, i, chars)
                 }
                 EnglishToken::WordDivision { chars, break_at } if poem_linear_context => {
                     let (left, right) = chars.split_at(*break_at);

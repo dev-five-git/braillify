@@ -812,10 +812,96 @@ pub(super) fn encode_pdf_abbreviation(chars: &[char]) -> Option<Vec<u8>> {
     }
 }
 
+/// UEB §2.5.1 with §8: a word spelled letter by letter, for uncontracted
+/// braille, with its capitals.
+///
+/// A whole capitalised word takes the capitalised word indicator (§8.3.1), a
+/// capital run inside a word takes it for that run and the capitals terminator
+/// before lowercase letters follow it (§8.6.3), and a lone capital takes the
+/// capital letter indicator (§8.2.1). Modified letters keep their §4.2
+/// modifiers. `suppress_caps` is set inside a capitals passage (§8.4), whose
+/// indicators already carry the capitals.
+pub(super) fn spell_uncontracted(
+    chars: &[char],
+    suppress_caps: bool,
+    out: &mut Vec<u8>,
+) -> Option<()> {
+    let lower = |c: char| c.to_lowercase().next().unwrap_or(c);
+    if suppress_caps {
+        for &c in chars {
+            push_literal_letter(lower(c), out)?;
+        }
+        return Some(());
+    }
+    match classify_caps(chars) {
+        Some(caps) => {
+            match caps {
+                Caps::None => {}
+                Caps::Single => out.push(CAPITAL),
+                Caps::Word => out.extend([CAPITAL, CAPITAL]),
+            }
+            for &c in chars {
+                push_literal_letter(lower(c), out)?;
+            }
+        }
+        None => {
+            let mut index = 0;
+            while index < chars.len() {
+                let run = chars[index..]
+                    .iter()
+                    .take_while(|c| c.is_uppercase())
+                    .count();
+                match run {
+                    0 | 1 => push_literal_letter(chars[index], out)?,
+                    _ => {
+                        out.extend([CAPITAL, CAPITAL]);
+                        for &c in &chars[index..index + run] {
+                            push_literal_letter(lower(c), out)?;
+                        }
+                        if index + run < chars.len() {
+                            out.extend([CAPITAL, decode_unicode('⠄')]);
+                        }
+                    }
+                }
+                index += run.max(1);
+            }
+        }
+    }
+    Some(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::test_support::{cells, enc};
     use super::*;
+
+    fn spelled(word: &str, suppress_caps: bool) -> String {
+        let chars: Vec<char> = word.chars().collect();
+        let mut out = Vec::new();
+        spell_uncontracted(&chars, suppress_caps, &mut out).expect("letters encode");
+        out.into_iter()
+            .map(crate::unicode::encode_unicode)
+            .collect()
+    }
+
+    // UEB §2.5.1: no contraction; the capital indicators follow §8.2.1, §8.3.1
+    // and §8.6.3, the modifier §4.2.
+    #[rstest::rstest]
+    #[case::lowercase("the", "⠞⠓⠑")]
+    #[case::capitalised("The", "⠠⠞⠓⠑")]
+    #[case::capitalised_word("THE", "⠠⠠⠞⠓⠑")]
+    #[case::lone_capital("C", "⠠⠉")]
+    #[case::internal_capital("McDonald", "⠠⠍⠉⠠⠙⠕⠝⠁⠇⠙")]
+    #[case::capital_run_then_lowercase("WALKing", "⠠⠠⠺⠁⠇⠅⠠⠄⠊⠝⠛")]
+    #[case::modified_letter("café", "⠉⠁⠋⠘⠌⠑")]
+    fn spells_an_uncontracted_word_with_its_capitals(#[case] word: &str, #[case] expected: &str) {
+        assert_eq!(spelled(word, false), expected);
+    }
+
+    #[test]
+    fn a_capitals_passage_carries_the_capitals_of_an_uncontracted_word() {
+        assert_eq!(spelled("THE", true), "⠞⠓⠑");
+    }
 
     #[test]
     fn opening_grouping_sign_supplies_upper_dots() {

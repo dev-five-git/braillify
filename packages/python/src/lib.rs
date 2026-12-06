@@ -3,34 +3,53 @@ use braillify::cli::run_cli;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-#[pyfunction]
-#[pyo3(signature = (text, context=None))]
-fn encode(text: &str, context: Option<&str>) -> PyResult<Vec<u8>> {
+/// Options from the binding's optional arguments: `context` names how to read
+/// the text (see `braillify::encode_in_context`), and `english_contractions=False`
+/// writes English in uncontracted (grade 1) braille (UEB §2.5.1).
+fn options(
+    context: Option<&str>,
+    english_contractions: bool,
+) -> Result<braillify_core::EncodeOptions, String> {
+    let options = braillify_core::EncodeOptions {
+        english_contractions,
+        ..Default::default()
+    };
     match context {
-        Some(context) => braillify_core::encode_in_context(text, context),
-        None => braillify_core::encode(text),
+        Some(context) => options.in_context(context),
+        None => Ok(options),
     }
-    .map_err(PyErr::new::<PyValueError, _>)
 }
 
 #[pyfunction]
-#[pyo3(signature = (text, context=None))]
-fn translate_to_unicode(text: &str, context: Option<&str>) -> PyResult<String> {
-    match context {
-        Some(context) => braillify_core::encode_to_unicode_in_context(text, context),
-        None => braillify_core::encode_to_unicode(text),
-    }
-    .map_err(PyErr::new::<PyValueError, _>)
+#[pyo3(signature = (text, context=None, english_contractions=true))]
+fn encode(text: &str, context: Option<&str>, english_contractions: bool) -> PyResult<Vec<u8>> {
+    options(context, english_contractions)
+        .and_then(|options| braillify_core::encode_with_options(text, &options))
+        .map_err(PyErr::new::<PyValueError, _>)
 }
 
 #[pyfunction]
-#[pyo3(signature = (text, context=None))]
-fn translate_to_braille_font(text: &str, context: Option<&str>) -> PyResult<String> {
-    match context {
-        Some(context) => braillify_core::encode_to_braille_font_in_context(text, context),
-        None => braillify_core::encode_to_braille_font(text),
-    }
-    .map_err(PyErr::new::<PyValueError, _>)
+#[pyo3(signature = (text, context=None, english_contractions=true))]
+fn translate_to_unicode(
+    text: &str,
+    context: Option<&str>,
+    english_contractions: bool,
+) -> PyResult<String> {
+    options(context, english_contractions)
+        .and_then(|options| braillify_core::encode_to_unicode_with_options(text, &options))
+        .map_err(PyErr::new::<PyValueError, _>)
+}
+
+#[pyfunction]
+#[pyo3(signature = (text, context=None, english_contractions=true))]
+fn translate_to_braille_font(
+    text: &str,
+    context: Option<&str>,
+    english_contractions: bool,
+) -> PyResult<String> {
+    options(context, english_contractions)
+        .and_then(|options| braillify_core::encode_to_braille_font_with_options(text, &options))
+        .map_err(PyErr::new::<PyValueError, _>)
 }
 
 #[pyfunction]
@@ -65,7 +84,7 @@ mod tests {
     #[test]
     fn encode_happy_path_returns_bytes() {
         Python::attach(|_py| {
-            let result = encode("안녕", None).expect("encode must succeed");
+            let result = encode("안녕", None, true).expect("encode must succeed");
             assert!(!result.is_empty());
         });
     }
@@ -75,7 +94,7 @@ mod tests {
         Python::attach(|_py| {
             // 😀 is not a supported CharType → core encode returns Err →
             // mapped to PyValueError via map_err.
-            let result = encode("😀", None);
+            let result = encode("😀", None, true);
             assert!(result.is_err());
         });
     }
@@ -83,7 +102,7 @@ mod tests {
     #[test]
     fn translate_to_unicode_happy_path() {
         Python::attach(|_py| {
-            let result = translate_to_unicode("hi", None).expect("must succeed");
+            let result = translate_to_unicode("hi", None, true).expect("must succeed");
             assert!(!result.is_empty());
             // Output must be Braille Unicode (U+2800..=U+28FF).
             for ch in result.chars() {
@@ -96,14 +115,14 @@ mod tests {
     #[test]
     fn translate_to_unicode_failure_maps_to_pyerr() {
         Python::attach(|_py| {
-            assert!(translate_to_unicode("😀", None).is_err());
+            assert!(translate_to_unicode("😀", None, true).is_err());
         });
     }
 
     #[test]
     fn translate_to_braille_font_happy_path() {
         Python::attach(|_py| {
-            let result = translate_to_braille_font("hi", None).expect("must succeed");
+            let result = translate_to_braille_font("hi", None, true).expect("must succeed");
             assert!(!result.is_empty());
         });
     }
@@ -111,7 +130,7 @@ mod tests {
     #[test]
     fn translate_to_braille_font_failure_maps_to_pyerr() {
         Python::attach(|_py| {
-            assert!(translate_to_braille_font("😀", None).is_err());
+            assert!(translate_to_braille_font("😀", None, true).is_err());
         });
     }
 
@@ -119,16 +138,46 @@ mod tests {
     fn every_function_reads_the_named_context() {
         Python::attach(|_py| {
             let science = Some("science");
-            assert_eq!(translate_to_unicode("pOH", science).unwrap(), "⠴⠏⠠⠕⠠⠓");
-            assert_eq!(translate_to_braille_font("pOH", science).unwrap(), "⠴⠏⠠⠕⠠⠓");
-            assert_eq!(encode("pOH", science).unwrap().len(), 6);
+            assert_eq!(
+                translate_to_unicode("pOH", science, true).unwrap(),
+                "⠴⠏⠠⠕⠠⠓"
+            );
+            assert_eq!(
+                translate_to_braille_font("pOH", science, true).unwrap(),
+                "⠴⠏⠠⠕⠠⠓"
+            );
+            assert_eq!(encode("pOH", science, true).unwrap().len(), 6);
+        });
+    }
+
+    // UEB 2024 §2.5.1: uncontracted braille is an option the caller selects.
+    #[test]
+    fn every_function_reads_the_english_contractions_option() {
+        Python::attach(|_py| {
+            assert_eq!(
+                translate_to_unicode("the chat", None, true).unwrap(),
+                "⠮⠀⠡⠁⠞"
+            );
+            assert_eq!(
+                translate_to_unicode("the chat", None, false).unwrap(),
+                "⠞⠓⠑⠀⠉⠓⠁⠞"
+            );
+            assert_eq!(
+                translate_to_braille_font("the chat", None, false).unwrap(),
+                "⠞⠓⠑⠀⠉⠓⠁⠞"
+            );
+            assert_eq!(encode("the chat", None, false).unwrap().len(), 8);
+            assert_eq!(
+                translate_to_unicode("the chat", Some("english"), false).unwrap(),
+                "⠞⠓⠑⠀⠉⠓⠁⠞"
+            );
         });
     }
 
     #[test]
     fn an_unknown_context_maps_to_pyerr() {
         Python::attach(|_py| {
-            assert!(translate_to_unicode("pOH", Some("chemistry")).is_err());
+            assert!(translate_to_unicode("pOH", Some("chemistry"), true).is_err());
         });
     }
 

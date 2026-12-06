@@ -216,10 +216,57 @@ where
 
 /// Options for controlling encoding behavior.
 /// Used when context cannot be derived from input text alone.
-#[derive(Debug, Clone, Default)]
+///
+/// Build it from [`Default`] and change the fields you need, so a field added
+/// later keeps its default:
+///
+/// ```
+/// let options = braillify::EncodeOptions {
+///     english_contractions: false,
+///     ..Default::default()
+/// };
+/// assert_eq!(
+///     braillify::encode_to_unicode_with_options("the chat", &options).unwrap(),
+///     "⠞⠓⠑⠀⠉⠓⠁⠞"
+/// );
+/// ```
+#[derive(Debug, Clone)]
 pub struct EncodeOptions {
-    /// Override the default encoding mode (normally Korean).
+    /// Override the default encoding mode (normally Korean). Pick one by name
+    /// with [`EncodeOptions::in_context`].
     pub default_mode: Option<crate::rules::context::EncodingMode>,
+    /// Whether English text is written in contracted (grade 2) braille, the
+    /// default. `false` selects uncontracted (grade 1) braille, a transcription
+    /// option for readers who have not learned contracted braille (UEB 2024
+    /// §2.5.1): no wordsign, groupsign or shortform is used, and grade 1
+    /// indicators appear only where another rule needs one (§5.11.1).
+    ///
+    /// Korean braille has no uncontracted form (한국 점자 규정 제4항, 제13–18항),
+    /// so a text containing Hangul is written as usual whatever this says.
+    pub english_contractions: bool,
+}
+
+impl Default for EncodeOptions {
+    fn default() -> Self {
+        Self {
+            default_mode: None,
+            english_contractions: true,
+        }
+    }
+}
+
+impl EncodeOptions {
+    /// These options with the text read in a named context — the names
+    /// [`encode_in_context`] takes.
+    pub fn in_context(self, context: &str) -> Result<Self, String> {
+        let mode = context
+            .parse::<crate::rules::context::EncodingMode>()
+            .map_err(|()| format!("unknown context: {context}"))?;
+        Ok(Self {
+            default_mode: Some(mode),
+            ..self
+        })
+    }
 }
 
 /// A formatting span applied to the input text.
@@ -1240,6 +1287,12 @@ fn encode_with_options_traced(
         .is_some_and(EncodingMode::reads_science);
     let routed_by_content = options.default_mode.is_none() || science;
     let has_korean = text.chars().any(crate::utils::is_korean_char);
+    // 통일영어점자 §2.5.1 — 약자 없는 영어 점자는 고르는 표기다. 한국 점자에는 그런
+    // 표기가 없으므로(제4항, 제13–18항) 한글이 든 글에는 걸지 않는다. 안에서 다시
+    // 부르는 점역(표의 칸, 문단)도 이 선택을 따른다.
+    let _english_grade = crate::rules::english_ueb::rule_2_5::Scope::enter(
+        !options.english_contractions && !has_korean,
+    );
     // 통일영어점자 §8.8.3 — 한글 없는 글의 화학식은 영어 점자로 적는다. 과학 기호로는
     // 과학 문맥에서만 읽는다.
     let reads_science_shapes = science || (options.default_mode.is_none() && has_korean);
@@ -1266,6 +1319,7 @@ fn encode_with_options_traced(
         if text.split('\n').any(formula_paragraph) {
             let science_options = EncodeOptions {
                 default_mode: Some(EncodingMode::Science),
+                ..Default::default()
             };
             let mut cells = Vec::new();
             for (index, paragraph) in text.split('\n').enumerate() {
@@ -1787,15 +1841,7 @@ pub fn encode_to_braille_font(text: &str) -> Result<String, String> {
 /// `science_spatial` (science, writing diagrams in the spatial form), and `fr`
 /// (a French text inside English braille, written as a UEB §13 foreign passage).
 pub fn encode_in_context(text: &str, context: &str) -> Result<Vec<u8>, String> {
-    let mode = context
-        .parse::<crate::rules::context::EncodingMode>()
-        .map_err(|()| format!("unknown context: {context}"))?;
-    encode_with_options(
-        text,
-        &EncodeOptions {
-            default_mode: Some(mode),
-        },
-    )
+    encode_with_options(text, &EncodeOptions::default().in_context(context)?)
 }
 
 /// Unicode version of [`encode_in_context`].
@@ -1804,6 +1850,25 @@ pub fn encode_to_unicode_in_context(text: &str, context: &str) -> Result<String,
         .iter()
         .map(|c| unicode::encode_unicode(*c))
         .collect())
+}
+
+/// Unicode version of [`encode_with_options`].
+pub fn encode_to_unicode_with_options(
+    text: &str,
+    options: &EncodeOptions,
+) -> Result<String, String> {
+    Ok(encode_with_options(text, options)?
+        .iter()
+        .map(|c| unicode::encode_unicode(*c))
+        .collect())
+}
+
+/// Braille-font version of [`encode_with_options`].
+pub fn encode_to_braille_font_with_options(
+    text: &str,
+    options: &EncodeOptions,
+) -> Result<String, String> {
+    encode_to_unicode_with_options(text, options)
 }
 
 /// Braille-font version of [`encode_in_context`].
@@ -1815,6 +1880,72 @@ pub fn encode_to_braille_font_in_context(text: &str, context: &str) -> Result<St
 }
 
 #[cfg(test)]
+mod uncontracted_english_tests {
+    //! UEB 2024 §2.5.1 (PDF p.42, printed p.14): uncontracted (grade 1) braille
+    //! is a transcription option, selected by `english_contractions: false`.
+    use super::*;
+
+    fn uncontracted() -> EncodeOptions {
+        EncodeOptions {
+            english_contractions: false,
+            ..Default::default()
+        }
+    }
+
+    fn braille(text: &str, options: &EncodeOptions) -> String {
+        encode_to_unicode_with_options(text, options).expect("text encodes")
+    }
+
+    // The rulebook's uncontracted examples, and the indicators kept with them.
+    #[rstest::rstest]
+    // §2.5.1: no wordsign (`the`) or groupsign (`ch`).
+    #[case::the_chat("the chat", "⠞⠓⠑⠀⠉⠓⠁⠞")]
+    // §5.11.1 (PDF p.91, printed p.63): in a work entirely in grade 1 braille no
+    // grade 1 indicator guards a letter that would be a wordsign (`C`, `for`)…
+    #[case::grade1_text_without_indicators("C is for candy.", "⠠⠉⠀⠊⠎⠀⠋⠕⠗⠀⠉⠁⠝⠙⠽⠲")]
+    // …but one is still used where required for another reason: a lowercase
+    // a–j right after a digit.
+    #[case::grade1_indicator_after_digit("Question 3c", "⠠⠟⠥⠑⠎⠞⠊⠕⠝⠀⠼⠉⠰⠉")]
+    // §12.2 (PDF p.221, printed p.193): Old English is written uncontracted.
+    #[case::old_english("Bēoð gē stille.", "⠠⠃⠈⠤⠑⠕⠼⠫⠀⠛⠈⠤⠑⠀⠎⠞⠊⠇⠇⠑⠲")]
+    // §12.3 (PDF p.222, printed p.194): Luke 2:10 from the Wyclif Bible
+    // "with uncontracted braille".
+    #[case::middle_english_uncontracted(
+        "& þe aungil seide to hem, nyle Ȝee dreeden, lo soþli I euangelise to Ȝou a gret ioȜe þat shall be to alle puple.",
+        "⠈⠯⠀⠼⠮⠑⠀⠁⠥⠝⠛⠊⠇⠀⠎⠑⠊⠙⠑⠀⠞⠕⠀⠓⠑⠍⠂⠀⠝⠽⠇⠑⠀⠼⠽⠑⠑⠀⠙⠗⠑⠑⠙⠑⠝⠂⠀⠇⠕⠀⠎⠕⠼⠮⠇⠊⠀⠠⠊⠀⠑⠥⠁⠝⠛⠑⠇⠊⠎⠑⠀⠞⠕⠀⠼⠽⠕⠥⠀⠁⠀⠛⠗⠑⠞⠀⠊⠕⠼⠽⠑⠀⠼⠮⠁⠞⠀⠎⠓⠁⠇⠇⠀⠃⠑⠀⠞⠕⠀⠁⠇⠇⠑⠀⠏⠥⠏⠇⠑⠲"
+    )]
+    // §8.4: a capitals passage keeps its indicator and its terminator ⠠⠄.
+    #[case::capitals_passage("ABOUT THE TIME OF THE WAR", "⠠⠠⠠⠁⠃⠕⠥⠞⠀⠞⠓⠑⠀⠞⠊⠍⠑⠀⠕⠋⠀⠞⠓⠑⠀⠺⠁⠗⠠⠄")]
+    fn writes_the_rulebook_examples_uncontracted(#[case] text: &str, #[case] expected: &str) {
+        assert_eq!(braille(text, &uncontracted()), expected);
+        let in_english = uncontracted().in_context("english").expect("known context");
+        assert_eq!(braille(text, &in_english), expected);
+    }
+
+    // The option changes contracted words only.
+    #[test]
+    fn english_is_contracted_by_default() {
+        assert_eq!(braille("the chat", &EncodeOptions::default()), "⠮⠀⠡⠁⠞");
+    }
+
+    // Korean braille has no uncontracted form (한국 점자 규정 제4항, 제13–18항).
+    #[rstest::rstest]
+    #[case::korean("안녕하세요. 그래서 학교에 갔다.")]
+    #[case::korean_with_english("나는 the chat을 읽었다.")]
+    fn leaves_text_with_hangul_alone(#[case] text: &str) {
+        assert_eq!(
+            braille(text, &uncontracted()),
+            braille(text, &EncodeOptions::default())
+        );
+    }
+
+    #[test]
+    fn an_unknown_context_is_an_error() {
+        assert!(uncontracted().in_context("chemistry").is_err());
+    }
+}
+
+#[cfg(test)]
 mod trace_tests {
     use super::*;
     use crate::rules::context::EncodingMode;
@@ -1822,6 +1953,7 @@ mod trace_tests {
     fn korean_mode() -> EncodeOptions {
         EncodeOptions {
             default_mode: Some(EncodingMode::Korean),
+            ..Default::default()
         }
     }
 
@@ -2236,6 +2368,7 @@ mod trace_tests {
     fn forced_english_mode_still_names_its_ueb_rules(#[case] input: &str) {
         let options = EncodeOptions {
             default_mode: Some(EncodingMode::English),
+            ..Default::default()
         };
         let (cells, trace) =
             encode_with_options_and_trace(input, &options).expect("input must encode");
@@ -2678,6 +2811,7 @@ mod test {
                     } else {
                         EncodingMode::Science
                     }),
+                    ..Default::default()
                 };
                 let actual = encode_with_options(input, &options).map(|cells| {
                     cells
@@ -3062,6 +3196,7 @@ mod test {
                         &input_for_encoding,
                         &EncodeOptions {
                             default_mode: Some(mode),
+                            ..Default::default()
                         },
                     ),
                     Err(_) => encode(&input_for_encoding),
@@ -3721,6 +3856,7 @@ mod coverage_targeted_tests {
     fn encode_object_symbol_mode_each_glyph(#[case] input: &str, #[case] expected: &[u8]) {
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::ObjectSymbol),
+            ..Default::default()
         };
         assert_eq!(encode_with_options(input, &opts).unwrap(), expected);
     }
@@ -3730,6 +3866,7 @@ mod coverage_targeted_tests {
     fn encode_object_symbol_mode_non_matching_falls_through() {
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::ObjectSymbol),
+            ..Default::default()
         };
         // 'A' is not an object symbol → should not error, falls through
         let result = encode_with_options("A", &opts);
@@ -3742,6 +3879,7 @@ mod coverage_targeted_tests {
     fn encode_number_mode_roman_uppercase() {
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::Number),
+            ..Default::default()
         };
         // Single uppercase: ⠴ ⠠ <letter> ⠲
         let single = encode_with_options("I", &opts).unwrap();
@@ -3760,6 +3898,7 @@ mod coverage_targeted_tests {
     fn encode_number_mode_roman_lowercase() {
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::Number),
+            ..Default::default()
         };
         let result = encode_with_options("ix", &opts).unwrap();
         assert_eq!(result[0], 52); // ⠴
@@ -3772,6 +3911,7 @@ mod coverage_targeted_tests {
     fn encode_number_mode_non_roman_falls_through() {
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::Number),
+            ..Default::default()
         };
         // Z is not Roman → falls through
         let result = encode_with_options("Z", &opts);
@@ -3784,6 +3924,7 @@ mod coverage_targeted_tests {
     fn encode_math_mode_single_lowercase() {
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::Math),
+            ..Default::default()
         };
         let result = encode_with_options("x", &opts).unwrap();
         assert_eq!(result[0], 52); // ⠴
@@ -3795,6 +3936,7 @@ mod coverage_targeted_tests {
     fn encode_math_mode_single_brackets() {
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::Math),
+            ..Default::default()
         };
         assert_eq!(encode_with_options("(", &opts).unwrap(), vec![38]);
         assert_eq!(encode_with_options(")", &opts).unwrap(), vec![52]);
@@ -3809,6 +3951,7 @@ mod coverage_targeted_tests {
     fn encode_math_mode_single_math_symbol() {
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::Math),
+            ..Default::default()
         };
         // '+' is in math_symbol_shortcut SHORTCUT_MAP
         let result = encode_with_options("+", &opts);
@@ -3834,6 +3977,7 @@ mod coverage_targeted_tests {
     fn encode_math_mode_multichar_strips_spaces() {
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::Math),
+            ..Default::default()
         };
         let a = encode_with_options("x = y", &opts).unwrap();
         let b = encode_with_options("x=y", &opts).unwrap();
@@ -3849,6 +3993,7 @@ mod coverage_targeted_tests {
     fn encode_with_options_explicit_default_mode() {
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::English),
+            ..Default::default()
         };
         let result = encode_with_options("hello", &opts);
         assert!(result.is_ok());
@@ -3861,6 +4006,7 @@ mod coverage_targeted_tests {
     fn korean_context_wraps_isolated_roman_section() {
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::Korean),
+            ..Default::default()
         };
         let wrapped = encode_with_options("but", &opts).unwrap();
         assert_eq!(
@@ -4059,6 +4205,7 @@ mod coverage_targeted_tests {
         ];
         let opts = EncodeOptions {
             default_mode: Some(EncodingMode::Math),
+            ..Default::default()
         };
         for input in inputs {
             let _ = encode_with_options(input, &opts);

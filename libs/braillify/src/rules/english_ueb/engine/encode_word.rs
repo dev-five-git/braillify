@@ -1,5 +1,5 @@
 macro_rules! encode_word_arm {
-    ($engine:expr, $tokens:ident, $explicit_english:ident, $out:ident, $prev_was_number:ident, $numeric_mode:ident, $skip_to:ident, $line_mode_active:ident, $grade1_passage:ident, $cap_start_grade1:ident, $in_passage:ident, $escaped_code:ident, $regex_listing:ident, $spanish_foreign:ident, $foreign_passage:ident, $scansion_stress_context:ident, $early_english:ident, $spatial_grade1_passage:ident, $skip_flattened_line_indent:ident, $i:ident, $chars:ident) => {
+    ($engine:expr, $tokens:ident, $explicit_english:ident, $out:ident, $prev_was_number:ident, $numeric_mode:ident, $skip_to:ident, $line_mode_active:ident, $grade1_passage:ident, $cap_start_grade1:ident, $in_passage:ident, $cap_term:ident, $escaped_code:ident, $regex_listing:ident, $spanish_foreign:ident, $foreign_passage:ident, $scansion_stress_context:ident, $early_english:ident, $spatial_grade1_passage:ident, $skip_flattened_line_indent:ident, $i:ident, $chars:ident) => {
 		                {
 		                    $skip_flattened_line_indent = false;
 		                    $line_mode_active = false;
@@ -27,7 +27,10 @@ macro_rules! encode_word_arm {
                         $numeric_mode = false;
                         continue;
                     }
-                    if $grade1_passage.is_none()
+                    // §5.11.1: uncontracted text has no contraction for a grade 1
+                    // passage indicator to guard against.
+                    if !$engine.is_uncontracted()
+                        && $grade1_passage.is_none()
                         && let Some(span) = grade1_passage_span($tokens, $i)
                     {
 				                        $out.extend(std::iter::repeat_n(GRADE1, span.indicator_cells));
@@ -117,10 +120,38 @@ macro_rules! encode_word_arm {
 	                        }))
                     {
                         let early_word: String = $chars.iter().flat_map(|c| c.to_lowercase()).collect();
-                        if let Some(cells) = super::rule_12::middle_english_contract_word(&early_word) {
+                        // §12.3: Middle English contractions are optional, so
+                        // uncontracted braille (§2.5.1) spells the word.
+                        if !$engine.is_uncontracted()
+                            && let Some(cells) = super::rule_12::middle_english_contract_word(&early_word)
+                        {
                             $out.extend(cells);
                         } else {
                             $out.extend(super::rule_12::encode_uncontracted_word($chars)?);
+                        }
+                        $prev_was_number = false;
+                        $numeric_mode = false;
+                        continue;
+                    }
+                    // §2.5.1: uncontracted (grade 1) braille, chosen by the caller,
+                    // spells every word. §5.11.1: its grade 1 indicators appear only
+                    // where another rule needs one — before a lowercase a–j right
+                    // after a digit (§6.5.1), which would otherwise read as a digit.
+                    if $engine.is_uncontracted() {
+                        if ($prev_was_number || $numeric_mode)
+                            && $chars.first().is_some_and(|c| matches!(c, 'a'..='j'))
+                        {
+                            super::push_indicator(
+                                &mut $out,
+                                super::UebMoveSource::Grade1Indicator,
+                                &[GRADE1],
+                            );
+                        }
+                        spell_uncontracted($chars, $in_passage[$i], &mut $out)?;
+                        if $cap_term[$i] {
+                            // §8.4 capitals terminator, which the loop adds after a
+                            // token this early exit skips.
+                            $out.extend([CAPITAL, decode_unicode('⠄')]);
                         }
                         $prev_was_number = false;
                         $numeric_mode = false;

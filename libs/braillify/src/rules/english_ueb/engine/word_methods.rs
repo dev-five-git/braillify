@@ -34,6 +34,11 @@ impl EnglishUebEngine {
         // Unicode lowercase (so an accented/ligatured capital folds to its base —
         // `Œ`→`œ`, `À`→`à`), letting the §8 capital come from `classify_caps` while
         // the letter encodes without its own indicator (avoids a doubled `⠠`).
+        // §2.5.1: uncontracted braille spells every word, wherever it is reached
+        // from (a plain word, a styled word, a word beside an apostrophe).
+        if self.is_uncontracted() {
+            return spell_uncontracted(chars, suppress_caps, out);
+        }
         let lower: Vec<char> = chars.iter().flat_map(|c| c.to_lowercase()).collect();
         let word: String = lower.iter().collect();
         // §8.2: a word with internal capitals (`HarperCollins`, `verY`) has no

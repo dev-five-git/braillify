@@ -43,6 +43,7 @@ pub mod rule_13;
 pub mod rule_14;
 pub mod rule_15;
 pub mod rule_16;
+pub mod rule_2_5;
 pub mod rule_3;
 pub mod rule_3_24;
 pub mod rule_4;
@@ -640,6 +641,8 @@ fn encode_english_as(text: &str, explicit_english: bool, foreign: bool) -> Optio
     let engine = || {
         if foreign {
             EnglishUebEngine::declared_foreign()
+        } else if rule_2_5::is_uncontracted() {
+            EnglishUebEngine::uncontracted()
         } else {
             EnglishUebEngine::new()
         }

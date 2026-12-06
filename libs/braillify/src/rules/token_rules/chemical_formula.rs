@@ -374,6 +374,7 @@ mod tests {
     fn attributes_the_roman_markers_it_wraps_around_a_unit() {
         let options = crate::EncodeOptions {
             default_mode: Some(crate::rules::context::EncodingMode::Science),
+            ..Default::default()
         };
         let (cells, trace) =
             crate::encode_with_options_and_trace("㎜Hg", &options).expect("encodes");

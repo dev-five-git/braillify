@@ -484,6 +484,7 @@ mod tests {
     ) {
         let options = EncodeOptions {
             default_mode: Some(EncodingMode::Korean),
+            ..Default::default()
         };
         assert_eq!(encode_with_options(input, &options).unwrap(), expected);
     }

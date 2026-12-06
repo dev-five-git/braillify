@@ -26,8 +26,11 @@ use super::token::EnglishToken;
 
 /// §10.1: the alphabetic wordsign letters are every letter except a, i, o (whose
 /// cells carry no contraction, so they never need a grade-1 indicator).
+/// Uncontracted braille (§2.5.1) has no wordsigns, so no letter is one there.
 pub fn is_wordsign_letter(c: char) -> bool {
-    c.is_ascii_alphabetic() && !matches!(c.to_ascii_lowercase(), 'a' | 'i' | 'o')
+    !super::rule_2_5::is_uncontracted()
+        && c.is_ascii_alphabetic()
+        && !matches!(c.to_ascii_lowercase(), 'a' | 'i' | 'o')
 }
 
 /// §2.6.1: a boundary that lets a letter stand alone — space, hyphen, dash, edge.

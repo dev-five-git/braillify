@@ -132,6 +132,7 @@ mod tests {
                 &format!("${inner}$"),
                 &crate::EncodeOptions {
                     default_mode: Some(crate::rules::context::EncodingMode::Math),
+                    ..Default::default()
                 },
             )
             .is_ok()

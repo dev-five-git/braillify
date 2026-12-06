@@ -2,30 +2,51 @@ mod utils;
 
 use wasm_bindgen::prelude::*;
 
+/// Options from the binding's optional arguments.
+///
 /// `context` names how to read text whose print shape alone does not decide
 /// the rule — `science`, `math`, `korean`, … (see `braillify::encode_in_context`).
-#[wasm_bindgen(js_name = "encode")]
-pub fn encode(text: &str, context: Option<String>) -> Result<Vec<u8>, String> {
+/// `english_contractions: false` writes English in uncontracted (grade 1)
+/// braille (UEB §2.5.1); it is `true` when left out.
+fn options(
+    context: Option<String>,
+    english_contractions: Option<bool>,
+) -> Result<braillify::EncodeOptions, String> {
+    let options = braillify::EncodeOptions {
+        english_contractions: english_contractions.unwrap_or(true),
+        ..Default::default()
+    };
     match context {
-        Some(context) => braillify::encode_in_context(text, &context),
-        None => braillify::encode(text),
+        Some(context) => options.in_context(&context),
+        None => Ok(options),
     }
+}
+
+#[wasm_bindgen(js_name = "encode")]
+pub fn encode(
+    text: &str,
+    context: Option<String>,
+    english_contractions: Option<bool>,
+) -> Result<Vec<u8>, String> {
+    braillify::encode_with_options(text, &options(context, english_contractions)?)
 }
 
 #[wasm_bindgen(js_name = "translateToUnicode")]
-pub fn translate_to_unicode(text: &str, context: Option<String>) -> Result<String, String> {
-    match context {
-        Some(context) => braillify::encode_to_unicode_in_context(text, &context),
-        None => braillify::encode_to_unicode(text),
-    }
+pub fn translate_to_unicode(
+    text: &str,
+    context: Option<String>,
+    english_contractions: Option<bool>,
+) -> Result<String, String> {
+    braillify::encode_to_unicode_with_options(text, &options(context, english_contractions)?)
 }
 
 #[wasm_bindgen(js_name = "translateToBrailleFont")]
-pub fn translate_to_braille_font(text: &str, context: Option<String>) -> Result<String, String> {
-    match context {
-        Some(context) => braillify::encode_to_braille_font_in_context(text, &context),
-        None => braillify::encode_to_braille_font(text),
-    }
+pub fn translate_to_braille_font(
+    text: &str,
+    context: Option<String>,
+    english_contractions: Option<bool>,
+) -> Result<String, String> {
+    braillify::encode_to_braille_font_with_options(text, &options(context, english_contractions)?)
 }
 
 /// One rule that produced part of the braille output.
@@ -206,19 +227,19 @@ mod tests {
 
     #[test]
     fn encode_delegates_to_core() {
-        let result = encode("안녕", None).expect("encode must succeed");
+        let result = encode("안녕", None, None).expect("encode must succeed");
         assert!(!result.is_empty());
     }
 
     #[test]
     fn encode_propagates_error() {
         // Emoji is rejected by core encoder → wasm shim propagates `Err`.
-        assert!(encode("😀", None).is_err());
+        assert!(encode("😀", None, None).is_err());
     }
 
     #[test]
     fn translate_to_unicode_delegates_to_core() {
-        let result = translate_to_unicode("hi", None).expect("must succeed");
+        let result = translate_to_unicode("hi", None, None).expect("must succeed");
         for ch in result.chars() {
             let cp = ch as u32;
             assert!((0x2800..=0x28FF).contains(&cp), "non-braille char {ch:?}");
@@ -227,37 +248,62 @@ mod tests {
 
     #[test]
     fn translate_to_unicode_propagates_error() {
-        assert!(translate_to_unicode("😀", None).is_err());
+        assert!(translate_to_unicode("😀", None, None).is_err());
     }
 
     #[test]
     fn translate_to_braille_font_delegates_to_core() {
-        let result = translate_to_braille_font("hi", None).expect("must succeed");
+        let result = translate_to_braille_font("hi", None, None).expect("must succeed");
         assert!(!result.is_empty());
     }
 
     #[test]
     fn translate_to_braille_font_propagates_error() {
-        assert!(translate_to_braille_font("😀", None).is_err());
+        assert!(translate_to_braille_font("😀", None, None).is_err());
     }
 
     #[test]
     fn every_function_reads_the_named_context() {
         let science = Some("science".to_string());
         assert_eq!(
-            translate_to_unicode("pOH", science.clone()).as_deref(),
+            translate_to_unicode("pOH", science.clone(), None).as_deref(),
             Ok("⠴⠏⠠⠕⠠⠓")
         );
         assert_eq!(
-            translate_to_braille_font("pOH", science.clone()).as_deref(),
+            translate_to_braille_font("pOH", science.clone(), None).as_deref(),
             Ok("⠴⠏⠠⠕⠠⠓")
         );
-        assert_eq!(encode("pOH", science).map(|cells| cells.len()), Ok(6));
+        assert_eq!(encode("pOH", science, None).map(|cells| cells.len()), Ok(6));
+    }
+
+    // UEB 2024 §2.5.1: uncontracted braille is an option the caller selects.
+    #[test]
+    fn every_function_reads_the_english_contractions_option() {
+        assert_eq!(
+            translate_to_unicode("the chat", None, None).as_deref(),
+            Ok("⠮⠀⠡⠁⠞")
+        );
+        assert_eq!(
+            translate_to_unicode("the chat", None, Some(false)).as_deref(),
+            Ok("⠞⠓⠑⠀⠉⠓⠁⠞")
+        );
+        assert_eq!(
+            translate_to_braille_font("the chat", None, Some(false)).as_deref(),
+            Ok("⠞⠓⠑⠀⠉⠓⠁⠞")
+        );
+        assert_eq!(
+            encode("the chat", None, Some(false)).map(|cells| cells.len()),
+            Ok(8)
+        );
+        assert_eq!(
+            translate_to_unicode("the chat", Some("english".to_string()), Some(false)).as_deref(),
+            Ok("⠞⠓⠑⠀⠉⠓⠁⠞")
+        );
     }
 
     #[test]
     fn an_unknown_context_is_an_error() {
-        assert!(translate_to_unicode("pOH", Some("chemistry".to_string())).is_err());
+        assert!(translate_to_unicode("pOH", Some("chemistry".to_string()), None).is_err());
     }
 
     #[test]

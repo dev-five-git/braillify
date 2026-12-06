@@ -574,6 +574,7 @@ mod tests {
     #[case::line_between_one_end(" /\\\n/  \\\n─")]
     #[case::atoms_run_into_the_line("  /\\\n /  \\\nHOH──C")]
     #[case::atom_against_a_vertical(" /\\\n/  \\\nH|  |")]
+    #[case::two_atoms_on_one_side("  /\\\n /  \\\nH────C O")]
     fn leaves_other_text_alone(#[case] text: &str) {
         assert_eq!(braille(text), None);
     }

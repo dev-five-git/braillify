@@ -117,6 +117,15 @@
     "jeomsarang": "⠐⠘⠈⠪⠐⠕⠊⠎⠐⠣"
   },
   {
+    "input": "ᄞᅳ리더라",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "\"^@[\"ois\"<",
+    "expected": "1624842162110141635",
+    "unicode": "⠐⠘⠈⠪⠐⠕⠊⠎⠐⠣",
+    "world": "⠐⠕⠊⠎⠐⠣",
+    "jeomsarang": "⠐⠘⠈⠪⠐⠕⠊⠎⠐⠣"
+  },
+  {
     "input": "디시니",
     "note": "뜻이시니",
     "internal": "\"^I[IO,OCO",
@@ -135,8 +144,26 @@
     "jeomsarang": "⠐⠘⠠⠣⠚⠥⠉⠐⠼⠒"
   },
   {
+    "input": "ᄡᅡ호ᄂᆞᆫ",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "\"^,<juc\"#3",
+    "expected": "1624323526379166018",
+    "unicode": "⠐⠘⠠⠣⠚⠥⠉⠐⠼⠒",
+    "world": "⠚⠥",
+    "jeomsarang": "⠐⠘⠠⠣⠚⠥⠉⠐⠼⠿⠒"
+  },
+  {
     "input": "",
     "note": "짝",
+    "internal": "\"^.<a",
+    "expected": "162440351",
+    "unicode": "⠐⠘⠨⠣⠁",
+    "world": "",
+    "jeomsarang": "⠐⠘⠨⠣⠁"
+  },
+  {
+    "input": "ᄧᅡᆨ",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
     "internal": "\"^.<a",
     "expected": "162440351",
     "unicode": "⠐⠘⠨⠣⠁",
@@ -153,8 +180,26 @@
     "jeomsarang": "⠐⠘⠓⠎⠊⠕⠑⠱"
   },
   {
+    "input": "ᄩᅥ디며",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "\"^hsioe:",
+    "expected": "1624191410211749",
+    "unicode": "⠐⠘⠓⠎⠊⠕⠑⠱",
+    "world": "⠊⠕⠑⠱",
+    "jeomsarang": "⠐⠘⠓⠎⠊⠕⠑⠱"
+  },
+  {
     "input": "",
     "note": "틈",
+    "internal": "\"^,@[5",
+    "expected": "16243284234",
+    "unicode": "⠐⠘⠠⠈⠪⠢",
+    "world": "",
+    "jeomsarang": "⠐⠘⠠⠈⠪⠢"
+  },
+  {
+    "input": "ᄢᅳᆷ",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
     "internal": "\"^,@[5",
     "expected": "16243284234",
     "unicode": "⠐⠘⠠⠈⠪⠢",
@@ -171,8 +216,26 @@
     "jeomsarang": "⠐⠘⠠⠊⠗"
   },
   {
+    "input": "ᄣᅢ",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "\"^,ir",
+    "expected": "1624321023",
+    "unicode": "⠐⠘⠠⠊⠗",
+    "world": "",
+    "jeomsarang": "⠐⠘⠠⠊⠗"
+  },
+  {
     "input": "디여",
     "note": "꺼져서, 무너져서",
+    "internal": "\",@sio:",
+    "expected": "1632814102149",
+    "unicode": "⠐⠠⠈⠎⠊⠕⠱",
+    "world": "⠊⠕⠱",
+    "jeomsarang": "⠐⠠⠈⠎⠊⠕⠱"
+  },
+  {
+    "input": "ᄭᅥ디여",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
     "internal": "\",@sio:",
     "expected": "1632814102149",
     "unicode": "⠐⠠⠈⠎⠊⠕⠱",
@@ -189,6 +252,15 @@
     "jeomsarang": "⠐⠠⠉⠣⠚⠐⠼⠗"
   },
   {
+    "input": "ᄮᅡᄒᆡ",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "\",c<j\"#r",
+    "expected": "163293526166023",
+    "unicode": "⠐⠠⠉⠣⠚⠐⠼⠗",
+    "world": "",
+    "jeomsarang": "⠐⠠⠉⠣⠚⠐⠼⠗"
+  },
+  {
     "input": "",
     "note": "딸",
     "internal": "\",i\"#1",
@@ -198,8 +270,26 @@
     "jeomsarang": "⠐⠠⠊⠐⠼⠂"
   },
   {
+    "input": "ᄯᆞᆯ",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "\",i\"#1",
+    "expected": "16321016602",
+    "unicode": "⠐⠠⠊⠐⠼⠂",
+    "world": "",
+    "jeomsarang": "⠐⠠⠊⠥⠿⠂"
+  },
+  {
     "input": "나모",
     "note": "뽕나무",
+    "internal": "\",^u\"4ceu",
+    "expected": "16322437165091737",
+    "unicode": "⠐⠠⠘⠥⠐⠲⠉⠑⠥",
+    "world": "⠉⠑⠥",
+    "jeomsarang": "⠐⠠⠘⠥⠐⠲⠉⠑⠥"
+  },
+  {
+    "input": "ᄲᅩᇰ나모",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
     "internal": "\",^u\"4ceu",
     "expected": "16322437165091737",
     "unicode": "⠐⠠⠘⠥⠐⠲⠉⠑⠥",

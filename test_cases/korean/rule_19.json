@@ -36,6 +36,15 @@
     "jeomsarang": "⠣⠐⠨⠐⠼"
   },
   {
+    "input": "아ᅀᆞ",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "<\".\"#",
+    "expected": "3516401660",
+    "unicode": "⠣⠐⠨⠐⠼",
+    "world": "⠣",
+    "jeomsarang": "⠣⠐⠨⠥"
+  },
+  {
     "input": "의 갗",
     "note": "여우의 가죽",
     "internal": ":\"kw`$2",
@@ -45,8 +54,26 @@
     "jeomsarang": "⠱⠐⠅⠺⠀⠫⠆"
   },
   {
+    "input": "여ᇫ의 갗",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": ":\"kw`$2",
+    "expected": "49165580436",
+    "unicode": "⠱⠐⠅⠺⠀⠫⠆",
+    "world": "⠱⠺ ⠫⠆",
+    "jeomsarang": "⠱⠐⠅⠺⠀⠫⠆"
+  },
+  {
     "input": "이긔",
     "note": "여기",
+    "internal": "o\"ds@w",
+    "expected": "21162514858",
+    "unicode": "⠕⠐⠙⠎⠈⠺",
+    "world": "⠕⠈⠺",
+    "jeomsarang": "⠕⠐⠙⠎⠈⠺"
+  },
+  {
+    "input": "이ᅌᅥ긔",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
     "internal": "o\"ds@w",
     "expected": "21162514858",
     "unicode": "⠕⠐⠙⠎⠈⠺",
@@ -63,12 +90,30 @@
     "jeomsarang": "⠈⠍⠢⠘⠎⠐⠲"
   },
   {
+    "input": "굼버ᇰ",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "@m5^s\"4",
+    "expected": "8133424141650",
+    "unicode": "⠈⠍⠢⠘⠎⠐⠲",
+    "world": "⠈⠍⠢⠘⠎",
+    "jeomsarang": "⠈⠍⠢⠘⠎⠐⠲"
+  },
+  {
     "input": "훈민",
     "note": "훈민정음",
     "internal": "jgeq.:\"4\"j[5",
     "expected": "262717314049165016264234",
     "unicode": "⠚⠛⠑⠟⠨⠱⠐⠲⠐⠚⠪⠢",
     "world": "⠚⠛⠑⠟",
+    "jeomsarang": "⠚⠛⠑⠟⠨⠱⠐⠲⠐⠚⠪⠢"
+  },
+  {
+    "input": "훈민져ᇰᅙᅳᆷ",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "jgeq.:\"4\"j[5",
+    "expected": "262717314049165016264234",
+    "unicode": "⠚⠛⠑⠟⠨⠱⠐⠲⠐⠚⠪⠢",
+    "world": "⠚⠛⠑⠟⠨⠱",
     "jeomsarang": "⠚⠛⠑⠟⠨⠱⠐⠲⠐⠚⠪⠢"
   },
   {
@@ -79,6 +124,15 @@
     "unicode": "⠚⠥⠂⠐⠴⠀⠘⠗",
     "world": "⠘⠗",
     "jeomsarang": "⠀⠀⠀⠘⠗"
+  },
+  {
+    "input": "호ᇙ 배",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "ju1\"0`^r",
+    "expected": "26372165202423",
+    "unicode": "⠚⠥⠂⠐⠴⠀⠘⠗",
+    "world": "⠚⠥ ⠘⠗",
+    "jeomsarang": "⠚⠥⠂⠐⠴⠀⠘⠗"
   },
   {
     "input": "君군ㄷ字",

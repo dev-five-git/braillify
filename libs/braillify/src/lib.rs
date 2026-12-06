@@ -628,7 +628,8 @@ fn normalize_print_variants<'a>(text: Cow<'a, str>) -> Cow<'a, str> {
 /// 회신 5: 중세국어에는 가운뎃점이 쓰이지 않는다.
 fn is_middle_korean_hanja_context(chars: &[char]) -> bool {
     let has_old_jamo = chars.iter().any(|c| {
-        matches!(*c, '\u{3131}'..='\u{318E}' | '\u{1100}'..='\u{11FF}' | '\u{E000}'..='\u{F8FF}')
+        matches!(*c, '\u{3131}'..='\u{318E}' | '\u{E000}'..='\u{F8FF}')
+            || rules::korean::old_hangul_jamo::is_conjoining_jamo(*c)
     });
     let has_tone_mark = chars.iter().enumerate().any(|(index, c)| {
         matches!(*c, '\u{00B7}' | '\u{FF1A}')
@@ -1373,6 +1374,9 @@ fn encode_with_options_traced(
     } else {
         Cow::Borrowed(text)
     };
+    // 제19~27항 — 첫가끝 옛한글: 현대 자모만의 음절은 완성형으로 합치고, 방점은
+    // 음절 앞으로 옮긴다.
+    let normalized_text = rules::korean::old_hangul_jamo::normalize(normalized_text);
     let normalized_text = if normalization_triggers.has_roman_numeral_presentation {
         normalize_roman_numeral_presentation(normalized_text)
     } else {

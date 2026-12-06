@@ -36,6 +36,15 @@
     "jeomsarang": "⠊⠐⠉⠉⠐⠼⠉⠕⠐⠣"
   },
   {
+    "input": "다ᄔᆞ니라",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "i\"cc\"#co\"<",
+    "expected": "10169916609211635",
+    "unicode": "⠊⠐⠉⠉⠐⠼⠉⠕⠐⠣",
+    "world": "⠊⠉⠕⠐⠣",
+    "jeomsarang": "⠊⠐⠉⠉⠥⠉⠕⠐⠣"
+  },
+  {
     "input": "",
     "note": "하여금",
     "internal": "j\"#r\"gg:",
@@ -45,8 +54,26 @@
     "jeomsarang": "⠚⠐⠼⠗⠐⠛⠛⠱"
   },
   {
+    "input": "ᄒᆡᅇᅧ",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
+    "internal": "j\"#r\"gg:",
+    "expected": "2616602316272749",
+    "unicode": "⠚⠐⠼⠗⠐⠛⠛⠱",
+    "world": "",
+    "jeomsarang": "⠚⠐⠼⠗⠐⠛⠛⠱"
+  },
+  {
     "input": "도",
     "note": "도리어",
+    "internal": "iu\"\"#\"jj:",
+    "expected": "103716166016262649",
+    "unicode": "⠊⠥⠐⠐⠼⠐⠚⠚⠱",
+    "world": "⠊⠥",
+    "jeomsarang": "⠊⠥⠐⠐⠼⠐⠚⠚⠱"
+  },
+  {
+    "input": "도ᄅᆞᅘᅧ",
+    "note": "첫가끝 자모(U+1100–11FF) 입력 — 위 항목과 같은 예시",
     "internal": "iu\"\"#\"jj:",
     "expected": "103716166016262649",
     "unicode": "⠊⠥⠐⠐⠼⠐⠚⠚⠱",

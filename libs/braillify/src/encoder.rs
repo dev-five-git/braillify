@@ -54,6 +54,7 @@ impl Encoder {
         rule_engine.register(Box::new(rules::korean::rule_44::Rule44));
         rule_engine.register(Box::new(rules::korean::rule_66::Rule66));
         rule_engine.register(Box::new(rules::korean::rule_67::Rule67));
+        rule_engine.register(Box::new(rules::korean::old_hangul_jamo::RuleOldHangulJamo));
         rule_engine.register(Box::new(rules::korean::rule_27::Rule27));
         rule_engine.register(Box::new(rules::korean::rule_19::Rule19));
         rule_engine.register(Box::new(rules::korean::rule_20::Rule20));

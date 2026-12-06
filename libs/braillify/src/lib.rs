@@ -73,7 +73,7 @@ pub(crate) mod symbol_shortcut;
 pub(crate) mod unicode;
 pub(crate) mod utils;
 pub(crate) mod word_shortcut;
-use ipa::{detect_ipa_context, encode_ipa, is_ipa_phonetic_symbol};
+use ipa::{detect_ipa_context, encode_ipa, encode_ipa_in_context, is_ipa_phonetic_symbol};
 /// Shared test helpers (cfg(test) only).
 ///
 /// Provides reusable builders for `RuleContext` and friends so individual
@@ -1579,7 +1579,11 @@ fn encode_with_options_traced(
     let ipa_auto = options.default_mode.is_none()
         && normalization_triggers.may_contain_ipa_context()
         && detect_ipa_context(text);
-    if ipa_auto || matches!(options.default_mode, Some(EncodingMode::Ipa)) {
+    if matches!(options.default_mode, Some(EncodingMode::Ipa)) {
+        // 명시 컨텍스트는 묶음 없는 발음 기호도 받는다 (`encode_ipa_in_context`).
+        return encode_ipa_in_context(text);
+    }
+    if ipa_auto {
         return encode_ipa(text);
     }
 

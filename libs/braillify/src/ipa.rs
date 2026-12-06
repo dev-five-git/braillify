@@ -85,6 +85,32 @@ pub(crate) fn detect_ipa_context(text: &str) -> bool {
 ///   ⠐ = 16 (점 5)         ⠘ = 24 (점 4+5)        ⠷ = 55 (점 1+2+3+5+6)
 ///   ⠾ = 62 (점 2+3+4+5+6) ⠌ = 12 (점 3+4)
 pub(crate) fn encode_ipa(text: &str) -> Result<Vec<u8>, String> {
+    encode_ipa_with(text, false)
+}
+
+/// PDF 제38항 — 명시적 `ipa` 컨텍스트 진입점.
+///
+/// 제38항은 발음 기호를 「국제음성기호 점자」 변환표(부록 2)로 적으라고 하고,
+/// 묶음 기호(`[ ]` → ⠐⠘⠷…⠘⠾, `/ /` → ⠐⠘⠌…⠘⠌)는 "이때 사용하는" 기호로
+/// 정의할 뿐, 묶음 없이는 발음 기호를 적을 수 없다고 하지 않는다.
+///
+/// 따라서 호출자가 `ipa` 컨텍스트를 명시했고 입력에 묶음 기호(`[`·`]`·`/`)가
+/// 하나도 없으면, 입력 전체를 묶음 없는 발음 기호(bare run)로 보고 변환표대로
+/// 적는다. 이때 앞뒤에 덧붙일 별도의 IPA 표시는 두지 않는다: 제38항과 부록 2는
+/// 묶음 기호 밖에서 쓰는 국제음성기호 시작/종료 표시를 정의하지 않는다
+/// (묶음 기호의 첫 셀 ⠐는 여는 묶음 기호 자체의 일부다).
+///
+/// 묶음 기호가 있으면 기존과 같이 묶음 안만 발음 기호이고, 묶음 밖은 일반
+/// 텍스트(한국어·영어 설명)로 본다. 자동 감지(컨텍스트 미지정)는 언제나 묶음을
+/// 요구한다 — `detect_ipa_context`.
+pub(crate) fn encode_ipa_in_context(text: &str) -> Result<Vec<u8>, String> {
+    let has_group_mark = text.chars().any(|c| matches!(c, '[' | ']' | '/'));
+    encode_ipa_with(text, !has_group_mark)
+}
+
+/// `bare_is_ipa`가 참이면 묶음 밖에서도 변환표에 있는 문자는 발음 기호로 적고,
+/// 변환표에 없는 문자(한글·숫자·문장 부호 등)만 일반 인코더로 위임한다.
+fn encode_ipa_with(text: &str, bare_is_ipa: bool) -> Result<Vec<u8>, String> {
     let mut out: Vec<u8> = Vec::new();
     let mut bracket_open = false;
     let mut slash_open = false;
@@ -174,10 +200,15 @@ pub(crate) fn encode_ipa(text: &str) -> Result<Vec<u8>, String> {
                     encode_ipa_char(ch).ok_or_else(|| format!("Unknown IPA character: {ch:?}"))?;
                 out.extend(bytes);
             }
-            _ => {
+            _ => match encode_ipa_char(ch).filter(|_| bare_is_ipa) {
+                // 명시적 ipa 컨텍스트의 묶음 없는 발음 기호.
+                Some(bytes) => {
+                    flush_korean(&mut korean_buf, &mut out)?;
+                    out.extend(bytes);
+                }
                 // 묶음 밖: 일반 텍스트는 한국어/영문 인코더로 위임.
-                korean_buf.push(ch);
-            }
+                None => korean_buf.push(ch),
+            },
         }
     }
     flush_korean(&mut korean_buf, &mut out)?;
@@ -262,6 +293,51 @@ mod tests {
     #[case::c_wedge('č', vec![3, 8, 38])]
     fn encodes_ueb_14_4_ipa_table_chars(#[case] ch: char, #[case] expected: Vec<u8>) {
         assert_eq!(encode_ipa_char(ch), Some(expected));
+    }
+
+    /// PDF 제38항(p31, 인쇄 p25)은 묶음 기호를 정의할 뿐 묶음을 요구하지 않는다.
+    /// 명시적 ipa 컨텍스트의 묶음 없는 입력은 부록 2 「국제음성기호 점자」
+    /// 변환표(PDF p225–227, 인쇄 p219–221)대로, 별도 표시 없이 적는다:
+    /// ð `}` ⠻ (p225) · ə `5` ⠢ · ɪ `/` ⠌ · k ⠅ (p226) · ŋ `$` ⠫ · θ `.?` ⠨⠹ (p227).
+    #[rstest::rstest]
+    #[case::the("ðə", "⠻⠢")]
+    #[case::think("θɪŋk", "⠨⠹⠌⠫⠅")]
+    #[case::two_words("ðə θɪŋk", "⠻⠢⠀⠨⠹⠌⠫⠅")]
+    #[case::ascii_letters_as_ipa("kæt", "⠅⠩⠞")]
+    fn encodes_bare_ipa_in_explicit_context(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(encode_ipa_in_context(input).unwrap(), cells(expected));
+        assert_eq!(
+            crate::encode_in_context(input, "ipa").unwrap(),
+            cells(expected)
+        );
+    }
+
+    /// 묶음 없는 발음 기호 뒤 한글은 일반 인코더로 넘긴다.
+    #[test]
+    fn bare_ipa_delegates_korean_to_normal_encoder() {
+        let mut expected = cells("⠻⠢⠀");
+        expected.extend(crate::encode("발음").unwrap());
+        assert_eq!(encode_ipa_in_context("ðə 발음").unwrap(), expected);
+    }
+
+    /// 묶음 기호가 있으면 묶음 밖은 기존과 같이 일반 텍스트다 (제38항 예문
+    /// `worth [wəːrθ]` 의 `worth` 와 같은 표제어).
+    #[rstest::rstest]
+    #[case::bracket("think [θɪŋk]")]
+    #[case::slash("think /θɪŋk/")]
+    fn explicit_context_with_group_keeps_outside_text_plain(#[case] input: &str) {
+        assert_eq!(
+            encode_ipa_in_context(input).unwrap(),
+            encode_ipa(input).unwrap()
+        );
+    }
+
+    /// 컨텍스트를 지정하지 않으면 묶음 없는 발음 기호는 IPA 로 감지하지 않는다.
+    #[test]
+    fn auto_mode_still_requires_ipa_group() {
+        assert!(!detect_ipa_context("ðə"));
+        assert!(detect_ipa_context("[ðə]"));
+        assert_eq!(crate::encode("[ðə]").unwrap(), cells("⠐⠘⠷⠻⠢⠘⠾"));
     }
 
     #[test]

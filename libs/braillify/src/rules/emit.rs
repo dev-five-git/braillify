@@ -475,6 +475,7 @@ pub fn emit(
             }
             Token::Space(SpaceKind::Regular) => {
                 if !is_math_operator_space_suppression(&ir.tokens, idx) {
+                    ir.state.space_cells.push(result.len());
                     let start = result.len();
                     result.push(0);
                     record_token_span(

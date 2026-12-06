@@ -1126,7 +1126,65 @@ fn is_isolated_roman_section(text: &str) -> bool {
 
 /// Encode text to braille with explicit options.
 pub fn encode_with_options(text: &str, options: &EncodeOptions) -> Result<Vec<u8>, String> {
-    encode_with_options_traced(text, options, None)
+    encode_with_options_traced(text, options, None, &mut None)
+}
+
+/// One space-separated word of the input and the braille cells it produced.
+///
+/// `source` is a byte range of the input. `cells` is a range of the output and
+/// includes any indicator the word carries (a Roman letter sign, a number sign, ...).
+/// Consecutive words are separated by exactly one blank cell in the output, so the
+/// braille before `cells.start` belongs to the text before `source.start`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WordSpan {
+    pub source: std::ops::Range<usize>,
+    pub cells: std::ops::Range<usize>,
+}
+
+/// [`encode`], plus where each space-separated word of `text` ends up in the output.
+///
+/// Line wrapping can then break between words, and map a caret between the text and
+/// its braille, from one encode instead of encoding every prefix of a line. The cells
+/// are the word's cells as the whole text encodes them: encoding the text before a
+/// word on its own may differ (it closes a Roman letter section the text continues). The spans
+/// are `None` when the input does not keep a one-to-one word alignment: it was
+/// rewritten before encoding (hanja readings, presentation forms, ...), took a
+/// whole-input route (an English, math or IPA passage), or some spaces did not
+/// survive as blank cells (a LaTeX span, spacing around a math operator).
+pub fn encode_with_word_spans(text: &str) -> Result<(Vec<u8>, Option<Vec<WordSpan>>), String> {
+    let mut space_cells = None;
+    let output =
+        encode_with_options_traced(text, &EncodeOptions::default(), None, &mut space_cells)?;
+    let spans = space_cells.and_then(|cells| word_spans(text, &cells, output.len()));
+    Ok((output, spans))
+}
+
+/// Pairs the words of `text` (split on `' '`, as the tokenizer does) with the blank
+/// cells between them, or `None` when the counts differ.
+fn word_spans(text: &str, space_cells: &[usize], length: usize) -> Option<Vec<WordSpan>> {
+    let mut words = Vec::new();
+    let mut offset = 0;
+    for word in text.split(' ') {
+        if !word.is_empty() {
+            words.push(offset..offset + word.len());
+        }
+        offset += word.len() + 1;
+    }
+    if words.len() != space_cells.len() + 1 && !(words.is_empty() && space_cells.is_empty()) {
+        return None;
+    }
+    let mut start = 0;
+    let mut spans = Vec::with_capacity(words.len());
+    for (index, source) in words.into_iter().enumerate() {
+        // Blank cells are recorded in output order, so `end` never precedes `start`.
+        let end = space_cells.get(index).copied().unwrap_or(length);
+        spans.push(WordSpan {
+            source,
+            cells: start..end,
+        });
+        start = end + 1;
+    }
+    Some(spans)
 }
 
 /// Encode `text` and report which rules produced which output cells.
@@ -1143,7 +1201,7 @@ pub fn encode_with_options_and_trace(
     options: &EncodeOptions,
 ) -> Result<(Vec<u8>, Trace), String> {
     let mut trace = Trace::default();
-    let cells = encode_with_options_traced(text, options, Some(&mut trace))?;
+    let cells = encode_with_options_traced(text, options, Some(&mut trace), &mut None)?;
     trace.set_output_len(cells.len() as u32);
     Ok((cells, trace))
 }
@@ -1152,8 +1210,12 @@ fn encode_with_options_traced(
     text: &str,
     options: &EncodeOptions,
     mut trace: Option<&mut Trace>,
+    space_cells: &mut Option<Vec<usize>>,
 ) -> Result<Vec<u8>, String> {
     use crate::rules::context::EncodingMode;
+
+    // Word spans refer to the caller's text, so keep it before any rewriting.
+    let source = text;
 
     // 입력의 Markdown 글자체 표기(`**굵게**`, `\*`, `[글]{.underline}`)는 가장 바깥
     // 호출에서 한 번만 엔진의 표기로 바꾼다.
@@ -1617,6 +1679,9 @@ fn encode_with_options_traced(
                     });
                 }
             }
+        } else if text == source {
+            // Word spans refer to the caller's text, so only an unrewritten input has them.
+            *space_cells = encoder.take_space_cells();
         }
         Ok(result)
     })
@@ -1679,6 +1744,18 @@ pub fn encode_to_unicode(text: &str) -> Result<String, String> {
         .iter()
         .map(|c| unicode::encode_unicode(*c))
         .collect::<String>())
+}
+
+/// Unicode version of [`encode_with_word_spans`]. Every cell is one `char` (and one
+/// UTF-16 unit), so the span cell ranges index the returned string's characters.
+pub fn encode_to_unicode_with_word_spans(
+    text: &str,
+) -> Result<(String, Option<Vec<WordSpan>>), String> {
+    let (cells, spans) = encode_with_word_spans(text)?;
+    Ok((
+        cells.iter().map(|c| unicode::encode_unicode(*c)).collect(),
+        spans,
+    ))
 }
 
 /// Unicode version of [`encode_with_formatting`].
@@ -2195,6 +2272,74 @@ mod state_bleed_tests {
         let after = encode("안녕").unwrap();
 
         assert_eq!(before, after);
+    }
+}
+
+#[cfg(test)]
+mod word_span_tests {
+    use super::{
+        encode, encode_to_unicode, encode_to_unicode_with_word_spans, encode_with_word_spans,
+    };
+
+    /// The spans cut the output into the words of the input, one blank cell apart.
+    #[rstest::rstest]
+    #[case::hangul("가나 다라 마")]
+    #[case::repeated_spaces("  가나   다라 ")]
+    #[case::numbers("제 3장 125쪽")]
+    #[case::punctuation("다만, 올해도 (총량)이 “강화”되면서 끝났다!")]
+    #[case::roman_section("그녀는 Los Angeles의 한인 타운에 살고 있다.")]
+    #[case::roman_items("다음 a, b, c의 값으로 옳은 것을 고르시오.")]
+    #[case::numbered_line("12. 점자 교과서 읽기")]
+    fn spans_partition_the_output(#[case] text: &str) {
+        let (output, spans) = encode_with_word_spans(text).unwrap();
+        assert_eq!(output, encode(text).unwrap());
+        let spans = spans.expect("the words keep their alignment");
+        let words: Vec<&str> = text.split(' ').filter(|word| !word.is_empty()).collect();
+        assert_eq!(spans.len(), words.len());
+        let mut next = 0;
+        for (span, word) in spans.iter().zip(&words) {
+            assert_eq!(&text[span.source.clone()], *word);
+            assert_eq!(span.cells.start, next);
+            assert!(span.cells.start < span.cells.end, "{word} has no cells");
+            next = span.cells.end + 1;
+            if next <= output.len() {
+                assert_eq!(output[span.cells.end], 0, "a blank follows {word}");
+            }
+        }
+        assert_eq!(next, output.len() + 1);
+    }
+
+    #[rstest::rstest]
+    #[case::hanja_reading("漢字 공부")]
+    #[case::english_passage("hello world")]
+    #[case::latex_span("$a + b$ 값")]
+    fn spans_are_absent_without_word_alignment(#[case] text: &str) {
+        let (output, spans) = encode_with_word_spans(text).unwrap();
+        assert_eq!(output, encode(text).unwrap());
+        assert_eq!(spans, None);
+    }
+
+    #[test]
+    fn unicode_spans_index_characters() {
+        let (braille, spans) = encode_to_unicode_with_word_spans("가나 다라").unwrap();
+        assert_eq!(braille, encode_to_unicode("가나 다라").unwrap());
+        let spans = spans.unwrap();
+        let cells: Vec<char> = braille.chars().collect();
+        assert_eq!(cells[spans[0].cells.end], '⠀');
+        assert_eq!(spans[1].cells.end, cells.len());
+    }
+
+    #[test]
+    fn empty_input_has_no_words() {
+        assert_eq!(
+            encode_with_word_spans("").unwrap(),
+            (Vec::new(), Some(Vec::new()))
+        );
+    }
+
+    #[test]
+    fn a_failed_encode_reports_the_error() {
+        assert!(encode_with_word_spans("😀").is_err());
     }
 }
 

@@ -149,12 +149,16 @@ pub struct EncoderState {
     /// only one pointer for the feature — this struct is carried by `&mut`
     /// through the per-character loop, so its size is on the hot path.
     pub jamo_spans: Option<Box<crate::korean_char::JamoSpans>>,
+    /// Output index of each blank cell emitted for a word-separating space token, in
+    /// order. [`crate::encode_with_word_spans`] turns them into word spans.
+    pub space_cells: Vec<usize>,
 }
 
 impl EncoderState {
     pub fn new(english_indicator: bool) -> Self {
         Self {
             mode_stack: vec![EncodingMode::Korean],
+            space_cells: Vec::new(),
             english_indicator,
             is_english: false,
             triple_big_english: false,

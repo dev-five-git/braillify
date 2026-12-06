@@ -13,6 +13,7 @@ pub mod rule_8; // 제8항–제10항: standalone jamo
 pub mod rule_korean; // General Korean syllable encoding (composite fallback)
 
 // ── Chapter 2: 약자와 약어 (Abbreviations) ──────────────
+pub mod contractions; // 약자·약어를 쓰지 않는 점역 선택 (규정 밖)
 pub mod middle_korean_gloss;
 pub mod old_hangul_jamo; // 제19항–제27항: old Hangul written with conjoining Jamo
 pub mod rule_13; // 제13항, 제15항: syllable abbreviations

@@ -1,10 +1,12 @@
 """Smoke tests for the braillify Python binding.
 
-The braillify wheel exposes, each with an optional `context` such as "science"
-and `english_contractions` (False for uncontracted English, UEB §2.5.1):
-  - encode(text, context=None, english_contractions=True) -> bytes
-  - translate_to_unicode(text, context=None, english_contractions=True) -> str
-  - translate_to_braille_font(text, context=None, english_contractions=True) -> str
+The braillify wheel exposes, each with an optional `context` such as "science",
+`english_contractions` (False for uncontracted English, UEB §2.5.1) and
+`korean_contractions` (False for Korean without 약자·약어, an option outside the
+Korean braille regulation):
+  - encode(text, context=None, english_contractions=True, korean_contractions=True) -> bytes
+  - translate_to_unicode(text, context=None, english_contractions=True, korean_contractions=True) -> str
+  - translate_to_braille_font(text, context=None, english_contractions=True, korean_contractions=True) -> str
 
 Tests live in `test_*.py` (pytest default discovery pattern) so that pytest 9+
 collects them; an `__init__.py` here would mark this directory as a Python
@@ -92,3 +94,32 @@ def test_english_contractions_can_be_turned_off(
 
 def test_english_is_contracted_by_default() -> None:
     assert braillify.translate_to_unicode("the chat") == "⠮⠀⠡⠁⠞"
+
+
+# 약자·약어 없는 한글 점자는 한국 점자 규정(제13–18항) 밖의 점역 선택이다.
+@pytest.mark.parametrize(
+    "text, context, expected",
+    [
+        ("그래서 사람", None, "⠈⠪⠐⠗⠠⠎⠀⠠⠣⠐⠣⠢"),
+        ("사람", "korean", "⠠⠣⠐⠣⠢"),
+        ("the chat", None, "⠮⠀⠡⠁⠞"),
+    ],
+)
+def test_korean_contractions_can_be_turned_off(
+    text: str, context: "str | None", expected: str
+) -> None:
+    assert (
+        braillify.translate_to_unicode(text, context, korean_contractions=False)
+        == expected
+    )
+    assert (
+        braillify.translate_to_braille_font(text, context, korean_contractions=False)
+        == expected
+    )
+    assert len(braillify.encode(text, context, korean_contractions=False)) == len(
+        expected
+    )
+
+
+def test_korean_is_contracted_by_default() -> None:
+    assert braillify.translate_to_unicode("그래서 사람") == "⠁⠎⠀⠇⠐⠣⠢"

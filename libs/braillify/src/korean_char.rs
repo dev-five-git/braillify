@@ -76,6 +76,16 @@ pub fn encode_korean_char_with_spans(
     encode_syllable(korean, spans)
 }
 
+/// 제13·15항 약자(제16·17항 된소리·'영' 결합 포함)의 점형. 약자 없이 적도록
+/// 고른 점역([`crate::rules::korean::contractions`])에서는 어느 글자에도 약자가
+/// 없으므로, 글자는 첫소리·모음·받침을 모두 적는 가지로 간다.
+fn shortcut(syllable: char) -> Result<&'static [u8], String> {
+    if crate::rules::korean::contractions::is_uncontracted() {
+        return Err("Korean contractions are off".to_string());
+    }
+    char_shortcut::encode_char_shortcut(syllable)
+}
+
 fn encode_syllable<S: SpanSink>(korean: &KoreanChar, spans: &mut S) -> Result<Vec<u8>, String> {
     let mut result = Vec::new();
     let (cho0, cho1) = split_korean_jauem(korean.cho)?;
@@ -87,9 +97,7 @@ fn encode_syllable<S: SpanSink>(korean: &KoreanChar, spans: &mut S) -> Result<Ve
     let vowel = JamoRule::for_vowel(korean.jung);
     if let Some(jong) = korean.jong {
         let (jong0, jong1) = split_korean_jauem(jong)?;
-        if let Ok(code) =
-            char_shortcut::encode_char_shortcut(build_char('ㅇ', korean.jung, Some(jong0)))
-        {
+        if let Ok(code) = shortcut(build_char('ㅇ', korean.jung, Some(jong0))) {
             // 초성 자체를 결합
             if cho0 != 'ㅇ' {
                 let start = result.len();
@@ -100,16 +108,12 @@ fn encode_syllable<S: SpanSink>(korean: &KoreanChar, spans: &mut S) -> Result<Ve
             result.extend(code);
             spans.report(vowel, start, result.len());
             extend_compound_jongseong(jong1, &mut result, spans)?;
-        } else if let Ok(code) =
-            char_shortcut::encode_char_shortcut(build_char(cho0, korean.jung, Some(jong0)))
-        {
+        } else if let Ok(code) = shortcut(build_char(cho0, korean.jung, Some(jong0))) {
             let start = result.len();
             result.extend(code);
             spans.report(JamoRule::Shortcut, start, result.len());
             extend_compound_jongseong(jong1, &mut result, spans)?;
-        } else if let Ok(code) =
-            char_shortcut::encode_char_shortcut(build_char(cho0, korean.jung, None))
-        {
+        } else if let Ok(code) = shortcut(build_char(cho0, korean.jung, None)) {
             let start = result.len();
             result.extend(code);
             spans.report(JamoRule::Shortcut, start, result.len());
@@ -132,9 +136,7 @@ fn encode_syllable<S: SpanSink>(korean: &KoreanChar, spans: &mut S) -> Result<Ve
             result.extend(encode_jongseong(jong)?);
             spans.report(JamoRule::Jongseong, start, result.len());
         }
-    } else if let Ok(code) =
-        char_shortcut::encode_char_shortcut(build_char(cho0, korean.jung, None))
-    {
+    } else if let Ok(code) = shortcut(build_char(cho0, korean.jung, None)) {
         let start = result.len();
         result.extend(code);
         spans.report(JamoRule::Shortcut, start, result.len());

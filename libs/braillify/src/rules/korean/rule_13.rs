@@ -56,7 +56,7 @@ impl BrailleRule for Rule13 {
 
     fn matches(&self, ctx: &RuleContext) -> bool {
         if let CharType::Korean(_) = ctx.char_type {
-            has_abbreviation(ctx.current_char())
+            !super::contractions::is_uncontracted() && has_abbreviation(ctx.current_char())
         } else {
             false
         }

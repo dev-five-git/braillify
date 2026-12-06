@@ -52,7 +52,10 @@ impl BrailleRule for Rule16 {
     }
 
     fn matches(&self, ctx: &RuleContext) -> bool {
-        matches!(ctx.char_type, CharType::Korean(_)) && is_exception(ctx.current_char())
+        // 약자를 쓰지 않는 점역에서는 이 글자들도 다른 글자처럼 자모를 모두 적는다.
+        matches!(ctx.char_type, CharType::Korean(_))
+            && !super::contractions::is_uncontracted()
+            && is_exception(ctx.current_char())
     }
 
     fn apply(&self, ctx: &mut RuleContext) -> Result<RuleResult, String> {

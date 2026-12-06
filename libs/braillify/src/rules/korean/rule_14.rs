@@ -113,7 +113,8 @@ impl BrailleRule for Rule14 {
     }
 
     fn matches(&self, ctx: &RuleContext) -> bool {
-        if !matches!(ctx.char_type, CharType::Korean(_)) {
+        // 약자를 쓰지 않는 점역에는 막을 약자가 없다.
+        if !matches!(ctx.char_type, CharType::Korean(_)) || super::contractions::is_uncontracted() {
             return false;
         }
         if !is_no_abbrev_target(ctx.current_char()) {

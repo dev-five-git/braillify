@@ -611,6 +611,25 @@ pub fn encode_forced(text: &str) -> Option<Vec<u8>> {
     encode_english(text, true)
 }
 
+/// Explain why [`encode_forced`] could not write `text`: the first character
+/// the UEB engine has no braille for on its own, with its character position.
+/// When every character can be written alone, the failure comes from how they
+/// combine, and the message says so instead of naming a character.
+pub fn forced_failure_reason(text: &str) -> String {
+    let unsupported = text
+        .chars()
+        .enumerate()
+        .filter(|(_, c)| !c.is_whitespace())
+        .find(|(_, c)| encode_forced(c.encode_utf8(&mut [0; 4])).is_none());
+    match unsupported {
+        Some((position, c)) => format!(
+            "UEB has no braille for {c:?} (U+{:04X}) at character {position} in the English context",
+            u32::from(c)
+        ),
+        None => "UEB could not encode this text in the English context".to_string(),
+    }
+}
+
 /// Run the UEB engine over `text` (no eligibility heuristic). `explicit_english`
 /// is true only when the caller declared English mode via [`encode_forced`]; it
 /// threads down to §5.7.1 so an isolated single letter is grade-1-indicated under
@@ -924,6 +943,14 @@ pub fn is_math_owned(text: &str) -> bool {
         }
     }
 
+    // (0a') the summation sign ∑ (U+2211) is the 총합 of 수학 제25항, which writes
+    // its range in Korean math braille (`∑(i,n)i`). Only text declared English
+    // (`context: english`, which bypasses this guard) takes the UEB §4.5.1
+    // capital sigma with English contractions around it.
+    if text.contains('\u{2211}') {
+        return true;
+    }
+
     // (0b) a comparison/equation operator (`=`, `<`, `>`) bound *tightly* to an
     // operand — no space on at least one side — is a math relation the legacy
     // math pipeline owns (`ax=b`, `a>b`, `x<0`, `y=f(x)`, `A={2, 4, …}`). English
@@ -1146,6 +1173,9 @@ mod is_math_owned_tests {
     #[case::absolute_value("|x|")]
     #[case::triangle_name("△ABC")]
     #[case::combining_hat("p\u{0302}")]
+    // 수학 제25항: the summation sign is Korean math unless English is declared.
+    #[case::summation_range("\u{2211}(i,n)i")]
+    #[case::summation_in_prose("For \u{2211} read sum.")]
     fn math_owned_inputs_are_blocked(#[case] text: &str) {
         assert!(is_math_owned(text), "{text:?} should be math-owned");
     }

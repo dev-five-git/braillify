@@ -1357,16 +1357,22 @@ fn encode_with_options_traced(
         mark_trace_path(&mut trace, TracePath::EnglishUeb);
         return Ok(bytes);
     }
-    if matches!(options.default_mode, Some(EncodingMode::English))
-        && let Some(bytes) = encode_ueb(
+    if matches!(options.default_mode, Some(EncodingMode::English)) {
+        if let Some(bytes) = encode_ueb(
             text,
             &mut trace,
             crate::rules::english_ueb::encode_forced,
             crate::rules::english_ueb::encode_forced_traced,
-        )
-    {
-        mark_trace_path(&mut trace, TracePath::EnglishUeb);
-        return Ok(bytes);
+        ) {
+            mark_trace_path(&mut trace, TracePath::EnglishUeb);
+            return Ok(bytes);
+        }
+        // The caller declared the text English, which 제28항 writes by UEB.
+        // Writing it with the Korean rules instead would wrap the whole passage in
+        // the Roman-letter indicators of a Korean sentence (제29항 ⠴…⠲) and drop
+        // UEB contractions, so one unsupported sign would silently change every
+        // word. Name what UEB could not write so the caller can fix the input.
+        return Err(crate::rules::english_ueb::forced_failure_reason(text));
     }
     let normalized_text = if normalization_triggers.has_math_alphanumeric && !chemistry {
         normalize_math_alphanumeric_string(text)
@@ -4403,6 +4409,62 @@ mod science_context_tests {
         assert_eq!(
             encode_to_unicode_in_context("pOH", context),
             Ok(expected.to_string())
+        );
+    }
+
+    /// UEB §4.5.1 (p. 54, "For Σ read sum." → ⠠⠿ ⠠⠨⠎ ⠗⠂⠙ ⠎⠥⠍⠲): the
+    /// summation sign ∑ (U+2211) is written as the capital Greek sigma ⠠⠨⠎ of the
+    /// §4.5 table (p. 53), exactly like Σ (U+03A3).
+    #[rstest::rstest]
+    #[case::alone("\u{2211}", "⠠⠨⠎")]
+    #[case::among_signs("× ÷ √ \u{2211} α", "⠐⠦⠀⠐⠌⠀⠐⠩⠀⠠⠨⠎⠀⠨⠁")]
+    #[case::in_a_sentence("For \u{2211} read sum.", "⠠⠿⠀⠠⠨⠎⠀⠗⠂⠙⠀⠎⠥⠍⠲")]
+    fn writes_summation_as_capital_sigma_in_english(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(
+            encode_to_unicode_in_context(input, "english"),
+            Ok(expected.to_string())
+        );
+        assert_eq!(
+            encode_to_unicode_in_context(&input.replace('\u{2211}', "\u{03A3}"), "english"),
+            Ok(expected.to_string())
+        );
+    }
+
+    /// UEB §11.2.2 (p. 182): a calculation standing alone writes every sign of
+    /// operation unspaced and every sign of comparison spaced
+    /// (`3.9 × 4.1 < 16` → ⠼⠉⠲⠊⠐⠦⠼⠙⠲⠁⠀⠈⠣⠀⠼⠁⠋), whichever operation sign it
+    /// is. Inside words it is literary text and follows print spacing (§3.17.1,
+    /// p. 33: `as easy as 2 + 2 = 4`).
+    #[rstest::rstest]
+    #[case::times("3 × 4", "⠼⠉⠐⠦⠼⠙")]
+    #[case::divided_by("2 ÷ 3", "⠼⠃⠐⠌⠼⠉")]
+    #[case::plus_then_equals("3 + 4 = 7", "⠼⠉⠐⠖⠼⠙⠀⠐⠶⠀⠼⠛")]
+    #[case::minus_then_less_than("5 − 3 < 4", "⠼⠑⠐⠤⠼⠉⠀⠈⠣⠀⠼⠙")]
+    #[case::unspaced_print("3×4 = 12", "⠼⠉⠐⠦⠼⠙⠀⠐⠶⠀⠼⠁⠃")]
+    #[case::signed_number_is_not_a_calculation("+44", "⠐⠖⠼⠙⠙")]
+    #[case::literary_division("5 is 3 ÷ 2 more", "⠼⠑⠀⠊⠎⠀⠼⠉⠀⠐⠌⠀⠼⠃⠀⠍")]
+    fn spaces_operation_signs_alike_in_english(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(
+            encode_to_unicode_in_context(input, "english"),
+            Ok(expected.to_string())
+        );
+    }
+
+    /// 제28항 writes Roman letters by UEB. Text declared English that UEB cannot
+    /// write is reported, not re-read by the Korean rules inside ⠴…⠲ (제29항).
+    #[rstest::rstest]
+    #[case::unknown_sign(
+        "the \u{2603} chat",
+        "UEB has no braille for '\u{2603}' (U+2603) at character 4 in the English context"
+    )]
+    #[case::hangul(
+        "그 chat",
+        "UEB has no braille for '그' (U+ADF8) at character 0 in the English context"
+    )]
+    fn reports_what_english_context_cannot_write(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(
+            encode_to_unicode_in_context(input, "english"),
+            Err(expected.to_string())
         );
     }
 }

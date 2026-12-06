@@ -206,6 +206,13 @@ function runConversionTests(dir: string, label: string) {
   })
 }
 
+/**
+ * One test checks a whole corpus shard (about 58 MB of JSON). That takes
+ * 0.4 s on Linux runners but 2-5 s on macOS ones, so bun's 5 s default
+ * timed out there.
+ */
+const SHARD_TIMEOUT_MS = 60_000
+
 function runShardedIntegrityTests(dir: string, label: string) {
   const testFiles = loadTestCases(dir)
 
@@ -226,7 +233,7 @@ function runShardedIntegrityTests(dir: string, label: string) {
             expect(converted.unicode).toBe(unicode)
           }
         }
-      })
+      }, SHARD_TIMEOUT_MS)
     }
   })
 }

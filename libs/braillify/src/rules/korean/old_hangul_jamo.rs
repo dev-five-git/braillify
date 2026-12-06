@@ -387,8 +387,10 @@ fn compose(block: &[char]) -> Option<char> {
 ///
 /// 1. 완성형 음절 뒤에 첫가끝 가운뎃소리·끝소리가 붙으면(`다ᇰ`) 한 음절이므로
 ///    완성형을 자모로 푼다.
-/// 2. 현대 자모만으로 된 음절(NFD 현대 한글)은 완성형으로 합친다.
-/// 3. 방점(U+302E/U+302F)은 음절 뒤에서 음절 앞으로 옮긴다 (제27항: 방점은
+/// 2. 같은 현대 자음자 첫소리 둘(`ᄀᄀ`)은 그 된소리 첫소리(`ᄁ`) 하나로 합친다
+///    (현대 한글에서 된소리는 글자 하나다).
+/// 3. 현대 자모만으로 된 음절(NFD 현대 한글)은 완성형으로 합친다.
+/// 4. 방점(U+302E/U+302F)은 음절 뒤에서 음절 앞으로 옮긴다 (제27항: 방점은
 ///    글자 앞에 적는다).
 pub fn normalize(text: Cow<'_, str>) -> Cow<'_, str> {
     if !text
@@ -422,7 +424,13 @@ pub fn normalize(text: Cow<'_, str>) -> Cow<'_, str> {
             }
         } else {
             while i < chars.len() && is_choseong(chars[i]) {
-                block.push(chars[i]);
+                match block.last_mut() {
+                    // `ᄀ`(U+1100) 바로 다음 코드 포인트가 그 된소리 `ᄁ`(U+1101)이다.
+                    Some(last) if *last == chars[i] && is_doublable_choseong(chars[i]) => {
+                        *last = char::from_u32(u32::from(chars[i]) + 1).unwrap_or(chars[i]);
+                    }
+                    _ => block.push(chars[i]),
+                }
                 i += 1;
             }
         }
@@ -435,10 +443,6 @@ pub fn normalize(text: Cow<'_, str>) -> Cow<'_, str> {
             i += 1;
         }
         // 단독 자모(`ᄡ`, `ᄛ`)는 블록이 그 하나뿐이라 아래에서 그대로 남는다.
-        if block.is_empty() {
-            block.push(chars[i]);
-            i += 1;
-        }
         while i < chars.len() && is_tone_mark(chars[i]) {
             out.push(chars[i]);
             i += 1;
@@ -497,6 +501,35 @@ fn final_letter(letter: char, out: &mut Vec<u8>) -> Result<(), String> {
         return Ok(());
     }
     out.extend_from_slice(encode_jongseong(letter)?);
+    Ok(())
+}
+
+/// 된소리 글자가 있는 현대 첫소리 `ᄀ`·`ᄃ`·`ᄇ`·`ᄉ`·`ᄌ`.
+fn is_doublable_choseong(c: char) -> bool {
+    matches!(
+        c,
+        '\u{1100}' | '\u{1103}' | '\u{1107}' | '\u{1109}' | '\u{110C}'
+    )
+}
+
+/// 한 음절의 첫소리 자모들. 자모 여럿으로 친 첫소리(`ᄇᄉ`)는 합용병서이므로
+/// 옛 글자표 ⠐ 하나 뒤에 자음자를 차례로 적는다 (제22항: `ᄡ`→⠐⠘⠠). 그래서
+/// 한 코드 포인트로 친 `ᄡ` 와 같은 점자가 된다.
+fn encode_initials(initials: &[char], out: &mut Vec<u8>) -> Result<(), String> {
+    if let [c] = initials {
+        return encode_choseong_jamo(*c, out);
+    }
+    out.push(OLD_LETTER);
+    for c in initials {
+        if let Some(modern) = modern_choseong(*c) {
+            initial_body(modern, out)?;
+            continue;
+        }
+        let letters = lookup(ARCHAIC_CHOSEONG, *c).ok_or_else(|| unsupported(*c))?;
+        for letter in letters.chars() {
+            initial_body(letter, out)?;
+        }
+    }
     Ok(())
 }
 
@@ -622,16 +655,12 @@ impl<'a> Syllable<'a> {
             // 옛 첫소리 + 현대 가운뎃소리(+현대 받침 하나): 첫소리 뒤는 `ㅇ`으로
             // 시작하는 현대 음절처럼 적는다. 그래서 'ㅏ'가 생략되지 않는다 (제24항
             // `ᅀᅡ`→`".<`).
-            for c in self.initials {
-                encode_choseong_jamo(*c, &mut out)?;
-            }
+            encode_initials(self.initials, &mut out)?;
             let rest = crate::utils::build_char('ㅇ', jung, jong);
             out.extend(encode_korean_char(&KoreanChar::new(rest)?)?);
             return Ok(out);
         } else {
-            for c in self.initials {
-                encode_choseong_jamo(*c, &mut out)?;
-            }
+            encode_initials(self.initials, &mut out)?;
             for c in self.vowels {
                 encode_jungseong_jamo(*c, &mut out)?;
             }
@@ -681,7 +710,10 @@ mod tests {
     use crate::rules::context::EncodingMode;
 
     fn unicode(text: &str, mode: Option<EncodingMode>) -> String {
-        let options = crate::EncodeOptions { default_mode: mode };
+        let options = crate::EncodeOptions {
+            default_mode: mode,
+            ..Default::default()
+        };
         crate::encode_with_options(text, &options)
             .expect("old Hangul should encode")
             .iter()
@@ -858,7 +890,34 @@ mod tests {
     #[case::tone_mark_moves_before_syllable("갈\u{302E}", "\u{302E}갈")]
     #[case::tone_mark_after_old_syllable("\u{1109}\u{119E}\u{302F}", "\u{302F}\u{1109}\u{119E}")]
     #[case::lone_jamo_untouched("\u{1121}", "\u{1121}")]
+    #[case::doubled_initial_is_tense("\u{1100}\u{1100}\u{1161}", "까")]
+    #[case::old_cluster_kept("\u{1107}\u{1109}\u{1161}", "\u{1107}\u{1109}\u{1161}")]
     fn normalizes(#[case] input: &str, #[case] expected: &str) {
         assert_eq!(normalize(Cow::Borrowed(input)), expected);
+    }
+
+    /// 같은 글자를 자모 여럿으로 쳐도 한 코드 포인트로 친 글자와 같은 점자다.
+    /// 합용병서 첫소리는 ⠐ 하나 뒤에 자음자를 차례로 적고(제22항), 겹받침은
+    /// 받침 글자를 차례로 적으며(제22항 [다만] `ᄃᆞᆰᆺ`), 채움 문자는 점이 없다.
+    #[rstest::rstest]
+    #[case::pieup_sios("\u{1107}\u{1109}\u{1161}", "\u{1121}\u{1161}")]
+    #[case::pieup_with_sios_kiyeok("\u{1107}\u{112D}\u{1173}\u{11B7}", "\u{1122}\u{1173}\u{11B7}")]
+    #[case::ssangnieun("\u{1102}\u{1102}\u{119E}", "\u{1114}\u{119E}")]
+    #[case::ssangkiyeok("\u{1100}\u{1100}\u{1161}", "까")]
+    #[case::rieul_kiyeok_final("\u{1140}\u{1161}\u{11AF}\u{11A8}", "\u{1140}\u{1161}\u{11B0}")]
+    #[case::choseong_filler("\u{115F}\u{119E}", "\u{110B}\u{119E}")]
+    #[case::jungseong_filler("\u{1140}\u{1160}\u{1161}", "\u{1140}\u{1161}")]
+    fn jamo_spellings_of_one_letter_agree(#[case] spelled: &str, #[case] letter: &str) {
+        assert_eq!(unicode(spelled, None), unicode(letter, None));
+    }
+
+    /// 첫가끝 음절이 아닌 자리에서는 아무것도 적지 않고 다른 규칙에 넘긴다.
+    #[test]
+    fn apply_skips_where_no_old_syllable_starts() {
+        let mut owned = crate::test_helpers::CtxOwned::for_text("가", false);
+        let mut ctx = owned.ctx_at(0);
+        let outcome = RuleOldHangulJamo.apply(&mut ctx).unwrap();
+        assert!(matches!(outcome, RuleResult::Skip));
+        assert!(owned.result.is_empty());
     }
 }

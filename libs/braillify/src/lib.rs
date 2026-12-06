@@ -2011,6 +2011,17 @@ mod uncontracted_english_tests {
         assert_eq!(braille(text, &in_english), expected);
     }
 
+    // §9.3.2 (p.105): a typeform word indicator is followed
+    // by the word as the rest of the text writes it, so in grade 1 braille the
+    // word is spelled (§2.5.1) — `the` stays `⠞⠓⠑`, not the wordsign `⠮`.
+    #[rstest::rstest]
+    #[case::bold_word("**the** chat", "⠘⠂⠞⠓⠑⠀⠉⠓⠁⠞")]
+    #[case::italic_word("*the*", "⠨⠂⠞⠓⠑")]
+    #[case::underlined_word("[the]{.underline} chat", "⠸⠂⠞⠓⠑⠀⠉⠓⠁⠞")]
+    fn spells_typeform_words_uncontracted(#[case] text: &str, #[case] expected: &str) {
+        assert_eq!(braille(text, &uncontracted()), expected);
+    }
+
     // The option changes contracted words only.
     #[test]
     fn english_is_contracted_by_default() {
@@ -2077,6 +2088,7 @@ mod trace_tests {
     fn a_declared_foreign_text_takes_the_ueb_route() {
         let options = EncodeOptions {
             default_mode: Some(EncodingMode::Foreign),
+            ..Default::default()
         };
         let text = "Il y a deux crèches en ville.";
         let plain = encode_with_options(text, &options).expect("input must encode");
@@ -2717,15 +2729,21 @@ mod test {
         assert!(unicode.contains("⠠⠤⠣⠉⠟⠤⠄"));
     }
 
-    #[test]
-    fn encode_with_formatting_rejects_non_boundary_range() {
-        let text = "왜";
+    /// 구간은 글 안의 비어 있지 않은 UTF-8 경계 범위여야 한다.
+    #[rstest::rstest]
+    #[case::empty("왜", 3..3, "Invalid formatting span range: 3..3")]
+    #[case::past_end("왜", 0..4, "Formatting span out of bounds: 0..4 (len=3)")]
+    #[case::inside_char("왜", 1..3, "Formatting span must align to UTF-8 boundaries: 1..3")]
+    fn encode_with_formatting_rejects_invalid_range(
+        #[case] text: &str,
+        #[case] range: std::ops::Range<usize>,
+        #[case] message: &str,
+    ) {
         let spans = [FormattingSpan {
-            range: 1..3,
+            range,
             kind: FormattingKind::Emphasis,
         }];
-        let err = encode_with_formatting(text, &spans);
-        assert!(err.is_err());
+        assert_eq!(encode_with_formatting(text, &spans).unwrap_err(), message);
     }
 
     /// 한글 없는 글의 글자체 구간은 통일영어점자 §9 의 표지로 적는다. 낱말·기호·구간
@@ -2796,6 +2814,7 @@ mod test {
     #[case::underline("word", FormattingKind::Underline, "[word]{.underline}")]
     #[case::script("word", FormattingKind::Script, "[word]{.script}")]
     #[case::transcriber("word", FormattingKind::Custom1, "[word]{.tn1}")]
+    #[case::second_transcriber("word", FormattingKind::Custom2, "[word]{.tn2}")]
     #[case::passage("a b c d", FormattingKind::Italic, "*a b c d*")]
     fn formatting_spans_match_markdown(
         #[case] text: &str,
@@ -4856,6 +4875,8 @@ mod science_context_tests {
         "그 chat",
         "UEB has no braille for '그' (U+ADF8) at character 0 in the English context"
     )]
+    // Only whitespace UEB does not write (a line separator): no sign to name.
+    #[case::no_single_sign("\u{2028}", "UEB could not encode this text in the English context")]
     fn reports_what_english_context_cannot_write(#[case] input: &str, #[case] expected: &str) {
         assert_eq!(
             encode_to_unicode_in_context(input, "english"),

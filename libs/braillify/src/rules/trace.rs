@@ -804,7 +804,6 @@ mod tests {
     #[rstest::rstest]
     #[case::ellipsis_normalization("ellipsis_normalization", "53")]
     #[case::asterisk_spacing("asterisk_spacing", "60")]
-    #[case::quote_attachment("quote_attachment", "54")]
     #[case::historical_gloss_spacing("historical_gloss_spacing", "54")]
     #[case::digital_notation("digital_notation", "35")]
     #[case::uppercase_passage("uppercase_passage", "8.4")]

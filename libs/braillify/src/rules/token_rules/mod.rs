@@ -10,7 +10,6 @@ pub mod math_expression;
 pub mod middle_dot_spacing;
 pub mod middle_korean_detector;
 pub mod normalize;
-pub mod quote_attachment;
 pub mod rule_33_citation;
 pub mod rule_73_appendix_placeholder;
 pub mod spacing;

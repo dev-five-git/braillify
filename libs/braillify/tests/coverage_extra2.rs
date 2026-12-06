@@ -164,7 +164,7 @@ fn render(input: &str) -> String {
 #[case::roman_uppercase("roman_uppercase", "MMXXIII")]
 #[case::roman_mixed("roman_mixed", "VIII과 IX")]
 // =====================================================================
-// quote_attachment (token_rules)
+// quoted words (spacing follows 묵자, 제49·54항)
 // =====================================================================
 #[case::quote_attached("quote_attached", "그는 \"좋다\"고 말했다")]
 #[case::quote_single_attached("quote_single_attached", "그는 '아니다'라고 말했다")]

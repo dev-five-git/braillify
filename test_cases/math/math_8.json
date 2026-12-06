@@ -21,8 +21,8 @@
     "internal": "#j4ag",
     "expected": "602650127",
     "unicode": "⠼⠚⠲⠁⠛",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠚⠲⠁⠛⠴⠈⠎",
+    "jeomsarang": "⠴⠈⠎⠼⠚⠲⠁⠛⠴⠈⠎"
   },
   {
     "input": ".47",
@@ -38,8 +38,8 @@
     "internal": "#4dg",
     "expected": "60502527",
     "unicode": "⠼⠲⠙⠛",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠲⠼⠙⠛⠴⠈⠎",
+    "jeomsarang": "⠈⠎⠲⠼⠙⠛⠴⠈⠎"
   },
   {
     "input": "0.6̇",
@@ -55,8 +55,8 @@
     "expected": "602650811",
     "unicode": "⠼⠚⠲⠈⠋",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠚⠲⠸⠡⠴⠙⠕⠞⠦⠂⠼⠋⠐⠴⠈⠎",
+    "jeomsarang": "⠲⠼⠚⠲⠈⠳⠙⠕⠞⠪⠼⠋⠻⠈⠲"
   },
   {
     "input": "0.73̇9̇",
@@ -72,8 +72,8 @@
     "expected": "602650278910",
     "unicode": "⠼⠚⠲⠛⠈⠉⠊",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠚⠲⠛⠸⠡⠴⠙⠕⠞⠸⠣⠼⠉⠸⠜⠸⠡⠙⠕⠞⠦⠂⠼⠊⠐⠴⠈⠎",
+    "jeomsarang": "⠲⠼⠚⠲⠛⠈⠳⠰⠙⠕⠞⠪⠼⠉⠻⠈⠳⠙⠕⠞⠪⠼⠊⠻⠈⠲"
   },
   {
     "input": "0.1̇23̇",
@@ -89,8 +89,8 @@
     "expected": "6026508139",
     "unicode": "⠼⠚⠲⠈⠁⠃⠉",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠚⠲⠸⠡⠴⠙⠕⠞⠸⠣⠼⠁⠸⠜⠼⠃⠸⠡⠙⠕⠞⠦⠂⠼⠉⠐⠴⠈⠎",
+    "jeomsarang": "⠲⠼⠚⠲⠈⠳⠙⠕⠞⠪⠼⠁⠻⠼⠃⠈⠳⠰⠙⠕⠞⠪⠼⠉⠻⠈⠲"
   },
   {
     "input": ".9̇",
@@ -106,7 +106,7 @@
     "expected": "6050810",
     "unicode": "⠼⠲⠈⠊",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠲⠸⠡⠴⠙⠕⠞⠦⠂⠼⠊⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠲⠈⠳⠙⠕⠞⠪⠼⠊⠻⠈⠲"
   }
 ]

@@ -14,8 +14,8 @@
     "internal": "_,5#b",
     "expected": "563234603",
     "unicode": "⠸⠠⠢⠼⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠇⠕⠛⠸⠤⠼⠑⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠇⠕⠛⠈⠸⠼⠑⠃⠈⠲"
   },
   {
     "input": "log2",
@@ -32,8 +32,8 @@
     "internal": "_#b",
     "expected": "56603",
     "unicode": "⠸⠼⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠇⠕⠛ ⠼⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠇⠕⠛⠀⠼⠃⠈⠲"
   },
   {
     "input": "2log7",
@@ -50,8 +50,8 @@
     "internal": "#b_#g",
     "expected": "603566027",
     "unicode": "⠼⠃⠸⠼⠛",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠃⠸⠡⠴⠇⠕⠛ ⠼⠛⠈⠎",
+    "jeomsarang": "⠲⠼⠃⠈⠳⠇⠕⠛⠀⠼⠛⠈⠲"
   },
   {
     "input": "log(x+1)",
@@ -68,8 +68,8 @@
     "internal": "_8x5#A0",
     "expected": "5638453460152",
     "unicode": "⠸⠦⠭⠢⠼⠁⠴",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠇⠕⠛⠐⠣⠭⠢⠼⠁⠠⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠇⠕⠛⠶⠭⠐⠖⠼⠁⠶⠈⠲"
   },
   {
     "input": "logₐn",
@@ -86,8 +86,8 @@
     "internal": "_;an",
     "expected": "5648129",
     "unicode": "⠸⠰⠁⠝",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠇⠕⠛⠨⠤⠁⠝⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠇⠕⠛⠈⠸⠁⠝⠈⠲"
   },
   {
     "input": "lnx=logₑx",
@@ -104,8 +104,8 @@
     "internal": "lnx33_;ex",
     "expected": "72945181856481745",
     "unicode": "⠇⠝⠭⠒⠒⠸⠰⠑⠭",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠇⠝ ⠭⠐⠶⠸⠡⠇⠕⠛⠨⠤⠑ ⠰⠭⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠇⠝⠀⠭⠰⠶⠈⠳⠇⠕⠛⠈⠸⠑⠀⠭⠈⠲"
   },
   {
     "input": "$\\log_{\\frac{1}{3}}9$",
@@ -131,8 +131,8 @@
     "internal": "_;(#j4b),n",
     "expected": "5648556026503623229",
     "unicode": "⠸⠰⠷⠼⠚⠲⠃⠾⠠⠝",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠇⠕⠛⠨⠤⠸⠣⠼⠚⠲⠃⠸⠜⠝⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠇⠕⠛⠈⠸⠪⠼⠚⠲⠃⠻⠝⠈⠲"
   },
   {
     "input": "$\\log_a(\\frac{U}{V})$",
@@ -158,7 +158,7 @@
     "internal": "_,2(8x5#a0)",
     "expected": "56326553845346015262",
     "unicode": "⠸⠠⠆⠷⠦⠭⠢⠼⠁⠴⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠇⠕⠛⠨⠤⠼⠃⠐⠣⠭⠢⠼⠁⠠⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠇⠕⠛⠈⠸⠼⠃⠶⠭⠐⠖⠼⠁⠶⠈⠲"
   }
 ]

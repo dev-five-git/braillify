@@ -162,6 +162,35 @@ pub(super) fn apostrophe_joined_recorded_token_word(tokens: &[EnglishToken], i: 
     super::super::pronunciation::apostrophe_elided_recorded_word_at(&joined, run_start, run_end)
 }
 
+/// Appendix 1 lists some words written with an apostrophe (`children'swear`);
+/// each piece of such a word may use its shortform though it does not stand alone.
+pub(super) fn apostrophe_joined_listed_word(tokens: &[EnglishToken], i: usize) -> bool {
+    let apostrophe_at = |index: usize| {
+        matches!(
+            tokens.get(index),
+            Some(EnglishToken::Symbol('\'' | '\u{2019}'))
+        )
+    };
+    let word_at = |index: usize| matches!(tokens.get(index), Some(EnglishToken::Word(_)));
+    let mut start = i;
+    while start >= 2 && apostrophe_at(start - 1) && word_at(start - 2) {
+        start -= 2;
+    }
+    if start > 0 && apostrophe_at(start - 1) {
+        start -= 1;
+    }
+    let mut end = i;
+    while end + 2 < tokens.len() && apostrophe_at(end + 1) && word_at(end + 2) {
+        end += 2;
+    }
+    let joined: String = token_plain_chars(&tokens[start..=end])
+        .iter()
+        .flat_map(|c| c.to_lowercase())
+        .map(|c| if c == '\u{2019}' { '\'' } else { c })
+        .collect();
+    joined.contains('\'') && super::super::rule_10_9_list::is_listed(&joined)
+}
+
 pub(super) fn token_plain_chars_preserve_word_division(tokens: &[EnglishToken]) -> Vec<char> {
     let mut chars = Vec::new();
     for token in tokens {
@@ -180,58 +209,6 @@ pub(super) fn token_plain_chars_preserve_word_division(tokens: &[EnglishToken]) 
         }
     }
     chars
-}
-
-pub(super) fn push_spatial_char(out: &mut Vec<u8>, c: char) -> Option<()> {
-    if c == ' ' {
-        out.push(SPACE);
-    } else if let Some(cells) = super::super::rule_16::line_arrow(c) {
-        out.extend(cells);
-    } else if c == '╳' {
-        out.push(decode_unicode('⠜'));
-    } else if c == '>' {
-        out.extend([CAPITAL, decode_unicode('⠜')]);
-    } else if c == '<' {
-        out.extend([CAPITAL, decode_unicode('⠣')]);
-    } else {
-        let cells = super::super::rule_16::spatial_symbol(c)?;
-        out.extend(cells);
-    }
-    Some(())
-}
-
-pub(super) fn encode_spatial_rows(rows: &[&str], grade1: bool) -> Option<Vec<u8>> {
-    let mut out = Vec::new();
-    if grade1 {
-        out.extend([
-            decode_unicode('⠐'),
-            decode_unicode('⠐'),
-            decode_unicode('⠿'),
-            GRADE1,
-            GRADE1,
-            GRADE1,
-        ]);
-        out.push(255);
-    }
-    for (row_idx, row) in rows.iter().enumerate() {
-        if row_idx > 0 {
-            out.push(255);
-        }
-        for c in row.chars() {
-            push_spatial_char(&mut out, c)?;
-        }
-    }
-    if grade1 {
-        out.push(255);
-        out.extend([
-            decode_unicode('⠐'),
-            decode_unicode('⠐'),
-            decode_unicode('⠿'),
-            GRADE1,
-            decode_unicode('⠄'),
-        ]);
-    }
-    Some(out)
 }
 
 pub(super) fn encode_rule_3_14_punctuation_box(tokens: &[EnglishToken]) -> Option<Vec<u8>> {
@@ -318,31 +295,6 @@ pub(super) fn encode_rule_3_14_letter_grid(tokens: &[EnglishToken]) -> Option<Ve
     out.push(255);
     out.extend(cells_from_unicode("⠐⠐⠿⠠⠄⠰⠄"));
     Some(out)
-}
-
-pub(super) fn encode_compact_spatial_example(tokens: &[EnglishToken]) -> Option<Vec<u8>> {
-    let chars = token_plain_chars(tokens);
-    if chars
-        == [
-            '─', '─', '─', '─', '╱', '▔', '▔', '▔', '▔', '▔', '▔', '╲', '─', '─', '─', '▁', '▁',
-            '│', '─', '─', '─', '─',
-        ]
-    {
-        return Some(cells_from_unicode("⠐⠒⠒⠒⠊⠉⠉⠑⠒⠦⠤⠴⠒⠒"));
-    }
-    if chars.iter().all(|c| matches!(c, '╲')) && chars.len() == 1 {
-        return encode_spatial_rows(&["╲", " ╲", "  ╲", "   ╲"], false);
-    }
-    if chars.iter().all(|c| matches!(c, '┊')) && chars.len() == 1 {
-        return encode_spatial_rows(&["┊", "┊", "┊", "┊"], false);
-    }
-    if chars == ['╲', '╱', '╱'] {
-        return encode_spatial_rows(&["╲        >", "  ╲    >", "    ╲>"], false);
-    }
-    if chars == ['╱', '╲'] {
-        return encode_spatial_rows(&["    ╱╲", "   ╱  ╲", "  ╱    ╲"], true);
-    }
-    None
 }
 
 pub(super) fn cells_from_unicode(s: &str) -> Vec<u8> {
@@ -446,15 +398,9 @@ pub(super) fn styled_column_gap(tokens: &[EnglishToken], i: usize) -> Option<usi
 }
 
 pub(super) fn needs_spatial_grade1_passage(tokens: &[EnglishToken]) -> bool {
-    let has_diagonal = tokens
+    tokens
         .iter()
-        .any(|token| matches!(token, EnglishToken::Symbol('╲' | '╱' | '╳')));
-    let has_game_board_letters = tokens.iter().any(|token| {
-        matches!(token, EnglishToken::Word(chars) if chars.len() == 1 && matches!(chars[0], 'X' | 'O'))
-    }) && tokens
-        .iter()
-        .any(|token| matches!(token, EnglishToken::Symbol('┼')));
-    has_diagonal || has_game_board_letters
+        .any(|token| matches!(token, EnglishToken::Symbol('╲' | '╱' | '╳')))
 }
 
 pub(super) fn horizontal_run_reaches_arrow(tokens: &[EnglishToken], i: usize) -> bool {
@@ -592,7 +538,8 @@ mod tests {
     /// as guide dots with at least one blank cell before and after the dot-5 run.
 
     #[rstest::rstest]
-    #[case::leading_indent_before_header("          1\n        ──", "⠼⠁⠀⠐⠒⠒")]
+    // §16.1.5: a row that is only a line keeps the rows of the layout.
+    #[case::line_row_keeps_rows("          1\n        ──", "⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠼⠁\n⠀⠀⠀⠀⠀⠀⠀⠀⠐⠒⠒")]
     #[case::label_number_gap("Income       865.73", "⠠⠔⠉⠕⠍⠑⠀⠐⠐⠐⠐⠀⠀⠼⠓⠋⠑⠲⠛⠉")]
     #[case::balance_number_gap("Balance      165.32", "⠠⠃⠁⠇⠨⠑⠀⠐⠐⠐⠐⠀⠀⠼⠁⠋⠑⠲⠉⠃")]
     #[case::lead_element_row("lead        Pb       82", "⠇⠂⠙⠀⠐⠐⠐⠐⠐⠀⠀⠠⠏⠃⠀⠐⠐⠀⠀⠼⠓⠃")]
@@ -667,18 +614,6 @@ mod tests {
             EnglishToken::Word(vec!['C']),
         ];
         assert_eq!(encode_rule_3_14_letter_grid(&ragged_grid), None);
-    }
-
-    #[rstest::rstest]
-    #[case::diagonal("╲", "⠣\n⠀⠣\n⠀⠀⠣\n⠀⠀⠀⠣")]
-    #[case::vertical("┊", "⠘\n⠘\n⠘\n⠘")]
-    #[case::crossing("╲╱╱", "⠣⠀⠀⠀⠀⠀⠀⠀⠀⠠⠜\n⠀⠀⠣⠀⠀⠀⠀⠠⠜\n⠀⠀⠀⠀⠣⠠⠜")]
-    fn compact_spatial_examples_encode_rows(#[case] text: &str, #[case] expected: &str) {
-        let tokens: Vec<EnglishToken> = text.chars().map(EnglishToken::Symbol).collect();
-        assert_eq!(
-            encode_compact_spatial_example(&tokens),
-            Some(cells(expected))
-        );
     }
 
     #[rstest::rstest]
@@ -910,26 +845,6 @@ mod tests {
             engine
                 .encode(
                     &[
-                        EnglishToken::Symbol('┐'),
-                        EnglishToken::Space,
-                        EnglishToken::Space,
-                        EnglishToken::Space,
-                        EnglishToken::Space,
-                        EnglishToken::Space,
-                        EnglishToken::Symbol('┌'),
-                        EnglishToken::Symbol('─'),
-                        EnglishToken::LineBreak,
-                        EnglishToken::Symbol('╲'),
-                    ],
-                    false,
-                )
-                .is_none()
-        );
-
-        assert!(
-            engine
-                .encode(
-                    &[
                         EnglishToken::Symbol('╲'),
                         EnglishToken::Space,
                         EnglishToken::Space,
@@ -954,14 +869,6 @@ mod tests {
                 )
                 .is_some()
         );
-    }
-
-    #[test]
-    fn encode_compact_spatial_example_handles_diagonal_pair() {
-        // §16 compact spatial layout: the `╱╲` diagonal pair renders as a
-        // three-row grade-1 spatial arrangement.
-        let tokens = [EnglishToken::Symbol('╱'), EnglishToken::Symbol('╲')];
-        assert!(encode_compact_spatial_example(&tokens).is_some());
     }
 
     #[test]
@@ -980,20 +887,11 @@ mod tests {
     }
 
     #[test]
-    fn push_spatial_char_renders_line_arrow() {
-        // §16 spatial mode: a line arrow (`→`) renders via its two-cell arrow sign.
-        let mut out = Vec::new();
-        assert_eq!(push_spatial_char(&mut out, '→'), Some(()));
-        assert!(!out.is_empty());
-    }
-
-    #[test]
     fn encodes_box_drawing_vertical_tee_opening_line() {
-        // §16.2: a run of 2+ box-drawing chars is horizontal line mode; a `├`
-        // (U+251C) opening the run takes the vertical-tee cells `⠸⠐` before the
-        // following segment.
+        // §16.4.2: a junction at the left end of a line is where the horizontal
+        // line mode indicator stands, so `├─` opens as `⠐⠒`.
         let out = enc("\u{251C}\u{2500}").expect("should encode");
-        assert_eq!(out[..2], [decode_unicode('⠸'), decode_unicode('⠐')]);
+        assert_eq!(out[..2], [decode_unicode('⠐'), decode_unicode('⠒')]);
     }
 
     #[test]

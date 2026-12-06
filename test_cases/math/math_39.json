@@ -14,8 +14,8 @@
     "internal": "?",
     "expected": "57",
     "unicode": "⠹",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠁⠝⠛⠇⠑⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠁⠝⠛⠇⠑⠈⠲"
   },
   {
     "input": "∠ABC",
@@ -32,7 +32,7 @@
     "expected": "573232139",
     "unicode": "⠹⠠⠠⠁⠃⠉",
     "note": "LaTeX",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠁⠝⠛⠇⠑ ⠠⠠⠁⠃⠉⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠁⠝⠛⠇⠑⠀⠠⠠⠁⠃⠉⠈⠲"
   }
 ]

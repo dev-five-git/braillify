@@ -1,6 +1,7 @@
 [
   {
-    "input": "╲",
+    "input": "╲\n ╲\n  ╲\n   ╲",
+    "note": "묵자는 그림이라 점자와 같은 모양으로 그려 입력한다.",
     "context": "english",
     "internal": "<\n <\n  <\n   <",
     "expected": "35\n035\n0035\n00035",
@@ -9,7 +10,8 @@
     "jeomsarang": "⠀"
   },
   {
-    "input": "┊",
+    "input": "┊\n┊\n┊\n┊",
+    "note": "묵자는 그림이라 점자와 같은 모양으로 그려 입력한다.",
     "context": "english",
     "internal": "^\n^\n^\n^",
     "expected": "24\n24\n24\n24",
@@ -18,10 +20,12 @@
     "jeomsarang": "⠀"
   },
   {
-    "input": "╲╱╱",
-    "internal": "<        ,>\n  <    ,>\n    <,>",
-    "expected": "35000000003228\n003500003228\n0000353228",
-    "unicode": "⠣⠀⠀⠀⠀⠀⠀⠀⠀⠠⠜\n⠀⠀⠣⠀⠀⠀⠀⠠⠜\n⠀⠀⠀⠀⠣⠠⠜",
+    "input": "╲    ⫽\n ╲  ⫽\n  ╲⫽",
+    "note": "묵자는 그림이라 점자와 같은 모양으로 그려 입력한다. 겹 오른쪽 사선은 ⫽ 로 적는다.",
+    "context": "english",
+    "internal": "<    ,>\n <  ,>\n  <,>",
+    "expected": "3500003228\n035003228\n00353228",
+    "unicode": "⠣⠀⠀⠀⠀⠠⠜\n⠀⠣⠀⠀⠠⠜\n⠀⠀⠣⠠⠜",
     "world": "",
     "jeomsarang": "⠀⠀⠀"
   }

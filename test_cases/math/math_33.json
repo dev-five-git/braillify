@@ -14,8 +14,8 @@
     "internal": "_>",
     "expected": "5628",
     "unicode": "⠸⠜",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠞⠗⠊⠁⠝⠛⠇⠻⠊⠣⠞⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠞⠗⠊⠁⠝⠛⠇⠑⠗⠊⠛⠓⠞⠈⠲"
   },
   {
     "input": "G ▷ N",
@@ -32,8 +32,8 @@
     "internal": ",g`_>`,n",
     "expected": "32270562803229",
     "unicode": "⠠⠛⠀⠸⠜⠀⠠⠝",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠛ ⠸⠡⠞⠗⠊⠁⠝⠛⠇⠻⠊⠣⠞ ⠰⠠⠝⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠛⠀⠈⠳⠞⠗⠊⠁⠝⠛⠇⠑⠗⠊⠛⠓⠞⠀⠠⠝⠈⠲"
   },
   {
     "input": "◁",
@@ -50,8 +50,8 @@
     "internal": "_<",
     "expected": "5635",
     "unicode": "⠸⠣",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠞⠗⠊⠁⠝⠛⠇⠑⠇⠑⠋⠞⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠞⠗⠊⠁⠝⠛⠇⠑⠇⠑⠋⠞⠈⠲"
   },
   {
     "input": "N ◁ G",
@@ -68,7 +68,7 @@
     "internal": ",n`_<`,g",
     "expected": "32290563503227",
     "unicode": "⠠⠝⠀⠸⠣⠀⠠⠛",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠝ ⠸⠡⠞⠗⠊⠁⠝⠛⠇⠑⠇⠑⠋⠞ ⠰⠠⠛⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠝⠀⠈⠳⠞⠗⠊⠁⠝⠛⠇⠑⠇⠑⠋⠞⠀⠠⠛⠈⠲"
   }
 ]

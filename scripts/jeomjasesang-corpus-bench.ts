@@ -49,7 +49,7 @@ async function measureYear(directory: string, year: string): Promise<YearStats> 
     ) as CorpusCase[]
     for (const { input, unicode, world } of corpus) {
       stats.total++
-      if (world == null || world === '') {
+      if (world == null) {
         stats.missing++
       } else if (
         stripOuterEnglishMarkers(normalizeBraille(world), input) ===
@@ -100,7 +100,7 @@ async function main(): Promise<void> {
     '',
     '- 기준: NIKL Korean–Korean Braille Parallel Corpus (연도별 v1.0)',
     '- 방식: 점자 공백을 정규화한 뒤 문장 단위 완전 일치 비교',
-    '- 미수집 문장은 측정 대상에서 제외한다.',
+    '- 필드가 없는 문장만 제외한다(미수집). 빈 결과는 불일치로 센다.',
     '',
     '| 연도 | 전체 문장 | 측정 대상 | 일치 | 불일치 | 미수집 | 완전 일치율 |',
     '|---|---:|---:|---:|---:|---:|---:|',

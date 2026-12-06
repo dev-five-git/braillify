@@ -455,21 +455,8 @@ mod tests {
     }
 
     #[test]
-    fn spatial_helpers_encode_grade1_rows_and_symbols() {
+    fn line_mode_crossing_and_diagonal_in_one_row() {
         let engine = EnglishUebEngine::new();
-        let mut chars = Vec::new();
-        push_spatial_char(&mut chars, ' ').unwrap();
-        push_spatial_char(&mut chars, '╳').unwrap();
-        push_spatial_char(&mut chars, '>').unwrap();
-        push_spatial_char(&mut chars, '<').unwrap();
-        assert_eq!(chars, cells("⠀⠜⠠⠜⠠⠣"));
-
-        let grade1_rows = encode_spatial_rows(&["╱╲", " ╳"], true).unwrap();
-        assert_eq!(grade1_rows, cells("⠐⠐⠿⠰⠰⠰\n⠜⠣\n⠀⠜\n⠐⠐⠿⠰⠄"));
-
-        let mut unsupported = Vec::new();
-        assert_eq!(push_spatial_char(&mut unsupported, 'x'), None);
-
         let cross_gap = [
             EnglishToken::Symbol('─'),
             EnglishToken::Symbol('┼'),
@@ -481,23 +468,6 @@ mod tests {
         ];
         let encoded = engine.encode(&cross_gap, false).unwrap();
         assert_eq!(encoded, cells("⠐⠒⠺⠀⠐⠒⠣"));
-
-        let game_board = [
-            EnglishToken::Symbol('╲'),
-            EnglishToken::LineBreak,
-            EnglishToken::Word(vec!['X']),
-            EnglishToken::Space,
-            EnglishToken::Symbol('─'),
-            EnglishToken::Symbol('┼'),
-            EnglishToken::Symbol('─'),
-            EnglishToken::Space,
-            EnglishToken::Word(vec!['O']),
-        ];
-        let encoded = engine.encode(&game_board, false).unwrap();
-        assert!(encoded.starts_with(&cells("⠐⠐⠿⠰⠰⠰\n")));
-        assert!(encoded.ends_with(&cells("\n⠰⠄")));
-        assert!(encoded.contains(&decode_unicode('⠭')));
-        assert!(encoded.contains(&decode_unicode('⠕')));
     }
 
     #[test]

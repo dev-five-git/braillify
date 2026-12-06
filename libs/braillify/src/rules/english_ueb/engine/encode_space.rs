@@ -30,12 +30,17 @@ macro_rules! encode_space_arm {
                     }
                     if is_numeric_space($tokens, $i) {
                         $numeric_separator_count += 1;
+                        let numeric_space_start = $out.len();
                         $skip_to = encode_following_number_as_numeric_space(
                             $tokens,
                             $i,
                             &mut $out,
                             $numeric_separator_count == 6,
                         )?;
+                        super::record_whole_word(
+                            super::UebMoveSource::Numeric,
+                            &$out[numeric_space_start..],
+                        );
                         $prev_was_number = true;
                         $numeric_mode = true;
                         $line_mode_active = false;
@@ -77,53 +82,16 @@ macro_rules! encode_space_arm {
                     // legacy path but land here for Latin-embedded inputs like
                     // `1in는 2.54cm이다.`, where the token stream contains no
                     // multi-space runs and this branch would be a no-op anyway.
-	                    if $collapse_prose_double_space
-	                        && matches!($tokens.get($i + 1), Some(EnglishToken::Space))
-	                        && styled_prose_double_space($tokens, $i)
+	                    // The next-token test comes first: the two checks after it scan the
+	                    // document, and only a run of spaces needs them.
+	                    if matches!($tokens.get($i + 1), Some(EnglishToken::Space))
+	                        && (($collapse_prose_double_space && styled_prose_double_space($tokens, $i))
+	                            || space_run_inside_parentheses($tokens, $i))
 	                    {
 	                        $prev_was_number = false;
 	                        $numeric_mode = false;
 	                        continue;
 	                    }
-	                    if $preserve_spatial_newlines {
-                        let mut end = $i;
-                        while matches!($tokens.get(end), Some(EnglishToken::Space)) {
-                            end += 1;
-                        }
-                        if matches!($i.checked_sub(1).and_then(|p| $tokens.get(p)), Some(EnglishToken::Symbol('│')))
-                            && matches!($tokens.get(end), Some(EnglishToken::Symbol('│')))
-                            && end - $i >= 10
-                        {
-                            $out.extend(std::iter::repeat_n(SPACE, end - $i - 1));
-                            $skip_to = end;
-                            $prev_was_number = false;
-                            $numeric_mode = false;
-                            $line_mode_active = false;
-                            continue;
-                        }
-                        if matches!($i.checked_sub(1).and_then(|p| $tokens.get(p)), Some(EnglishToken::Symbol('┐' | '┘')))
-                            && matches!($tokens.get(end), Some(EnglishToken::Symbol('┌' | '└')))
-                            && end - $i >= 5
-                        {
-                            $out.extend(std::iter::repeat_n(SPACE, end - $i + 1));
-                            $skip_to = end;
-                            $prev_was_number = false;
-                            $numeric_mode = false;
-                            $line_mode_active = false;
-                            continue;
-                        }
-                        if $spatial_grade1_passage
-                            && matches!($i.checked_sub(1).and_then(|p| $tokens.get(p)), Some(EnglishToken::Symbol('╲' | '╱')))
-                            && matches!($tokens.get(end), Some(EnglishToken::Symbol('│')))
-                        {
-                            $out.extend(std::iter::repeat_n(SPACE, end - $i - 1));
-                            $skip_to = end;
-                            $prev_was_number = false;
-                            $numeric_mode = false;
-                            $line_mode_active = false;
-                            continue;
-                        }
-                    }
                     if let Some((end, dots)) = wide_table_gap_before_word($tokens, $i) {
                         $out.push(SPACE);
                         $out.extend(std::iter::repeat_n(decode_unicode('⠐'), dots));

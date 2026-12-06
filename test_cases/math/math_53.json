@@ -23,8 +23,8 @@
     "internal": "f-8x0",
     "expected": "1136384552",
     "unicode": "⠋⠤⠦⠭⠴",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠋⠄⠐⠣⠭⠠⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠋⠴⠄⠶⠭⠶⠈⠲"
   },
   {
     "input": "$\\frac{dy}{dx} = \\frac{dy}{dz} \\times \\frac{dz}{dx}$",
@@ -77,8 +77,8 @@
     "internal": "d^#by33f--8x0dx^#b",
     "expected": "2524603611818113636384552254524603",
     "unicode": "⠙⠘⠼⠃⠽⠒⠒⠋⠤⠤⠦⠭⠴⠙⠭⠘⠼⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠙⠈⠢⠼⠃⠽⠐⠶⠋⠠⠦⠐⠣⠭⠐⠜⠙⠭⠈⠢⠼⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠙⠈⠢⠼⠃⠽⠰⠶⠋⠴⠄⠠⠦⠶⠭⠶⠙⠭⠈⠢⠼⠃⠈⠲"
   },
   {
     "input": "$y''' = \\frac{d^3y}{dx^3}$",

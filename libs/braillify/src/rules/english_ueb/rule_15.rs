@@ -19,10 +19,15 @@ pub fn encode_symbol(c: char) -> Option<Vec<u8>> {
         '‖' => cells("⠸⠳⠸⠳"),
         '/' => cells("⠸⠌"),
         'ˈ' => cells("⠘⠨⠃"),
-        '′' => cells("⠘⠨⠆"),
+        // The modifier-letter prime `ʹ` prints the same light stress mark as `′`.
+        '′' | 'ʹ' => cells("⠘⠨⠆"),
         'ˌ' => cells("⠘⠨⠆"),
         '″' => cells("⠘⠨⠃"),
         'ə' => cells("⠸⠢"),
+        // §15.3 level tones: the high, mid and low tone letters.
+        '˦' => cells("⠘⠨⠉"),
+        '˧' => cells("⠘⠨⠒"),
+        '˨' => cells("⠘⠨⠤"),
         '➘' => cells("⠘⠨⠴"),
         // §15.3.2 example uses `↗` for low rising in prose (⠘⠨⠔). `ˊ` (modifier
         // acute) is the high-rising tone letter (⠘⠨⠊) — the two arrows share the
@@ -37,9 +42,38 @@ pub fn encode_symbol(c: char) -> Option<Vec<u8>> {
     })
 }
 
+/// §15.2 — print distinguishes the two stresses by weight: a light prime is
+/// secondary stress, the same prime in bold is primary stress (`käkʹ` with a bold
+/// `ʹ` in the §15.2 pronunciation example). The bold is the mark's own shape, not
+/// a §9 typeform, so it takes no typeform indicator.
+pub fn bold_stress_mark(c: char) -> Option<Vec<u8>> {
+    matches!(c, '′' | 'ʹ' | 'ˈ').then(|| cells("⠘⠨⠃"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[rstest::rstest]
+    #[case::prime('′', Some("⠘⠨⠃"))]
+    #[case::modifier_prime('ʹ', Some("⠘⠨⠃"))]
+    #[case::not_a_stress_mark('?', None)]
+    fn reads_a_bold_prime_as_primary_stress(#[case] c: char, #[case] expected: Option<&str>) {
+        assert_eq!(bold_stress_mark(c), expected.map(cells));
+    }
+
+    /// §15.2: a macron in a pronunciation respelling is vowel length, so the
+    /// respelling is not read as §12 early English (which cannot spell `ä`).
+    #[test]
+    fn encodes_a_pronunciation_respelling() {
+        let cells =
+            crate::rules::english_ueb::encode_forced("gō käkʹ əs").expect("respelling encodes");
+        let shown: String = cells
+            .into_iter()
+            .map(crate::unicode::encode_unicode)
+            .collect();
+        assert_eq!(shown, "⠛⠈⠤⠕⠀⠅⠘⠒⠁⠅⠘⠨⠆⠀⠸⠢⠎");
+    }
 
     #[rstest::rstest]
     #[case::primary('ˈ', "⠘⠨⠃")]
@@ -50,6 +84,9 @@ mod tests {
     #[case::line('|', "⠸⠳")]
     #[case::double_line('‖', "⠸⠳⠸⠳")]
     #[case::scansion_solidus('/', "⠸⠌")]
+    #[case::tone_high('˦', "⠘⠨⠉")]
+    #[case::tone_mid('˧', "⠘⠨⠒")]
+    #[case::tone_low('˨', "⠘⠨⠤")]
     #[case::tone_down('↓', "⠘⠨⠮")]
     #[case::tone_fall('➘', "⠘⠨⠴")]
     #[case::tone_low_rising('↗', "⠘⠨⠔")]

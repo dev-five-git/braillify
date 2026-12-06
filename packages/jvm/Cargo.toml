@@ -19,4 +19,4 @@ braillify = { path = "../../libs/braillify", default-features = false }
 jni = "=0.22.4"
 
 [dev-dependencies]
-rstest = "0.26"
+rstest = "0.29"

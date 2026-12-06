@@ -7,8 +7,11 @@
  * `<meta name="_csrf" content="UUID">` 에 들어있고 세션 만료 시 갱신 필요.
  *
  * 정책:
- *  - 성공 시에만 `entry.world` 를 새 값으로 갱신한다.
- *  - skip 항목 (LaTeX 변형, 빈 input) 은 기존 값을 **보존**한다 (덮어쓰지 않음).
+ *  - `world` 가 비어 있는 entry 만 채운다. 이미 수집한 값은 절대 다시 쓰지 않는다
+ *    (AGENTS.md — 경쟁사 필드는 원본 그대로 보존).
+ *  - LaTeX 변형도 묵자 그대로 보낸다. 모든 fixture 가 경쟁사 결과를 갖도록 하기
+ *    위함이며, 정답률 벤치마크는 LaTeX 변형을 따로 제외한다.
+ *  - 빈 input 은 건너뛴다.
  *  - 실패 (HTTP 에러, resultCode≠0, 네트워크 에러) 시에도 기존 값을 **보존**한다.
  *    → 이전 실행에서 성공한 결과가 일시 장애로 사라지는 일을 방지.
  *
@@ -164,7 +167,6 @@ async function fetchWithRetry(
 }
 
 function shouldSkip(entry: TestCaseEntry): boolean {
-  if (entry.note === 'LaTeX') return true
   if (!entry.input || entry.input.trim() === '') return true
   return false
 }
@@ -188,7 +190,6 @@ async function processFile(
   ref: SessionRef,
   resultField: ProviderField,
   limit?: number,
-  preserveExisting = false,
 ): Promise<FileStats> {
   const raw = await readFile(filePath, 'utf-8')
   const entries: TestCaseEntry[] = JSON.parse(raw)
@@ -208,7 +209,7 @@ async function processFile(
       stats.skipped++
       continue
     }
-    if (preserveExisting && e[resultField]) {
+    if (e[resultField]) {
       stats.preserved++
       continue
     }
@@ -231,10 +232,12 @@ async function processFile(
         stats.fetched++
         fetchedSinceSave++
       } else {
-        // 실패 시 기존 entry.world 보존. 이전에 성공한 결과가
-        // 일시 장애로 손실되는 것을 방지.
-        if (entries[idx][resultField] && entries[idx][resultField] !== '') {
-          stats.preserved++
+        // 비어 있는 entry 만 요청하므로 잃을 값이 없다. 입력을 거부한 경우
+        // (resultCode=-2 등) 빈 문자열로 시도했음을 남기고, 다음 실행에서
+        // 다시 시도한다.
+        if (entries[idx][resultField] === undefined) {
+          entries[idx][resultField] = ''
+          fetchedSinceSave++
         }
         stats.errors++
         const reason = (r.reason as Error).message
@@ -243,10 +246,7 @@ async function processFile(
         )
       }
     }
-    if (
-      preserveExisting &&
-      fetchedSinceSave >= CORPUS_SAVE_EVERY
-    ) {
+    if (fetchedSinceSave >= CORPUS_SAVE_EVERY) {
       await writeFile(filePath, `${JSON.stringify(entries, null, 2)}\n`, 'utf8')
       fetchedSinceSave = 0
       console.log(`  Checkpoint: ${stats.fetched} responses collected`)
@@ -256,7 +256,9 @@ async function processFile(
     }
   }
 
-  await writeFile(filePath, `${JSON.stringify(entries, null, 2)}\n`, 'utf-8')
+  if (fetchedSinceSave > 0) {
+    await writeFile(filePath, `${JSON.stringify(entries, null, 2)}\n`, 'utf-8')
+  }
   return stats
 }
 
@@ -270,7 +272,7 @@ async function main(): Promise<void> {
   )
   console.log(`  Concurrency: ${CONCURRENCY}, batch delay: ${BATCH_DELAY_MS}ms`)
   console.log(
-    `  Policy: 성공 시에만 갱신 / skip·실패 시 기존 world 값 보존`,
+    `  Policy: 비어 있는 world 만 채움 / 기존 값은 보존`,
   )
 
   if (corpusMode) {
@@ -307,7 +309,6 @@ async function main(): Promise<void> {
           ref,
           'world',
           remaining,
-          true,
         )
         for (const key of Object.keys(stats) as (keyof FileStats)[]) {
           stats[key] += fileStats[key]

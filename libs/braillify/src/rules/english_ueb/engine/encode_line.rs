@@ -14,39 +14,17 @@ macro_rules! encode_line_arm {
 			                    if prev_is_line || $line_mode_active {
 			                        // §16.2.4 distinctive markers (e.g. `▭`) take a multi-cell form
 			                        // (`⠯⠭⠭⠭⠽`) inside a line; plain segments/corners take one cell.
-			                        let second_short_shaft_cell = *$c == super::rule_16::SIMPLE_SEGMENT
-			                            && $i.checked_sub(2).is_none_or(|p| {
-			                                !matches!($tokens.get(p), Some(EnglishToken::Symbol(s)) if super::rule_16::is_line_char(*s))
-			                            })
-			                            && matches!($tokens.get($i + 1), Some(EnglishToken::Symbol('┼' | '→')));
-			                        let final_wide_box_segment = *$c == super::rule_16::SIMPLE_SEGMENT
-			                            && matches!($tokens.get($i + 1), Some(EnglishToken::Symbol('┐' | '┘')))
-			                            && {
-			                                let mut run = 1usize;
-			                                let mut p = $i;
-			                                while p > 0
-			                                    && matches!($tokens.get(p - 1), Some(EnglishToken::Symbol(s)) if *s == super::rule_16::SIMPLE_SEGMENT)
-			                                {
-			                                    run += 1;
-			                                    p -= 1;
-			                                }
-			                                run >= 6
-			                            };
-			                        if second_short_shaft_cell || final_wide_box_segment {
-					                        } else if let Some(cells) = super::rule_16::line_marker_cells(*$c) {
-					                            $out.extend(cells);
+			                        if let Some(cells) = super::rule_16::line_marker_cells(*$c) {
+			                            $out.extend(cells);
 			                        } else {
 			                            $out.push(super::rule_16::line_segment(*$c)?);
 			                        }
 			                    } else {
-			                        if *$c == '\u{251C}' {
-			                            $out.push(decode_unicode('⠸'));
-			                            $out.push(decode_unicode('⠐'));
-			                        } else {
-			                            $out.push(decode_unicode('⠐'));
-			                            if !matches!(*$c, '\u{250C}' | '\u{2514}') {
-			                                $out.push(decode_unicode('⠒'));
-			                            }
+			                        // §16.4.2: a corner or junction at the left end is
+			                        // where the indicator stands.
+			                        $out.push(decode_unicode('⠐'));
+			                        if !matches!(*$c, '\u{250C}' | '\u{2514}' | '\u{251C}') {
+			                            $out.push(decode_unicode('⠒'));
 			                        }
 			                        if *$c != super::rule_16::SIMPLE_SEGMENT
 			                            && (*$c != '\u{2550}' || horizontal_run_reaches_arrow($tokens, $i))

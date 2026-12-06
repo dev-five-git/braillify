@@ -14,8 +14,8 @@
     "internal": "@c",
     "expected": "89",
     "unicode": "⠈⠉",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠕⠧⠻⠇⠔⠑⠦⠂⠸⠡⠂⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠕⠧⠑⠗⠇⠊⠝⠑⠪⠈⠳⠂⠻⠈⠲"
   },
   {
     "input": "‾AB",

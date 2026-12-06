@@ -14,8 +14,8 @@
     "internal": ">",
     "expected": "28",
     "unicode": "⠜",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠥⠗⠙⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠥⠗⠙⠈⠲"
   },
   {
     "input": "√2",
@@ -32,8 +32,8 @@
     "internal": ">#b",
     "expected": "28603",
     "unicode": "⠜⠼⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠟⠗⠞⠦⠂⠼⠃⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠟⠗⠞⠪⠼⠃⠻⠈⠲"
   },
   {
     "input": "³√x³",
@@ -50,8 +50,8 @@
     "internal": "#c]x^#c",
     "expected": "609594524609",
     "unicode": "⠼⠉⠻⠭⠘⠼⠉",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠟⠗⠞⠨⠣⠼⠉⠨⠜⠸⠣⠭⠈⠢⠼⠉⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠟⠗⠞⠠⠶⠼⠉⠶⠄⠪⠭⠈⠢⠼⠉⠻⠈⠲"
   },
   {
     "input": "⁵√32",
@@ -68,8 +68,8 @@
     "internal": "#e]#cb",
     "expected": "6017596093",
     "unicode": "⠼⠑⠻⠼⠉⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠟⠗⠞⠦⠆⠼⠑⠰⠴⠦⠂⠼⠉⠃⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠟⠗⠞⠠⠶⠼⠑⠶⠄⠪⠼⠉⠃⠻⠈⠲"
   },
   {
     "input": "ᵐ√n",
@@ -86,8 +86,8 @@
     "internal": "m]n",
     "expected": "135929",
     "unicode": "⠍⠻⠝",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠟⠗⠞⠨⠣⠍⠨⠜⠸⠣⠝⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠟⠗⠞⠠⠶⠍⠶⠄⠪⠝⠻⠈⠲"
   },
   {
     "input": "√(xy)",
@@ -104,8 +104,8 @@
     "internal": ">(xy)",
     "expected": "2855456162",
     "unicode": "⠜⠷⠭⠽⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠟⠗⠞⠸⠣⠭⠽⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠟⠗⠞⠪⠭⠽⠻⠈⠲"
   },
   {
     "input": "ᵐⁿ√y",
@@ -122,8 +122,8 @@
     "internal": "(mn)]y",
     "expected": "551329625961",
     "unicode": "⠷⠍⠝⠾⠻⠽",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠟⠗⠞⠨⠣⠍⠝⠨⠜⠸⠣⠽⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠟⠗⠞⠠⠶⠍⠝⠶⠄⠪⠽⠻⠈⠲"
   },
   {
     "input": "ᵐ√(ⁿ√a)",
@@ -140,7 +140,7 @@
     "internal": "m](n]a)",
     "expected": "1359552959162",
     "unicode": "⠍⠻⠷⠝⠻⠁⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠟⠗⠞⠨⠣⠍⠨⠜⠸⠣⠸⠡⠎⠟⠗⠞⠨⠣⠝⠨⠜⠸⠣⠁⠐⠴⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠟⠗⠞⠠⠶⠍⠶⠄⠪⠈⠳⠎⠟⠗⠞⠠⠶⠝⠶⠄⠪⠁⠻⠻⠈⠲"
   }
 ]

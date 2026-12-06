@@ -21,10 +21,10 @@ jobs:
         with:
           python-version: 3.13
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.1
+        uses: astral-sh/setup-uv@v10.4.2
       - name: Install maturin
         run: uv pip install maturin --system
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
       - name: Cargo tarpaulin
         run: cargo install cargo-tarpaulin
       - uses: pnpm/action-setup@v6
@@ -47,7 +47,7 @@ jobs:
           pnpm build
           pnpm lint
           pnpm test
-      - run: cargo test test_by_testcase
+      - run: cargo test --release -p braillify test_by_testcase
         # 실패하지만 어느정도 맞았는지 알려주므로 무시해야합니다.
         continue-on-error: true
       - name: Publish to cargo

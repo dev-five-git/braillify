@@ -14,8 +14,8 @@
     "internal": ",R",
     "expected": "3223",
     "unicode": "⠠⠗",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠍⠁⠹⠉⠁⠇⠸⠣⠠⠗⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠍⠁⠞⠓⠉⠁⠇⠪⠠⠗⠻⠈⠲"
   },
   {
     "input": "aℛb",
@@ -32,8 +32,8 @@
     "internal": "a,rb",
     "expected": "132233",
     "unicode": "⠁⠠⠗⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁⠸⠡⠍⠁⠹⠉⠁⠇⠸⠣⠠⠗⠸⠜⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠁⠈⠳⠍⠁⠞⠓⠉⠁⠇⠪⠠⠗⠻⠃⠈⠲"
   },
   {
     "input": "~",
@@ -50,8 +50,8 @@
     "internal": "@9",
     "expected": "820",
     "unicode": "⠈⠔",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠊⠍⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠊⠍⠈⠲"
   },
   {
     "input": "a~b",
@@ -68,8 +68,8 @@
     "internal": "a@9b",
     "expected": "18203",
     "unicode": "⠁⠈⠔⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁ ⠸⠡⠎⠊⠍ ⠰⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠁⠀⠈⠳⠎⠊⠍⠀⠃⠈⠲"
   },
   {
     "input": "ℛ̸",
@@ -86,8 +86,8 @@
     "internal": ".,R",
     "expected": "403223",
     "unicode": "⠨⠠⠗",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠝⠕⠞⠸⠡⠍⠁⠹⠉⠁⠇⠸⠣⠠⠗⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠝⠕⠞⠈⠳⠍⠁⠞⠓⠉⠁⠇⠪⠠⠗⠻⠈⠲"
   },
   {
     "input": "aℛ̸b",
@@ -104,8 +104,8 @@
     "internal": "a.,Rb",
     "expected": "14032233",
     "unicode": "⠁⠨⠠⠗⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁ ⠸⠡⠝⠕⠞⠸⠡⠍⠁⠹⠉⠁⠇⠸⠣⠠⠗⠸⠜ ⠰⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠁⠀⠈⠳⠝⠕⠞⠈⠳⠍⠁⠞⠓⠉⠁⠇⠪⠠⠗⠻⠀⠃⠈⠲"
   },
   {
     "input": "≁",
@@ -122,8 +122,8 @@
     "internal": ".@9",
     "expected": "40820",
     "unicode": "⠨⠈⠔",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠝⠎⠊⠍⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠝⠎⠊⠍⠈⠲"
   },
   {
     "input": "a≁b",
@@ -140,7 +140,7 @@
     "internal": "a.@9b",
     "expected": "1408203",
     "unicode": "⠁⠨⠈⠔⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁ ⠸⠡⠝⠎⠊⠍ ⠰⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠁⠀⠈⠳⠝⠎⠊⠍⠀⠃⠈⠲"
   }
 ]

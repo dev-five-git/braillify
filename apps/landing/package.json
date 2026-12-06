@@ -8,23 +8,23 @@
     "start": "next start"
   },
   "dependencies": {
-    "@devup-ui/components": "^0.1.54",
-    "@devup-ui/react": "^1.0.41",
+    "@devup-ui/components": "^0.1.60",
+    "@devup-ui/react": "^1.0.44",
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
-    "@next/mdx": "^16.3.3",
+    "@next/mdx": "^16.5.0",
     "@types/mdx": "^2.0.14",
     "braillify": "workspace:*",
     "clsx": "^2.1.1",
-    "katex": "^0.18.4",
-    "mathlive": "^0.110.0",
-    "next": "16.3.3",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "react-syntax-highlighter": "16.1.1"
+    "katex": "^0.19.1",
+    "mathlive": "^0.111.4",
+    "next": "16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-syntax-highlighter": "16.1.2"
   },
   "devDependencies": {
-    "@devup-ui/next-plugin": "^1.0.86",
+    "@devup-ui/next-plugin": "^1.0.90",
     "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",

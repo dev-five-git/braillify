@@ -30,6 +30,16 @@ pub(crate) fn is_number_confusable_korean_char(ch: char) -> bool {
     )
 }
 
+/// 제43항 — 숫자 뒤의 마침표(⠲)와 연결표(⠤)는 숫자 사이에 놓이는 그 기호와 점형이
+/// 같아, 그 뒤의 점형도 숫자로 읽힌다. 그래서 `26.토트넘`, `3-하` 처럼 숫자와 이
+/// 기호 바로 뒤에 붙은 한글도 제44항 [다만]의 '숫자 뒤'로 본다(국립국어원 회신
+/// 2026-09-29, 점자 상담 1943).
+fn follows_number_mark(word_chars: &[char], index: usize) -> bool {
+    index >= 2
+        && matches!(word_chars[index - 1], '.' | '-')
+        && word_chars[index - 2].is_ascii_digit()
+}
+
 /// Plugin struct for the rule engine.
 ///
 /// Inserts a space (code 0) before Korean syllables with confusable choseong
@@ -51,7 +61,7 @@ impl BrailleRule for Rule44 {
     }
 
     fn matches(&self, ctx: &RuleContext) -> bool {
-        if !ctx.state.is_number {
+        if !ctx.state.is_number && !follows_number_mark(ctx.word_chars, ctx.index) {
             return false;
         }
         let CharType::Korean(_) = ctx.char_type else {
@@ -107,6 +117,21 @@ mod tests {
             is_number_confusable_korean_char(input.chars().next().unwrap()),
             expected
         );
+    }
+
+    #[rstest::rstest]
+    #[case::after_period("26.토", 3, true)]
+    #[case::after_hyphen("3-하", 2, true)]
+    #[case::after_comma("3,토", 2, false)]
+    #[case::period_after_letter("a.토", 2, false)]
+    #[case::right_after_digit("3토", 1, false)]
+    fn detects_number_mark_before_korean(
+        #[case] word: &str,
+        #[case] index: usize,
+        #[case] expected: bool,
+    ) {
+        let chars: Vec<char> = word.chars().collect();
+        assert_eq!(follows_number_mark(&chars, index), expected);
     }
 
     #[test]

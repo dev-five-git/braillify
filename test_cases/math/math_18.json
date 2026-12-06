@@ -14,8 +14,8 @@
     "internal": "a^k",
     "expected": "1245",
     "unicode": "⠁⠘⠅",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁⠈⠢⠅⠈⠎",
+    "jeomsarang": "⠈⠲⠁⠈⠢⠅⠈⠲"
   },
   {
     "input": "c²",
@@ -32,8 +32,8 @@
     "internal": "c^#b",
     "expected": "924603",
     "unicode": "⠉⠘⠼⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠉⠈⠢⠼⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠉⠈⠢⠼⠃⠈⠲"
   },
   {
     "input": "8²",
@@ -50,8 +50,8 @@
     "internal": "#h^#b",
     "expected": "601924603",
     "unicode": "⠼⠓⠘⠼⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠓⠈⠢⠼⠃⠴⠈⠎",
+    "jeomsarang": "⠴⠈⠎⠼⠓⠸⠘⠼⠃⠴⠈⠎"
   },
   {
     "input": "(-3)³",
@@ -68,8 +68,8 @@
     "internal": "89#c0^#c",
     "expected": "38206095224609",
     "unicode": "⠦⠔⠼⠉⠴⠘⠼⠉",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠦⠄⠤⠼⠉⠠⠴⠈⠢⠼⠉⠴⠈⠎",
+    "jeomsarang": "⠈⠎⠦⠄⠤⠼⠉⠠⠴⠸⠘⠼⠉⠴⠈⠎"
   },
   {
     "input": "x⁻¹",
@@ -86,8 +86,8 @@
     "internal": "x^9#a",
     "expected": "452420601",
     "unicode": "⠭⠘⠔⠼⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠭⠈⠢⠦⠂⠤⠼⠁⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠭⠈⠢⠪⠤⠼⠁⠻⠈⠲"
   },
   {
     "input": "x⁷⁺⁹",
@@ -104,8 +104,8 @@
     "internal": "x^(#g5#i)",
     "expected": "452455602734601062",
     "unicode": "⠭⠘⠷⠼⠛⠢⠼⠊⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠭⠈⠢⠦⠂⠼⠛⠢⠼⠊⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠭⠈⠢⠪⠼⠛⠐⠖⠼⠊⠻⠈⠲"
   },
   {
     "input": "a³ᵐ⁺²ⁿ",
@@ -122,8 +122,8 @@
     "internal": "a^(#cm5#bn)",
     "expected": "1245560913346032962",
     "unicode": "⠁⠘⠷⠼⠉⠍⠢⠼⠃⠝⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁⠈⠢⠸⠣⠼⠉⠍⠐⠖⠼⠃⠝⠐⠴⠈⠎",
+    "jeomsarang": "⠈⠲⠁⠈⠢⠪⠼⠉⠍⠐⠖⠼⠃⠝⠻⠈⠲"
   },
   {
     "input": "$x^{0.3}$",
@@ -149,8 +149,8 @@
     "internal": "#b^(#b8m5n0)",
     "expected": "6032455603381334295262",
     "unicode": "⠼⠃⠘⠷⠼⠃⠦⠍⠢⠝⠴⠾",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠼⠃⠈⠢⠦⠂⠼⠃⠦⠄⠴⠍⠐⠖⠝⠠⠴⠐⠴⠈⠎",
+    "jeomsarang": "⠲⠼⠃⠘⠪⠼⠃⠶⠍⠀⠰⠖⠀⠝⠶⠻⠈⠲"
   },
   {
     "input": "$\\frac{1}{3^x}$",
@@ -185,7 +185,7 @@
     "internal": ".);ojr7\"\\``^(t),a",
     "expected": "4062482126235416510024553062321",
     "unicode": "⠨⠾⠰⠕⠚⠗⠶⠐⠳⠀⠀⠘⠷⠞⠾⠠⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠨⠾⠰⠕⠚⠗⠶⠐⠳ ⠴⠈⠎⠦⠂⠐⠴⠈⠢⠴⠞ ⠠⠁⠈⠎",
+    "jeomsarang": "⠨⠾⠰⠕⠚⠗⠶⠐⠳⠀⠴⠈⠎⠦⠂⠐⠴⠈⠢⠴⠞⠀⠠⠁⠈⠲"
   }
 ]

@@ -14,8 +14,8 @@
     "internal": "6",
     "expected": "22",
     "unicode": "⠖",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠊⠝⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠊⠝⠈⠲"
   },
   {
     "input": "a∈M",
@@ -32,8 +32,8 @@
     "internal": "a6,m",
     "expected": "1223213",
     "unicode": "⠁⠖⠠⠍",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁ ⠸⠡⠔ ⠰⠠⠍⠈⠎",
+    "jeomsarang": "⠈⠲⠁⠀⠈⠳⠊⠝⠀⠠⠍⠈⠲"
   },
   {
     "input": "∋",
@@ -50,8 +50,8 @@
     "internal": "4",
     "expected": "50",
     "unicode": "⠲",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠝⠊⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠝⠊⠈⠲"
   },
   {
     "input": "A∋x",
@@ -68,8 +68,8 @@
     "internal": ",a4x",
     "expected": "3215045",
     "unicode": "⠠⠁⠲⠭",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠁ ⠸⠡⠝⠊ ⠰⠭⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠁⠀⠈⠳⠝⠊⠀⠭⠈⠲"
   },
   {
     "input": "∉",
@@ -86,8 +86,8 @@
     "internal": ".6",
     "expected": "4022",
     "unicode": "⠨⠖",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠝⠕⠞⠔⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠝⠕⠞⠊⠝⠈⠲"
   },
   {
     "input": "a∉A",
@@ -104,8 +104,8 @@
     "internal": "a.6,a",
     "expected": "14022321",
     "unicode": "⠁⠨⠖⠠⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁ ⠸⠡⠝⠕⠞⠔ ⠠⠁⠈⠎",
+    "jeomsarang": "⠈⠲⠁⠀⠈⠳⠝⠕⠞⠊⠝⠀⠠⠁⠈⠲"
   },
   {
     "input": "∌",
@@ -122,8 +122,8 @@
     "internal": ".4",
     "expected": "4050",
     "unicode": "⠨⠲",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠝⠕⠞⠸⠡⠝⠊⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠝⠕⠞⠈⠳⠝⠊⠈⠲"
   },
   {
     "input": "M∌a",
@@ -140,8 +140,8 @@
     "internal": ",m.4a",
     "expected": "321340501",
     "unicode": "⠠⠍⠨⠲⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠍ ⠸⠡⠝⠕⠞⠸⠡⠝⠊ ⠁⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠍⠀⠈⠳⠝⠕⠞⠈⠳⠝⠊⠀⠁⠈⠲"
   },
   {
     "input": "{1, 2, 3}",
@@ -158,8 +158,8 @@
     "internal": "7#a\"`#b\"`#c7",
     "expected": "5460116060316060954",
     "unicode": "⠶⠼⠁⠐⠀⠼⠃⠐⠀⠼⠉⠶",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠦⠂⠼⠁⠐ ⠼⠃⠐ ⠼⠉⠸⠡⠐⠴⠴⠈⠎",
+    "jeomsarang": "⠈⠎⠸⠳⠦⠂⠼⠁⠐⠀⠼⠃⠐⠀⠼⠉⠸⠳⠐⠴⠈⠎"
   },
   {
     "input": "{x|x는 정수}",
@@ -185,8 +185,8 @@
     "internal": "61",
     "expected": "222",
     "unicode": "⠖⠂",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠥⠃⠎⠑⠞⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠥⠃⠎⠑⠞⠈⠲"
   },
   {
     "input": "B⊂A",
@@ -203,8 +203,8 @@
     "internal": ",b61,a",
     "expected": "323222321",
     "unicode": "⠠⠃⠖⠂⠠⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠃ ⠸⠡⠎⠥⠃⠎⠑⠞ ⠠⠁⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠃⠀⠈⠳⠎⠥⠃⠎⠑⠞⠀⠠⠁⠈⠲"
   },
   {
     "input": "⊃",
@@ -221,8 +221,8 @@
     "internal": "\"4",
     "expected": "1650",
     "unicode": "⠐⠲",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠥⠏⠎⠑⠞⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠥⠏⠎⠑⠞⠈⠲"
   },
   {
     "input": "A⊃B",
@@ -239,8 +239,8 @@
     "internal": ",a\"4,b",
     "expected": "3211650323",
     "unicode": "⠠⠁⠐⠲⠠⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠁ ⠸⠡⠎⠥⠏⠎⠑⠞ ⠰⠠⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠁⠀⠈⠳⠎⠥⠏⠎⠑⠞⠀⠠⠃⠈⠲"
   },
   {
     "input": "⊄",
@@ -257,8 +257,8 @@
     "internal": ".61",
     "expected": "40222",
     "unicode": "⠨⠖⠂",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠝⠕⠞⠸⠡⠎⠥⠃⠎⠑⠞⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠝⠕⠞⠈⠳⠎⠥⠃⠎⠑⠞⠈⠲"
   },
   {
     "input": "A⊄M",
@@ -275,8 +275,8 @@
     "internal": ",a.61,m",
     "expected": "321402223213",
     "unicode": "⠠⠁⠨⠖⠂⠠⠍",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠁ ⠸⠡⠝⠕⠞⠸⠡⠎⠥⠃⠎⠑⠞ ⠰⠠⠍⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠁⠀⠈⠳⠝⠕⠞⠈⠳⠎⠥⠃⠎⠑⠞⠀⠠⠍⠈⠲"
   },
   {
     "input": "⊅",
@@ -293,8 +293,8 @@
     "internal": ".\"4",
     "expected": "401650",
     "unicode": "⠨⠐⠲",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠝⠕⠞⠸⠡⠎⠥⠏⠎⠑⠞⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠝⠕⠞⠈⠳⠎⠥⠏⠎⠑⠞⠈⠲"
   },
   {
     "input": "M⊅A",
@@ -311,8 +311,8 @@
     "internal": ",m.\"4,a",
     "expected": "3213401650321",
     "unicode": "⠠⠍⠨⠐⠲⠠⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠍ ⠸⠡⠝⠕⠞⠸⠡⠎⠥⠏⠎⠑⠞ ⠠⠁⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠍⠀⠈⠳⠝⠕⠞⠈⠳⠎⠥⠏⠎⠑⠞⠀⠠⠁⠈⠲"
   },
   {
     "input": "∅",
@@ -329,8 +329,8 @@
     "internal": ".f",
     "expected": "4011",
     "unicode": "⠨⠋",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠑⠍⠏⠞⠽⠎⠑⠞⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠑⠍⠏⠞⠽⠎⠑⠞⠈⠲"
   },
   {
     "input": "A∩B=∅",
@@ -347,8 +347,8 @@
     "internal": ",a`%`,b33.f",
     "expected": "321041032318184011",
     "unicode": "⠠⠁⠀⠩⠀⠠⠃⠒⠒⠨⠋",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠁ ⠸⠡⠉⠁⠏ ⠰⠠⠃ ⠐⠶ ⠸⠡⠑⠍⠏⠞⠽⠎⠑⠞⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠁⠀⠈⠳⠉⠁⠏⠀⠠⠃⠀⠰⠶⠀⠈⠳⠑⠍⠏⠞⠽⠎⠑⠞⠈⠲"
   },
   {
     "input": "∪",
@@ -365,8 +365,8 @@
     "internal": "+",
     "expected": "44",
     "unicode": "⠬",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠉⠥⠏⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠉⠥⠏⠈⠲"
   },
   {
     "input": "A∪B",
@@ -383,8 +383,8 @@
     "internal": ",a`+`,b",
     "expected": "3210440323",
     "unicode": "⠠⠁⠀⠬⠀⠠⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠁ ⠸⠡⠉⠥⠏ ⠰⠠⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠁⠀⠈⠳⠉⠥⠏⠀⠠⠃⠈⠲"
   },
   {
     "input": "∩",
@@ -401,8 +401,8 @@
     "internal": "%",
     "expected": "41",
     "unicode": "⠩",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠉⠁⠏⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠉⠁⠏⠈⠲"
   },
   {
     "input": "A∩B",
@@ -419,8 +419,8 @@
     "internal": ",a`%`,b",
     "expected": "3210410323",
     "unicode": "⠠⠁⠀⠩⠀⠠⠃",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠁ ⠸⠡⠉⠁⠏ ⠰⠠⠃⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠁⠀⠈⠳⠉⠁⠏⠀⠠⠃⠈⠲"
   },
   {
     "input": "ᶜ",
@@ -446,8 +446,8 @@
     "internal": ",a^c33,u9,a",
     "expected": "3212491818323720321",
     "unicode": "⠠⠁⠘⠉⠒⠒⠠⠥⠔⠠⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠠⠁⠈⠢⠉ ⠐⠶ ⠰⠠⠥⠤⠠⠁⠈⠎",
+    "jeomsarang": "⠈⠲⠠⠁⠈⠢⠉⠀⠰⠶⠀⠠⠥⠤⠠⠁⠈⠲"
   },
   {
     "input": "⊢",
@@ -464,8 +464,8 @@
     "internal": "_3",
     "expected": "5618",
     "unicode": "⠸⠒",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠧⠙⠁⠩⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠧⠙⠁⠎⠓⠈⠲"
   },
   {
     "input": "⊣",
@@ -482,8 +482,8 @@
     "internal": "@_3",
     "expected": "85618",
     "unicode": "⠈⠸⠒",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠙⠁⠩⠧⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠙⠁⠎⠓⠧⠈⠲"
   },
   {
     "input": "⊨",
@@ -500,8 +500,8 @@
     "internal": "^_3",
     "expected": "245618",
     "unicode": "⠘⠸⠒",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠍⠕⠙⠑⠇⠎⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠍⠕⠙⠑⠇⠎⠈⠲"
   },
   {
     "input": "⫤",
@@ -518,8 +518,8 @@
     "internal": "._3",
     "expected": "405618",
     "unicode": "⠨⠸⠒",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠠⠙⠁⠩⠧⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠠⠙⠁⠎⠓⠧⠈⠲"
   },
   {
     "input": "$S_1, S_2, S_3, \\cdots S_n \\vdash S$",
@@ -545,8 +545,8 @@
     "internal": "v`^_3`,p",
     "expected": "39024561803215",
     "unicode": "⠧⠀⠘⠸⠒⠀⠠⠏",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠧ ⠸⠡⠍⠕⠙⠑⠇⠎ ⠰⠠⠏⠈⠎",
+    "jeomsarang": "⠈⠲⠧⠀⠈⠳⠍⠕⠙⠑⠇⠎⠀⠠⠏⠈⠲"
   },
   {
     "input": "≲",
@@ -563,8 +563,8 @@
     "internal": "99@9",
     "expected": "2020820",
     "unicode": "⠔⠔⠈⠔",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠇⠑⠎⠎⠎⠊⠍⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠇⠑⠎⠎⠎⠊⠍⠈⠲"
   },
   {
     "input": "a,b∈R a ≲ b: a는 b 앞에 있다.",
@@ -581,8 +581,8 @@
     "internal": "A\"`B6,R`A`99@9`B\"1`0A4CZ`0B4`<4N`O/I4",
     "expected": "116032232230102020820031620521509530523500355029021121050",
     "unicode": "⠁⠐⠀⠃⠖⠠⠗⠀⠁⠀⠔⠔⠈⠔⠀⠃⠐⠂⠀⠴⠁⠲⠉⠵⠀⠴⠃⠲⠀⠣⠲⠝⠀⠕⠌⠊⠲",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁⠂ ⠰⠃ ⠸⠡⠔ ⠠⠗⠸⠡ ⠁ ⠸⠡⠇⠑⠎⠎⠎⠊⠍ ⠃⠈⠎⠒ ⠈⠎⠁⠴⠈⠎ ⠉⠵ ⠴⠈⠎⠴⠃⠴⠈⠎ ⠣⠲⠝ ⠕⠌⠊⠲",
+    "jeomsarang": "⠴⠈⠎⠴⠁⠂⠀⠃⠀⠈⠳⠊⠝⠀⠠⠗⠈⠳⠀⠁⠀⠈⠳⠇⠑⠎⠎⠎⠊⠍⠀⠃⠈⠲⠒⠀⠈⠲⠁⠴⠈⠎⠀⠉⠵⠀⠴⠈⠎⠴⠃⠴⠈⠎⠀⠣⠲⠝⠀⠕⠌⠊⠲"
   },
   {
     "input": "≺",
@@ -617,7 +617,7 @@
     "internal": "A`99`B\"1`0A4CZ`0B4`<4N`O/I4`0B4CZ`0A4`IMRN`O/I4",
     "expected": "102020031620521509530523500355029021121050052350953052150010132329021121050",
     "unicode": "⠁⠀⠔⠔⠀⠃⠐⠂⠀⠴⠁⠲⠉⠵⠀⠴⠃⠲⠀⠣⠲⠝⠀⠕⠌⠊⠲⠀⠴⠃⠲⠉⠵⠀⠴⠁⠲⠀⠊⠍⠗⠝⠀⠕⠌⠊⠲",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠴⠁ ⠸⠡⠏⠗⠑⠉ ⠃⠈⠎⠒ ⠈⠎⠁⠴⠈⠎ ⠉⠵ ⠴⠈⠎⠴⠃⠴⠈⠎ ⠣⠲⠝ ⠕⠌⠊⠲ ⠴⠈⠎⠴⠃⠴⠈⠎ ⠉⠵ ⠴⠈⠎⠴⠁⠴⠈⠎ ⠊⠍⠗⠝ ⠕⠌⠊⠲",
+    "jeomsarang": "⠴⠈⠎⠴⠁⠀⠈⠳⠏⠗⠑⠉⠀⠃⠈⠲⠒⠀⠈⠲⠁⠴⠈⠎⠀⠉⠵⠀⠴⠈⠎⠴⠃⠴⠈⠎⠀⠣⠲⠝⠀⠕⠌⠊⠲⠀⠴⠈⠎⠴⠃⠴⠈⠎⠀⠉⠵⠀⠴⠈⠎⠴⠁⠴⠈⠎⠀⠊⠍⠗⠝⠀⠕⠌⠊⠲"
   }
 ]

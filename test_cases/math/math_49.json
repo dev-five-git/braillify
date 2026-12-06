@@ -14,8 +14,8 @@
     "internal": "6sh",
     "expected": "221419",
     "unicode": "⠖⠎⠓",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠔⠓⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠊⠝⠓⠈⠲"
   },
   {
     "input": "cosh",
@@ -32,8 +32,8 @@
     "internal": "6ch",
     "expected": "22919",
     "unicode": "⠖⠉⠓",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠉⠕⠩⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠉⠕⠎⠓⠈⠲"
   },
   {
     "input": "tanh",
@@ -50,8 +50,8 @@
     "internal": "6th",
     "expected": "223019",
     "unicode": "⠖⠞⠓",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠞⠁⠝⠓⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠞⠁⠝⠓⠈⠲"
   },
   {
     "input": "sinhx",
@@ -68,8 +68,8 @@
     "internal": "6shx",
     "expected": "22141945",
     "unicode": "⠖⠎⠓⠭",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠎⠔⠓ ⠰⠭⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠎⠊⠝⠓⠀⠭⠈⠲"
   },
   {
     "input": "coshx",
@@ -86,8 +86,8 @@
     "internal": "6chx",
     "expected": "2291945",
     "unicode": "⠖⠉⠓⠭",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠉⠕⠩ ⠰⠭⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠉⠕⠎⠓⠀⠭⠈⠲"
   },
   {
     "input": "tanhx",
@@ -104,8 +104,8 @@
     "internal": "6thx",
     "expected": "22301945",
     "unicode": "⠖⠞⠓⠭",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠞⠁⠝⠓ ⠰⠭⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠞⠁⠝⠓⠀⠭⠈⠲"
   },
   {
     "input": "$\\sinh x=\\frac{e^x-e^{-x}}{2}$",
@@ -131,7 +131,7 @@
     "internal": "6ch^#bx96sh^#bx33#a",
     "expected": "2291924603452022141924603451818601",
     "unicode": "⠖⠉⠓⠘⠼⠃⠭⠔⠖⠎⠓⠘⠼⠃⠭⠒⠒⠼⠁",
-    "world": "",
-    "jeomsarang": ""
+    "world": "⠴⠈⠎⠸⠡⠴⠉⠕⠩⠈⠢⠼⠃⠭⠤⠸⠡⠎⠔⠓⠈⠢⠼⠃⠭⠒⠒⠼⠁⠈⠎",
+    "jeomsarang": "⠈⠲⠈⠳⠉⠕⠎⠓⠈⠢⠼⠃⠭⠤⠈⠳⠎⠊⠝⠓⠈⠢⠼⠃⠭⠐⠶⠼⠁⠈⠲"
   }
 ]

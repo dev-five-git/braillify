@@ -30,7 +30,8 @@
     "internal": "\"3333333",
     "expected": "1618181818181818",
     "unicode": "⠐⠒⠒⠒⠒⠒⠒⠒",
-    "jeomsarang": "⠤⠤⠤⠤⠤⠤"
+    "jeomsarang": "⠤⠤⠤⠤⠤⠤",
+    "world": ""
   },
   {
     "input": "$15.00",

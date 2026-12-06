@@ -7,14 +7,11 @@ import { TestStatus } from '@/types'
 import { LatexText } from '../LatexText'
 import { TestCaseDisplayBoundary } from '../TestCaseDisplayBoundary'
 
-function CompetitorCell({
-  value,
-  isSuccess,
-}: {
-  value: string
-  isSuccess: boolean
-}) {
-  if (!value) return <Text color="#666">-</Text>
+/**
+ * 경쟁 점역기 결과는 정답과 다를 때만 행에 실린다(`competitor_row`). 일치하면
+ * 빈 문자열과 `isSuccess` 만 온다.
+ */
+function CompetitorCell({ isSuccess }: { isSuccess: boolean }) {
   return (
     <Flex alignItems="center" gap="4px">
       <Text
@@ -118,13 +115,10 @@ export function TestCaseTable({
                     </Flex>
                   </Td>
                   <Td>
-                    <CompetitorCell isSuccess={worldIsSuccess} value={world} />
+                    <CompetitorCell isSuccess={worldIsSuccess} />
                   </Td>
                   <Td>
-                    <CompetitorCell
-                      isSuccess={jeomsarangIsSuccess}
-                      value={jeomsarang}
-                    />
+                    <CompetitorCell isSuccess={jeomsarangIsSuccess} />
                   </Td>
                 </Tr>
                 <Tr
@@ -175,36 +169,30 @@ export function TestCaseTable({
                         </Text>
                         <Text>{actual}</Text>
                       </Flex>
-                      {world ? (
-                        <Flex alignItems="center" gap="10px" px="10px">
-                          <Text typography="bodyBold" wordBreak="keep-all">
-                            점자세상
-                          </Text>
-                          <Text
-                            className={css({
-                              color: worldIsSuccess ? '$success' : '$error',
-                            })}
-                          >
-                            {worldIsSuccess ? '일치' : '불일치'}
-                          </Text>
-                        </Flex>
-                      ) : null}
-                      {jeomsarang ? (
-                        <Flex alignItems="center" gap="10px" px="10px">
-                          <Text typography="bodyBold" wordBreak="keep-all">
-                            점사랑
-                          </Text>
-                          <Text
-                            className={css({
-                              color: jeomsarangIsSuccess
-                                ? '$success'
-                                : '$error',
-                            })}
-                          >
-                            {jeomsarangIsSuccess ? '일치' : '불일치'}
-                          </Text>
-                        </Flex>
-                      ) : null}
+                      <Flex alignItems="center" gap="10px" px="10px">
+                        <Text typography="bodyBold" wordBreak="keep-all">
+                          점자세상
+                        </Text>
+                        <Text
+                          className={css({
+                            color: worldIsSuccess ? '$success' : '$error',
+                          })}
+                        >
+                          {worldIsSuccess ? '일치' : '불일치'}
+                        </Text>
+                      </Flex>
+                      <Flex alignItems="center" gap="10px" px="10px">
+                        <Text typography="bodyBold" wordBreak="keep-all">
+                          점사랑
+                        </Text>
+                        <Text
+                          className={css({
+                            color: jeomsarangIsSuccess ? '$success' : '$error',
+                          })}
+                        >
+                          {jeomsarangIsSuccess ? '일치' : '불일치'}
+                        </Text>
+                      </Flex>
                     </VStack>
                   </Td>
                 </Tr>

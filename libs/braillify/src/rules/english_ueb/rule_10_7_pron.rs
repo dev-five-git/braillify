@@ -264,19 +264,32 @@ impl InitialContractionPronunciationRule {
     }
 }
 
+static META: crate::rules::RuleMeta = crate::rules::RuleMeta {
+    section: "10.7",
+    subsection: Some("pronunciation"),
+    name: "ueb_initial_contraction_pronunciation",
+    standard_ref: "UEB 2024 §10.7",
+    description: "Initial-letter contractions gated by pronunciation",
+};
+
 impl ContractionRule for InitialContractionPronunciationRule {
+    fn meta(&self) -> &'static crate::rules::RuleMeta {
+        &META
+    }
+
     fn try_match(&self, word: &[char], pos: usize) -> Option<ContractionMatch> {
-        let full: String = word.iter().collect();
+        // The whole word is needed only once a key matches.
+        let full_word = std::cell::OnceCell::<String>::new();
         let mut best: Option<(usize, [u8; 2])> = None;
         for (key, &cells) in PRON_CONTRACTIONS.entries() {
-            let klen = key.chars().count();
+            let Some(klen) = super::contraction::key_at(word, pos, key) else {
+                continue;
+            };
             let end = pos + klen;
-            if end > word.len()
-                || !key.chars().zip(&word[pos..end]).all(|(k, w)| k == *w)
-                || best.is_some_and(|(bl, _)| klen <= bl)
-            {
+            if best.is_some_and(|(bl, _)| klen <= bl) {
                 continue;
             }
+            let full: &str = full_word.get_or_init(|| word.iter().collect());
             if *key == "where"
                 && (word.get(end) == Some(&'\'')
                     || word.get(end..).is_some_and(|tail| {
@@ -286,10 +299,14 @@ impl ContractionRule for InitialContractionPronunciationRule {
             {
                 continue;
             }
+            // Appendix 1 lists compounds of a shortform word and another word
+            // (`between·time`, `herein·after`), so their components are whole words.
+            let listed_compound = super::rule_10_9_list::is_listed(full);
             if *key == "time"
                 && pos > 0
                 && word[pos - 1] == 'n'
                 && !matches!(word.get(..pos), Some(['u', 'n']))
+                && !listed_compound
             {
                 continue;
             }
@@ -329,6 +346,7 @@ impl ContractionRule for InitialContractionPronunciationRule {
             let danger =
                 key.ends_with('e') && word.get(end).is_some_and(|c| matches!(c, 'r' | 'd'));
             let accept = if (*key == "had" && pos == 0 && !matches!(word.get(3), Some('e' | 'r')))
+                || (listed_compound && pos == 0 && matches!(*key, "here" | "there" | "where"))
                 || (*key == "day"
                     && (end == word.len()
                         || word
@@ -351,9 +369,9 @@ impl ContractionRule for InitialContractionPronunciationRule {
             } else if danger {
                 self.danger_zone_use(word, pos, key, end)
             } else {
-                self.pronunciation_supports(&full, key)
-                    || self.silent_final_e_supports(word, pos, key, &full)
-                    || self.ever_shape_supports(word, pos, key, &full)
+                self.pronunciation_supports(full, key)
+                    || self.silent_final_e_supports(word, pos, key, full)
+                    || self.ever_shape_supports(word, pos, key, full)
                     || self.morphology_recovers(word, pos, key, end)
             };
             if accept {

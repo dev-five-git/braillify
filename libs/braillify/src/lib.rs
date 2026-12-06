@@ -1224,6 +1224,10 @@ fn is_isolated_roman_section(text: &str) -> bool {
 }
 
 /// Encode text to braille with explicit options.
+///
+/// In every context a run of spaces at the start or end of a one-line text is
+/// written as one blank cell, like a run of spaces between two words, so a line
+/// translated in pieces joins back into the braille of the whole line.
 pub fn encode_with_options(text: &str, options: &EncodeOptions) -> Result<Vec<u8>, String> {
     encode_with_options_traced(text, options, None, &mut None)
 }
@@ -1254,13 +1258,23 @@ pub fn encode_with_word_spans(text: &str) -> Result<(Vec<u8>, Option<Vec<WordSpa
     let mut space_cells = None;
     let output =
         encode_with_options_traced(text, &EncodeOptions::default(), None, &mut space_cells)?;
-    let spans = space_cells.and_then(|cells| word_spans(text, &cells, output.len()));
+    // The blanks written for spaces at the edges of the text belong to no word.
+    let body = match edge_spaces(text) {
+        Some((leading, _, trailing)) => usize::from(leading)..output.len() - usize::from(trailing),
+        None => 0..output.len(),
+    };
+    let spans = space_cells.and_then(|cells| word_spans(text, &cells, body));
     Ok((output, spans))
 }
 
 /// Pairs the words of `text` (split on `' '`, as the tokenizer does) with the blank
-/// cells between them, or `None` when the counts differ.
-fn word_spans(text: &str, space_cells: &[usize], length: usize) -> Option<Vec<WordSpan>> {
+/// cells between them, or `None` when the counts differ. `body` is the part of the
+/// output the words fill.
+fn word_spans(
+    text: &str,
+    space_cells: &[usize],
+    body: std::ops::Range<usize>,
+) -> Option<Vec<WordSpan>> {
     let mut words = Vec::new();
     let mut offset = 0;
     for word in text.split(' ') {
@@ -1272,11 +1286,11 @@ fn word_spans(text: &str, space_cells: &[usize], length: usize) -> Option<Vec<Wo
     if words.len() != space_cells.len() + 1 && !(words.is_empty() && space_cells.is_empty()) {
         return None;
     }
-    let mut start = 0;
+    let mut start = body.start;
     let mut spans = Vec::with_capacity(words.len());
     for (index, source) in words.into_iter().enumerate() {
         // Blank cells are recorded in output order, so `end` never precedes `start`.
-        let end = space_cells.get(index).copied().unwrap_or(length);
+        let end = space_cells.get(index).copied().unwrap_or(body.end);
         spans.push(WordSpan {
             source,
             cells: start..end,
@@ -1305,7 +1319,73 @@ pub fn encode_with_options_and_trace(
     Ok((cells, trace))
 }
 
+/// The text inside the spaces at either end of a one-line `text`, and whether each
+/// end had any.
+///
+/// A space at an edge of the text is written as a blank cell, whatever the
+/// context: braille keeps the spacing of print unless a rule removes a space, and
+/// no rule removes one at an edge. One blank stands for a run of spaces, the way
+/// the tokenizer writes a run between two words as one blank. A caller that
+/// translates a line in pieces (around a passage it writes itself) then gets back
+/// the blanks that separate the pieces. Text with a line break keeps its spaces as
+/// they are: there leading spaces lay out a diagram (과학 제9·11항).
+fn edge_spaces(text: &str) -> Option<(bool, &str, bool)> {
+    if text.contains('\n') {
+        return None;
+    }
+    let core = text.trim_matches(' ');
+    if core.is_empty() || core.len() == text.len() {
+        return None;
+    }
+    Some((text.starts_with(' '), core, text.ends_with(' ')))
+}
+
 fn encode_with_options_traced(
+    text: &str,
+    options: &EncodeOptions,
+    mut trace: Option<&mut Trace>,
+    space_cells: &mut Option<Vec<usize>>,
+) -> Result<Vec<u8>, String> {
+    let Some((leading, core, trailing)) = edge_spaces(text) else {
+        return encode_text_traced(text, options, trace, space_cells);
+    };
+    let mut cells = Vec::new();
+    if leading {
+        cells.push(0);
+    }
+    let body = cells.len();
+    cells.extend(encode_text_traced(
+        core,
+        options,
+        trace.as_deref_mut(),
+        space_cells,
+    )?);
+    if trailing {
+        cells.push(0);
+    }
+    if let Some(spaces) = space_cells {
+        for cell in spaces.iter_mut() {
+            *cell += body;
+        }
+    }
+    if let Some(sink) = trace {
+        sink.shift_output(body as u32);
+        let blank = RuleId::emitter(EmitterRule::WordSpace);
+        let edges = [leading.then_some(0), trailing.then_some(cells.len() - 1)];
+        for edge in edges.into_iter().flatten() {
+            sink.push(TraceEvent {
+                rule: blank,
+                outcome: RuleOutcome::Consumed,
+                token_index: 0,
+                word_chars: 0..0,
+                output: edge as u32..edge as u32 + 1,
+            });
+        }
+    }
+    Ok(cells)
+}
+
+fn encode_text_traced(
     text: &str,
     options: &EncodeOptions,
     mut trace: Option<&mut Trace>,
@@ -2553,9 +2633,11 @@ mod word_span_tests {
     };
 
     /// The spans cut the output into the words of the input, one blank cell apart.
+    /// A space at an edge of the input is a blank cell outside every span.
     #[rstest::rstest]
     #[case::hangul("가나 다라 마")]
     #[case::repeated_spaces("  가나   다라 ")]
+    #[case::leading_space(" 가나 다라")]
     #[case::numbers("제 3장 125쪽")]
     #[case::punctuation("다만, 올해도 (총량)이 “강화”되면서 끝났다!")]
     #[case::roman_section("그녀는 Los Angeles의 한인 타운에 살고 있다.")]
@@ -2567,7 +2649,10 @@ mod word_span_tests {
         let spans = spans.expect("the words keep their alignment");
         let words: Vec<&str> = text.split(' ').filter(|word| !word.is_empty()).collect();
         assert_eq!(spans.len(), words.len());
-        let mut next = 0;
+        let leading = usize::from(text.starts_with(' '));
+        let trailing = usize::from(text.ends_with(' '));
+        assert!(output[..leading].iter().all(|cell| *cell == 0));
+        let mut next = leading;
         for (span, word) in spans.iter().zip(&words) {
             assert_eq!(&text[span.source.clone()], *word);
             assert_eq!(span.cells.start, next);
@@ -2577,7 +2662,7 @@ mod word_span_tests {
                 assert_eq!(output[span.cells.end], 0, "a blank follows {word}");
             }
         }
-        assert_eq!(next, output.len() + 1);
+        assert_eq!(next, output.len() + 1 - trailing);
     }
 
     #[rstest::rstest]
@@ -4788,6 +4873,108 @@ mod science_context_tests {
             encode_to_unicode_in_context(input, "science"),
             Ok(in_science.to_string())
         );
+    }
+
+    /// 과학 제7항 3 — 자판으로 친 화학식의 숫자는 아래 첨자다. 항 첫머리의 수는
+    /// 계수로 남는다(제4항 3). PDF 의 예와 같은 점형이 나온다.
+    #[rstest::rstest]
+    #[case::water("H2O", "H₂O")]
+    #[case::acetic_acid_article_5("CH3COOH", "CH₃COOH")]
+    #[case::hydroxide_after_a_bracket_article_7_4("Ca(OH)2", "Ca(OH)₂")]
+    #[case::complex_ion("[Cu(NH3)4](OH)2", "[Cu(NH₃)₄](OH)₂")]
+    #[case::reaction_with_coefficients_article_4_3("2H2 + O2 → 2H2O", "2H₂ + O₂ → 2H₂O")]
+    #[case::hydrate("CuSO4·5H2O", "CuSO₄·5H₂O")]
+    #[case::single_element_article_7_3("O2", "O₂")]
+    #[case::in_a_sentence_article_7_6("산소의 분자식은 O2이다.", "산소의 분자식은 O₂이다.")]
+    #[case::before_a_confusable_particle("H2는 수소를 말한다.", "H₂는 수소를 말한다.")]
+    fn reads_typed_digits_as_subscripts_in_science(#[case] typed: &str, #[case] printed: &str) {
+        let science = |text| encode_to_unicode_in_context(text, "science");
+        assert_eq!(science(typed), science(printed));
+        assert!(science(typed).expect("encodes").contains('⠰'));
+    }
+
+    /// 원소 기호로만 풀리지 않는 글의 수는 첨자가 아니다. 과학 문맥 밖에서는 한글
+    /// 제35항대로 로마자 뒤의 수를 수로 적는다.
+    #[rstest::rstest]
+    #[case::not_an_element("MP3", "⠠⠠⠍⠏⠼⠉")]
+    #[case::paper_size("A4", "⠠⠁⠼⠙")]
+    #[case::unit_prefix("pH7", "⠏⠠⠓⠼⠛")]
+    #[case::count_of_one("F1", "⠠⠋⠼⠁")]
+    fn keeps_numbers_that_are_not_counts(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(
+            encode_to_unicode_in_context(input, "science"),
+            Ok(expected.to_string())
+        );
+    }
+
+    #[rstest::rstest]
+    #[case::water("H2O", "⠠⠓⠼⠃⠠⠕")]
+    #[case::mp3_article_35("MP3 플레이어", "⠴⠠⠠⠍⠏⠼⠉⠀⠙⠮⠐⠝⠕⠎")]
+    fn keeps_typed_digits_as_numbers_outside_science(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(encode_to_unicode(input), Ok(expected.to_string()));
+    }
+
+    /// 한글 제29항 — 국어 문장 안의 로마자는 뒤에 로마자 종료표를 적는다. 식이 글
+    /// 끝에 와도 같고, 과학 문맥과 기본 문맥이 같은 점형을 낸다.
+    #[rstest::rstest]
+    #[case::two_formulas("물 H₂O와 NaCl", "⠑⠯⠀⠴⠠⠓⠰⠼⠃⠠⠕⠲⠧⠀⠴⠠⠝⠁⠠⠉⠇⠲")]
+    #[case::formula_at_the_end("물은 H₂O", "⠑⠯⠵⠀⠴⠠⠓⠰⠼⠃⠠⠕⠲")]
+    #[case::subscript_at_the_end_article_7_6("기체는 O₂", "⠈⠕⠰⠝⠉⠵⠀⠴⠠⠕⠰⠼⠃")]
+    fn closes_a_formula_that_ends_a_korean_sentence(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(encode_to_unicode(input), Ok(expected.to_string()));
+        assert_eq!(
+            encode_to_unicode_in_context(input, "science"),
+            Ok(expected.to_string())
+        );
+    }
+
+    /// 글 앞뒤의 빈칸은 문맥과 상관없이 빈칸 하나로 남는다.
+    #[rstest::rstest]
+    #[case::trailing_after_hangul("가 ", "⠫⠀")]
+    #[case::trailing_after_a_formula("H₂O ", "⠠⠓⠰⠼⠃⠠⠕⠀")]
+    #[case::leading_before_a_formula(" NaCl", "⠀⠠⠝⠁⠠⠉⠇")]
+    #[case::runs_at_both_ends("  가  나  ", "⠀⠫⠀⠉⠀")]
+    fn keeps_spaces_at_the_edges_in_every_context(
+        #[case] input: &str,
+        #[case] expected: &str,
+        #[values("science", "korean", "math")] context: &str,
+    ) {
+        let expected = match (context, input) {
+            // 국어 문맥은 한글 없는 로마자도 국어 문장 속 로마자로 적는다(제29항).
+            ("korean", " NaCl") => "⠀⠴⠠⠝⠁⠠⠉⠇⠲",
+            ("korean", "H₂O ") => "⠴⠠⠓⠰⠼⠃⠠⠕⠀",
+            // 수학 문맥은 식 속 한글을 ⠦ ⠴ 로 묶는다. 앞뒤 빈칸은 그 밖에 남는다.
+            ("math", "  가  나  ") => "⠀⠦⠫⠀⠉⠴⠀",
+            _ => expected,
+        };
+        assert_eq!(
+            encode_to_unicode_in_context(input, context),
+            Ok(expected.to_string())
+        );
+    }
+
+    #[rstest::rstest]
+    #[case::korean("가 나 ")]
+    #[case::science_formula(" H2O")]
+    fn attributes_the_edge_blanks(#[case] input: &str) {
+        let options = EncodeOptions::default().in_context("science").unwrap();
+        let (cells, trace) = encode_with_options_and_trace(input, &options).expect("encodes");
+        assert_eq!(cells, encode_with_options(input, &options).unwrap());
+        assert_eq!(trace.output_len(), cells.len() as u32);
+        let blank = RuleId::emitter(EmitterRule::WordSpace);
+        for edge in [0, cells.len() - 1] {
+            if cells[edge] == 0 {
+                assert!(trace.rules_at_cell(edge as u32).contains(&blank));
+            }
+        }
+    }
+
+    #[test]
+    fn keeps_spaces_inside_a_diagram() {
+        assert_eq!(edge_spaces("    H\nH - N"), None);
+        assert_eq!(edge_spaces("가"), None);
+        assert_eq!(edge_spaces("   "), None);
+        assert_eq!(edge_spaces(" 가 "), Some((true, "가", true)));
     }
 
     #[test]

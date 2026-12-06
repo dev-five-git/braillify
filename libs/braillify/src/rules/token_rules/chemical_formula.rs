@@ -66,7 +66,12 @@ fn is_tail(tail: &[char]) -> bool {
 }
 
 /// 식을 이룬 뒤 꼬리 앞에 적을 로마자 종료표와 빈칸.
-fn closing(items: &[Item], tail: &[char], followed: bool) -> Vec<u8> {
+///
+/// 로마자 종료표는 국어 문장 안에서 로마자가 끝나는 자리에 적는다(한글 제29항).
+/// `sentence` 는 글에 국어 문장이 있다는 뜻이고, 그러면 글이 식으로 끝나도 종료표를
+/// 적는다(`물 H₂O와 NaCl` 의 NaCl 은 로마자 낱말 `Na와 Canada` 처럼 ⠲ 로 닫는다).
+/// 국어 문장 없이 단위만 적은 글(`pOH`, 과학 제30항 [붙임])은 끝에 적지 않는다.
+fn closing(items: &[Item], tail: &[char], sentence: bool) -> Vec<u8> {
     let blank = decode_unicode('⠀');
     let terminator = decode_unicode('⠲');
     // 닫는 괄호·마침표 앞에서는 로마자 종료표를 적지 않는다(한글 제33·35항).
@@ -88,7 +93,7 @@ fn closing(items: &[Item], tail: &[char], followed: bool) -> Vec<u8> {
                 .map(|_| vec![blank])
                 .unwrap_or_default()
         }
-        _ if followed || !tail.is_empty() => vec![terminator],
+        _ if sentence || !tail.is_empty() => vec![terminator],
         _ => Vec::new(),
     }
 }
@@ -101,8 +106,15 @@ struct Span {
     tail: String,
 }
 
-fn read(items: Vec<Item>, korean: bool, science: bool) -> Option<Vec<Item>> {
-    if formula::is_formula(&items, korean) {
+/// `typed` 는 자판으로 친 식(`H2O`)이라 숫자를 첨자로 읽어 볼지 정한다. LaTeX
+/// 식은 첨자를 `_` 로 적으므로 수를 그대로 둔다.
+fn read(items: Vec<Item>, korean: bool, science: bool, typed: bool) -> Option<Vec<Item>> {
+    let items = if science && typed {
+        formula::typed_subscripts(items)
+    } else {
+        items
+    };
+    if formula::is_formula(&items, korean || science) {
         return Some(items);
     }
     science.then(|| formula::science_reading(&items)).flatten()
@@ -119,6 +131,7 @@ fn span_at(
     first: &WordToken<'_>,
     korean: bool,
     science: bool,
+    sentence: bool,
 ) -> Option<Span> {
     let head = prefix_len(&first.chars)?;
     let run = tokens[index..]
@@ -159,7 +172,8 @@ fn span_at(
                 continue;
             }
             let text: String = body[..end].iter().collect();
-            let Some(items) = formula::parse(&text).and_then(|items| read(items, korean, science))
+            let Some(items) =
+                formula::parse(&text).and_then(|items| read(items, korean, science, true))
             else {
                 continue;
             };
@@ -177,7 +191,7 @@ fn span_at(
                 continue;
             }
             let korean = sits_in_korean(&items, korean, science);
-            let cells = layout(&items, tail, korean, preceded, followed).ok()?;
+            let cells = layout(&items, tail, korean, preceded, followed, sentence).ok()?;
             return Some(Span {
                 tokens: count,
                 prefix: first.chars[..head].iter().collect(),
@@ -189,13 +203,14 @@ fn span_at(
     None
 }
 
-/// 국어 문장 안에서의 앞뒤 표지와 빈칸을 붙인다.
+/// 국어 문장 안에서의 앞뒤 표지와 빈칸을 붙인다. `sentence` 는 [`closing`] 을 본다.
 fn layout(
     items: &[Item],
     tail: &[char],
     korean: bool,
     preceded: bool,
     followed: bool,
+    sentence: bool,
 ) -> Result<Vec<u8>, String> {
     let body = formula::encode(items)?;
     if !korean {
@@ -217,7 +232,7 @@ fn layout(
     }
     let mut out = vec![decode_unicode('⠴')];
     out.extend(body);
-    out.extend(closing(items, tail, followed));
+    out.extend(closing(items, tail, followed || sentence));
     Ok(out)
 }
 
@@ -237,6 +252,7 @@ fn whole_word<'a>(
     first: &WordToken<'_>,
     korean: bool,
     science: bool,
+    sentence: bool,
 ) -> Option<TokenAction<'a>> {
     let whole = formula::configuration(&first.text)
         .or_else(|| crate::rules::science::genotype::encode_genotype(&first.text));
@@ -249,10 +265,10 @@ fn whole_word<'a>(
     if !is_tail(&tail) {
         return None;
     }
-    let items = read(formula::parse_latex(latex)?, korean, science)?;
+    let items = read(formula::parse_latex(latex)?, korean, science, false)?;
     let (preceded, followed) = neighbours(tokens, index, 1);
     let korean = sits_in_korean(&items, korean, science);
-    let cells = layout(&items, &tail, korean, preceded, followed).ok()?;
+    let cells = layout(&items, &tail, korean, preceded, followed, sentence).ok()?;
     let mut replacement = vec![Token::PreEncoded(cells)];
     if !tail.is_empty() {
         replacement.push(word(tail.iter().collect()));
@@ -290,10 +306,12 @@ impl TokenRule for ChemicalFormulaRule {
         }
         let korean = state.english_indicator || state.korean_context_active;
         let science = state.science_context_active;
-        if let Some(action) = whole_word(tokens, index, first, korean, science) {
+        // 글에 한글 낱말이 있으면 식은 국어 문장 안에 있다.
+        let sentence = state.english_indicator;
+        if let Some(action) = whole_word(tokens, index, first, korean, science, sentence) {
             return Ok(action);
         }
-        let Some(span) = span_at(tokens, index, first, korean, science) else {
+        let Some(span) = span_at(tokens, index, first, korean, science, sentence) else {
             return Ok(TokenAction::Noop);
         };
         let mut replacement = Vec::new();
@@ -315,7 +333,7 @@ mod tests {
     }
 
     #[rstest::rstest]
-    #[case::letter_end_at_sentence_end("물은 H₂O", "⠑⠯⠵⠀⠴⠠⠓⠰⠼⠃⠠⠕")]
+    #[case::letter_end_at_sentence_end("물은 H₂O", "⠑⠯⠵⠀⠴⠠⠓⠰⠼⠃⠠⠕⠲")]
     #[case::ion_before_a_space("H⁺ 수는", "⠴⠠⠓⠘⠢⠀⠠⠍⠉⠵")]
     #[case::expression_before_a_word("식 C + O₂ → CO₂ 이다", "⠠⠕⠁⠀⠀⠠⠠⠠⠉⠀⠢⠀⠕⠰⠼⠃⠀⠒⠕⠀⠉⠕⠰⠼⠃⠠⠄⠀⠀⠕⠊")]
     #[case::expression_in_korean_parentheses("값(H₂ + O₂)은", "⠫⠃⠄⠦⠄⠴⠠⠓⠰⠼⠃⠀⠢⠀⠴⠠⠕⠰⠼⠃⠠⠴⠵")]

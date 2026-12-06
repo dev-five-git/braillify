@@ -644,18 +644,59 @@ pub(crate) fn is_formula(items: &[Item], single_element: bool) -> bool {
     enough && well_formed && has_formula_signal(items)
 }
 
+/// 과학 문맥에서 자판으로 친 화학식(`H2O`, `Ca(OH)2`)의 숫자를 아래 첨자로 읽는다.
+///
+/// 과학 제7항 3 — 아래 첨자는 ⠰ 뒤에 적는다. 자판에는 아래 첨자가 없어 `H₂O` 를
+/// 흔히 `H2O` 로 친다. 원소 기호나 닫는 괄호 바로 뒤에 붙은 수만 첨자이고, 항
+/// 첫머리나 가운뎃점 뒤의 수는 계수로 남는다(제4항 3 `2H₂ + O₂ → 2H₂O`).
+///
+/// 식이 원소 기호로만 풀릴 때만 읽는다. 원소가 아닌 로마자(`MP3`, `A4`)나 단위
+/// 앞머리(`pH7`)가 있으면 첨자가 아니라 로마자와 수이므로 그대로 둔다. 과학 문맥
+/// 밖에서는 부르지 않는다 — 한글 제35항은 로마자 뒤의 수를 수로 적는다(`MP3`).
+pub(crate) fn typed_subscripts(items: Vec<Item>) -> Vec<Item> {
+    let chemical = items.iter().all(|item| match item {
+        Item::Capital { element, .. } => *element,
+        Item::Unit(_) => false,
+        _ => true,
+    });
+    if !chemical {
+        return items;
+    }
+    let mut out: Vec<Item> = Vec::with_capacity(items.len());
+    for item in items {
+        let counts = matches!(
+            out.last(),
+            Some(Item::Capital { element: true, .. } | Item::Close(_))
+        );
+        out.push(match item {
+            Item::Number(digits) if counts => Item::Sub(digits),
+            other => other,
+        });
+    }
+    out
+}
+
 /// 글 전체가 화학식인가. LaTeX 로 적힌 식(`$...$`)도 받는다. `science` 는 과학
-/// 문맥이라 [`science_reading`] 도 식으로 받을지 정한다.
+/// 문맥이라 [`science_reading`] 과 [`typed_subscripts`] 도 식으로 받을지 정한다.
+/// 과학 문맥에서는 원소 하나에 수나 전하를 단 식(`O₂`, `H⁺`)도 화학식이다 — 과학
+/// 제7항 3 은 `O2` 를 홀로 ⠠⠕⠰⠼⠃ 로 적고, 비타민 `B₆` 과 갈리는 것은 과학 문맥
+/// 밖에서다.
 pub(crate) fn owns_text(text: &str, science: bool) -> bool {
     if configuration(text).is_some() || super::genotype::encode_genotype(text).is_some() {
         return true;
     }
     let items = match text.strip_prefix('$').and_then(|t| t.strip_suffix('$')) {
         Some(latex) => parse_latex(latex),
-        None => parse(text),
+        None => parse(text).map(|items| {
+            if science {
+                typed_subscripts(items)
+            } else {
+                items
+            }
+        }),
     };
     items.is_some_and(|items| {
-        is_formula(&items, false) || science && science_reading(&items).is_some()
+        is_formula(&items, science) || science && science_reading(&items).is_some()
     })
 }
 
@@ -1436,6 +1477,32 @@ mod tests {
     #[case::sum_of_terms("2+3", false, false)]
     #[case::single_letter_elements_only("CO", false, false)]
     fn owns_what_only_science_reads(
+        #[case] text: &str,
+        #[case] outside_science: bool,
+        #[case] in_science: bool,
+    ) {
+        assert_eq!(owns_text(text, false), outside_science);
+        assert_eq!(owns_text(text, true), in_science);
+    }
+
+    /// 과학 제7항 3 — 자판으로 친 수는 원소 기호나 닫는 괄호 뒤에서만 첨자다.
+    #[rstest::rstest]
+    #[case::after_an_element("H2O", "H₂O")]
+    #[case::after_a_bracket("Ca(OH)2", "Ca(OH)₂")]
+    #[case::coefficient_stays("2H2O", "2H₂O")]
+    #[case::coefficient_after_a_dot("CuSO4·5H2O", "CuSO₄·5H₂O")]
+    #[case::not_an_element("MP3", "MP3")]
+    #[case::unit_prefix("pH7", "pH7")]
+    fn reads_typed_counts_as_subscripts(#[case] typed: &str, #[case] printed: &str) {
+        let read = typed_subscripts(parse(typed).expect("parses"));
+        assert_eq!(read, parse(printed).expect("parses"));
+    }
+
+    #[rstest::rstest]
+    #[case::single_element_counted("O₂", false, true)]
+    #[case::typed_formula("H2O", false, true)]
+    #[case::typed_word("MP3", false, false)]
+    fn owns_formulas_that_science_writes(
         #[case] text: &str,
         #[case] outside_science: bool,
         #[case] in_science: bool,

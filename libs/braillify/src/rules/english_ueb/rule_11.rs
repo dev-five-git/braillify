@@ -17,10 +17,59 @@
 //!   the next space.
 //! - Otherwise, emit grade-1 SYMBOL `⠰` per grade-1-needing cell (⠷/⠾/⠔/⠢/⠩/⠬).
 
+use super::token::EnglishToken;
 use crate::unicode::decode_unicode;
 
 const GRADE1: u8 = decode_unicode('⠰');
 const NUMERIC: u8 = decode_unicode('⠼');
+
+/// Signs of operation (§3.17, §11.2): plus, minus, multiplication, division.
+/// The ASCII hyphen-minus is not one of them, because in print it is just as
+/// often a hyphen or a dash (§7.2).
+const fn is_operation_sign(c: char) -> bool {
+    matches!(c, '+' | '−' | '×' | '÷')
+}
+
+/// §11.2.2 (UEB 2024 p. 182): a calculation set on its own, made only of
+/// numbers, signs of operation and signs of comparison, is technical notation
+/// whose print spacing is not significant, so "operation signs should be
+/// unspaced on both sides but comparison signs should be spaced"
+/// (`3.9 × 4.1 < 16` → ⠼⠉⠲⠊⠐⠦⠼⠙⠲⠁⠀⠈⠣⠀⠼⠁⠋). Every sign of operation must
+/// stand between two numbers, so a lone sign (`+`, §3.17.1) or a signed number
+/// (`+44`) is not a calculation. A calculation inside words is literary text
+/// and keeps its print spacing (§11.2.1, §3.17.1 `as easy as 2 + 2 = 4`).
+pub(super) fn is_bare_calculation(tokens: &[EnglishToken]) -> bool {
+    let only_calculation_tokens = tokens.iter().all(|t| match t {
+        EnglishToken::Number(_) | EnglishToken::Space => true,
+        EnglishToken::Symbol(c) => {
+            is_operation_sign(*c) || matches!(c, '.' | ',' | '<' | '>' | '=' | '-')
+        }
+        _ => false,
+    });
+    if !only_calculation_tokens {
+        return false;
+    }
+    let operand = |t: Option<&EnglishToken>| matches!(t, Some(EnglishToken::Number(_)));
+    let mut has_operation = false;
+    for (i, t) in tokens.iter().enumerate() {
+        let EnglishToken::Symbol(c) = t else { continue };
+        if !is_operation_sign(*c) {
+            continue;
+        }
+        let before = tokens[..i]
+            .iter()
+            .rev()
+            .find(|t| !matches!(t, EnglishToken::Space));
+        let after = tokens[i + 1..]
+            .iter()
+            .find(|t| !matches!(t, EnglishToken::Space));
+        if !operand(before) || !operand(after) {
+            return false;
+        }
+        has_operation = true;
+    }
+    has_operation
+}
 
 fn push_cells(out: &mut Vec<u8>, s: &str) {
     out.extend(s.chars().map(decode_unicode));
@@ -284,7 +333,8 @@ fn encode_expr_with_options(
         if c.is_whitespace() {
             let prev = i.checked_sub(1).and_then(|p| chars.get(p)).copied();
             let next = chars.get(i + 1).copied();
-            if matches!(prev, Some('+' | '×')) || matches!(next, Some('+' | '×')) {
+            // §11.2.2 Note: operation signs are unspaced on both sides.
+            if prev.is_some_and(is_operation_sign) || next.is_some_and(is_operation_sign) {
                 i += 1;
                 continue;
             }
@@ -355,7 +405,7 @@ fn encode_expr_with_options(
                 '-' | '−' => "⠐⠤",
                 '×' => "⠐⠦",
                 '*' => "⠐⠦",
-                '/' => "⠐⠌",
+                '/' | '÷' => "⠐⠌",
                 '=' => "⠐⠶",
                 '<' => "⠈⠣",
                 '>' => "⠈⠜",
@@ -763,6 +813,35 @@ mod tests {
     #[test]
     fn rejects_unknown_technical_symbol() {
         assert_eq!(encode_technical(&"@".chars().collect::<Vec<_>>()), None);
+    }
+
+    /// §11.2.2: only numbers joined by signs of operation (and compared by signs
+    /// of comparison) make a calculation that stands alone.
+    #[rstest::rstest]
+    #[case::textbook_example("3.9 × 4.1 < 16", true)]
+    #[case::division("2 ÷ 3", true)]
+    #[case::minus_sign("7−5 = 2", true)]
+    #[case::plus_and_equals("3 + 4 = 7", true)]
+    #[case::lone_sign("+", false)]
+    #[case::signed_number("+44", false)]
+    #[case::trailing_sign("3 ×", false)]
+    #[case::comparison_only("3 < 4", false)]
+    #[case::hyphen_only("2 - 3", false)]
+    #[case::words("as easy as 2 + 2 = 4", false)]
+    fn recognises_a_bare_calculation(#[case] input: &str, #[case] expected: bool) {
+        let tokens = super::super::parser::parse_english(input);
+        assert_eq!(is_bare_calculation(&tokens), expected);
+    }
+
+    /// §11.2.2 Note: operation signs unspaced on both sides, comparison spaced.
+    #[rstest::rstest]
+    #[case::division("2 ÷ 3 = x", "⠼⠃⠐⠌⠼⠉⠀⠐⠶⠀⠭")]
+    #[case::minus_sign("5 − 3", "⠼⠑⠐⠤⠼⠉")]
+    fn unspaces_every_operation_sign(#[case] input: &str, #[case] expected: &str) {
+        let chars: Vec<char> = input.chars().collect();
+        let mut out = Vec::new();
+        encode_expr_with_options(&chars, &mut out, false, true).unwrap();
+        assert_eq!(out, cells(expected));
     }
 
     #[rstest::rstest]

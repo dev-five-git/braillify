@@ -489,6 +489,10 @@ pub(super) fn greek_letter_cells_with_caps(c: char, suppress_capital: bool) -> O
         'Ξ' | 'ξ' => (c.is_uppercase(), '⠭'),
         'Ο' | 'ο' => (c.is_uppercase(), '⠕'),
         'Σ' | 'σ' | 'ς' => (c.is_uppercase(), '⠎'),
+        // §4.5.1 (UEB 2024 p. 54, "For Σ read sum." → ⠠⠨⠎): the n-ary summation
+        // sign ∑ (U+2211) is written as the capital Greek sigma of the §4.5 table
+        // (p. 53); UEB gives summation no symbol of its own.
+        '\u{2211}' => (true, '⠎'),
         'Τ' | 'τ' => (c.is_uppercase(), '⠞'),
         'Υ' | 'υ' => (c.is_uppercase(), '⠥'),
         'Χ' | 'χ' => (c.is_uppercase(), '⠯'),
@@ -1037,6 +1041,8 @@ mod tests {
     #[case::psi('Ψ', true, "⠨⠽")]
     #[case::omega('Ω', true, "⠨⠺")]
     #[case::final_sigma('ς', false, "⠨⠎")]
+    #[case::n_ary_summation('\u{2211}', false, "⠠⠨⠎")]
+    #[case::n_ary_summation_in_capital_passage('\u{2211}', true, "⠨⠎")]
     fn maps_greek_letters_with_capital_policy(
         #[case] input: char,
         #[case] suppress_capital: bool,

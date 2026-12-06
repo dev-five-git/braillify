@@ -455,19 +455,7 @@ impl EnglishUebEngine {
                 || doc_letters
                     .iter()
                     .any(|c| matches!(c, 'ē' | 'ĕ' | 'ō' | 'ŏ' | 'ȳ')));
-        if explicit_english
-            && tokens
-                .iter()
-                .any(|t| matches!(t, EnglishToken::Symbol('×')))
-            && tokens.iter().all(|t| {
-                matches!(
-                    t,
-                    EnglishToken::Number(_)
-                        | EnglishToken::Space
-                        | EnglishToken::Symbol('.' | ',' | '×' | '<' | '>' | '=' | '+' | '-' | '−')
-                )
-            })
-        {
+        if explicit_english && super::rule_11::is_bare_calculation(tokens) {
             let chars = token_plain_chars(tokens);
             let mut cells = super::rule_11::encode_technical(&chars)?;
             if cells.starts_with(&[GRADE1, GRADE1, GRADE1])

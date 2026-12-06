@@ -201,27 +201,6 @@ pub(super) fn encode_styled_numeric_sequence(
     Some(())
 }
 
-/// §9.3/§10.7 collision: whether the whole-word styled letters would encode to
-/// a §10.7 initial-letter contraction whose two-cell form starts with the SAME
-/// typeform prefix cell that a word indicator would emit — so `⠘⠂⠘⠺` (bold
-/// word indicator + `word` contraction) collapses to just `⠘⠺` (reader still
-/// sees a bold `word` cell, no ambiguity). Covers §10.7 words with dot-4-5 or
-/// dot-4-5-6 prefixes matched against Bold/Underline typeforms; the ⠐ prefix
-/// contractions have no matching typeform so they are excluded.
-pub(super) fn styled_word_matches_typeform_prefix_contraction(
-    chars: &[char],
-    form: super::super::token::Typeform,
-) -> bool {
-    let lower: String = chars.iter().flat_map(|c| c.to_lowercase()).collect();
-    match form {
-        super::super::token::Typeform::Bold => matches!(lower.as_str(), "word" | "whose"),
-        super::super::token::Typeform::Underline => {
-            matches!(lower.as_str(), "cannot" | "spirit" | "world" | "many")
-        }
-        _ => false,
-    }
-}
-
 pub(super) fn continues_uppercase_word_across_typeform(tokens: &[EnglishToken], i: usize) -> bool {
     i.checked_sub(1).is_some_and(|p| {
         matches!(

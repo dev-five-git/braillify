@@ -1559,9 +1559,6 @@ mod tests {
         engine.register(Box::new(
             crate::rules::token_rules::middle_dot_spacing::MiddleDotSpacingRule,
         ));
-        engine.register(Box::new(
-            crate::rules::token_rules::spacing::AsteriskSpacingRule,
-        ));
         engine
     }
 

@@ -231,25 +231,76 @@ pub struct FormattingSpan {
     pub kind: FormattingKind,
 }
 
+impl FormattingSpan {
+    /// The span must be a non-empty range of `text` on UTF-8 boundaries.
+    fn check(&self, text: &str) -> Result<(), String> {
+        let (start, end) = (self.range.start, self.range.end);
+        if start >= end {
+            return Err(format!("Invalid formatting span range: {start}..{end}"));
+        }
+        if end > text.len() {
+            return Err(format!(
+                "Formatting span out of bounds: {start}..{end} (len={})",
+                text.len()
+            ));
+        }
+        if !text.is_char_boundary(start) || !text.is_char_boundary(end) {
+            return Err(format!(
+                "Formatting span must align to UTF-8 boundaries: {start}..{end}"
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// 글자체. 한글이 든 글은 한국 점자 제56항의 구간 표지로, 한글이 없는 글은 통일영어점자
+/// §9 의 글자체 표지(낱말·기호·구간 표지는 §9.2~9.4 에 따라 엔진이 고른다)로 적는다.
+/// Markdown 입력 표기(`*기울임*`, `**굵게**`, `[글]{.underline}`, `{.script}`,
+/// `{.tn1}`·`{.tn2}`)와 같은 점자를 낸다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FormattingKind {
-    /// 드러냄표/밑줄 — wraps in ⠠⠤ ... ⠤⠄ (제56항)
+    /// 드러냄표/밑줄 — wraps in ⠠⠤ ... ⠤⠄ (제56항). 영어 글에서는 밑줄 ⠸ (UEB §9).
     Emphasis,
-    /// 굵은 글자 — wraps in ⠰⠤ ... ⠤⠆ (제56항)
+    /// 굵은 글자 — wraps in ⠰⠤ ... ⠤⠆ (제56항). 영어 글에서는 굵은 글자 ⠘ (UEB §9).
     Bold,
-    /// 제1점역자 정의 글자체 — wraps in ⠐⠤ ... ⠤⠂ (제56항 [붙임])
+    /// 제1점역자 정의 글자체 — wraps in ⠐⠤ ... ⠤⠂ (제56항 [붙임]). 영어 글에서는 제1점역자
+    /// 정의 글자체 ⠈⠼ (UEB §9.5).
     Custom1,
-    /// 제2점역자 정의 글자체 — wraps in ⠈⠤ ... ⠤⠁ (제56항 [붙임])
+    /// 제2점역자 정의 글자체 — wraps in ⠈⠤ ... ⠤⠁ (제56항 [붙임]). 영어 글에서는 제2점역자
+    /// 정의 글자체 ⠘⠼ (UEB §9.5).
     Custom2,
+    /// 기울인 글자 — 영어 글에서 ⠨ (UEB §9). 한국 점자에는 기울임 표지가 없으므로 한글이 든
+    /// 글에서는 적지 않는다(Markdown 의 `*글*` 이 한글 글에서 짝을 짓지 않는 것과 같다).
+    Italic,
+    /// 밑줄 — 영어 글에서 ⠸ (UEB §9), 한글이 든 글에서는 [`Self::Emphasis`] 와 같은
+    /// ⠠⠤ ... ⠤⠄ (제56항: 드러냄표와 밑줄은 같은 표지).
+    Underline,
+    /// 필기체 — 영어 글에서 ⠈ (UEB §9). 한국 점자에는 필기체 표지가 없으므로 한글이 든
+    /// 글에서는 적지 않는다.
+    Script,
 }
 
 impl FormattingKind {
+    /// 한국 점자 제56항에서 이 글자체를 적는 종류. 제56항에 없는 글자체는 `None`.
+    fn korean(self) -> Option<Self> {
+        match self {
+            Self::Underline => Some(Self::Emphasis),
+            Self::Italic | Self::Script => None,
+            kind => Some(kind),
+        }
+    }
+
+    /// 제56항 구간 표지. [`encode_with_formatting`] 은 한글 글의 글자체를 먼저
+    /// [`Self::korean`] 으로 바꾸므로 기울임·필기체는 여기까지 오지 않는다.
     pub(crate) fn markers(self) -> ([u8; 2], [u8; 2]) {
         match self {
-            Self::Emphasis => ([32, 36], [36, 4]),
+            Self::Emphasis | Self::Underline => ([32, 36], [36, 4]),
             Self::Bold => ([48, 36], [36, 6]),
             Self::Custom1 => ([16, 36], [36, 2]),
             Self::Custom2 => ([8, 36], [36, 1]),
+            Self::Italic | Self::Script => {
+                unreachable!("제56항에 없는 글자체는 encode_with_formatting 이 걸러 낸다")
+            }
         }
     }
 }
@@ -1721,7 +1772,35 @@ fn mark_trace_path(trace: &mut Option<&mut Trace>, path: TracePath) {
 }
 
 /// Encode text with explicit formatting spans.
+///
+/// 한글이 든 글은 제56항의 구간 표지로 감싼다. 한글이 없는 글은 통일영어점자 §9 의
+/// 글자체로 적는다 — 글자마다 Markdown 입력 표기와 같은 글자체 표지를 붙여 점역하므로
+/// `encode("**word**")` 와 `word` 에 [`FormattingKind::Bold`] 를 준 결과가 같다. 이때
+/// `text` 는 글자 그대로 읽는다(`*`·`_` 를 강조 표기로 풀지 않는다).
 pub fn encode_with_formatting(text: &str, spans: &[FormattingSpan]) -> Result<Vec<u8>, String> {
+    if spans.is_empty() {
+        return encode(text);
+    }
+
+    for span in spans {
+        span.check(text)?;
+    }
+    // 바깥 범위를 먼저 열어 두면 안쪽 `encode` 는 글을 다시 Markdown 으로 읽지 않는다.
+    let _literal = markup::Scope::enter();
+
+    if !text.chars().any(utils::is_korean_char) {
+        return encode(&markup::english_typeforms(text, spans));
+    }
+
+    let spans: Vec<FormattingSpan> = spans
+        .iter()
+        .filter_map(|span| {
+            span.kind.korean().map(|kind| FormattingSpan {
+                range: span.range.clone(),
+                kind,
+            })
+        })
+        .collect();
     if spans.is_empty() {
         return encode(text);
     }
@@ -1733,7 +1812,7 @@ pub fn encode_with_formatting(text: &str, spans: &[FormattingSpan]) -> Result<Ve
 
     with_encoder(english_indicator, |encoder| {
         let mut result = Vec::new();
-        encoder.encode_with_formatting(text, spans, &mut result)?;
+        encoder.encode_with_formatting(text, &spans, &mut result)?;
         Ok(result)
     })
 }
@@ -2481,6 +2560,147 @@ mod test {
         }];
         let err = encode_with_formatting(text, &spans);
         assert!(err.is_err());
+    }
+
+    /// 한글 없는 글의 글자체 구간은 통일영어점자 §9 의 표지로 적는다. 낱말·기호·구간
+    /// 표지는 §9.2~9.4 대로 고른다. 기대값은 UEB 2024 의 예다(쪽은 인쇄 쪽 번호).
+    #[rstest::rstest]
+    // §9.3.2 (p.105) — 굵은 낱말 표지 + 낱말 약자 `was`.
+    #[case::bold_word("She was right.", &[(4, 7)], FormattingKind::Bold, "⠠⠩⠑⠀⠘⠂⠴⠀⠐⠗⠲")]
+    // §9.3.2 (p.104)
+    #[case::underline_word(
+        "Who is for the people?",
+        &[(7, 10)],
+        FormattingKind::Underline,
+        "⠠⠱⠕⠀⠊⠎⠀⠸⠂⠿⠀⠮⠀⠏⠦"
+    )]
+    // 드러냄표/밑줄(제56항)은 영어 글에서 밑줄이다.
+    #[case::emphasis_is_underline(
+        "Who is for the people?",
+        &[(7, 10)],
+        FormattingKind::Emphasis,
+        "⠠⠱⠕⠀⠊⠎⠀⠸⠂⠿⠀⠮⠀⠏⠦"
+    )]
+    // §9.2.1 (p.104) — 글자 하나에는 기호 표지.
+    #[case::italic_letters("change y to i", &[(7, 8), (12, 13)], FormattingKind::Italic, "⠡⠁⠝⠛⠑⠀⠨⠆⠰⠽⠀⠞⠕⠀⠨⠆⠊")]
+    // §9.3.2 (p.105) — 필기체 낱말 표지는 수 공백(⠐)을 건너 이어진다.
+    #[case::script_number(
+        "on the paper was written 555 1982",
+        &[(25, 33)],
+        FormattingKind::Script,
+        "⠕⠝⠀⠮⠀⠏⠁⠏⠻⠀⠴⠀⠺⠗⠊⠞⠞⠢⠀⠈⠂⠼⠑⠑⠑⠐⠁⠊⠓⠃"
+    )]
+    // §9.4.4 (p.106) — 세 낱말 이상은 구간 표지와 종료 표지.
+    #[case::bold_passage(
+        "Click the Up One Level button.",
+        &[(10, 22)],
+        FormattingKind::Bold,
+        "⠠⠉⠇⠊⠉⠅⠀⠮⠀⠘⠶⠠⠥⠏⠀⠠⠐⠕⠀⠠⠇⠑⠧⠑⠇⠘⠄⠀⠃⠥⠞⠞⠕⠝⠲"
+    )]
+    // §9.4.4 (p.106)
+    #[case::script_passage(
+        "Today's lunchbox note says You can do it!",
+        &[(27, 41)],
+        FormattingKind::Script,
+        "⠠⠞⠙⠄⠎⠀⠇⠥⠝⠡⠃⠕⠭⠀⠝⠕⠞⠑⠀⠎⠁⠽⠎⠀⠈⠶⠠⠽⠀⠉⠀⠙⠀⠭⠖⠈⠄"
+    )]
+    fn encode_with_formatting_writes_english_typeforms(
+        #[case] text: &str,
+        #[case] ranges: &[(usize, usize)],
+        #[case] kind: FormattingKind,
+        #[case] expected: &str,
+    ) {
+        let spans: Vec<FormattingSpan> = ranges
+            .iter()
+            .map(|&(start, end)| FormattingSpan {
+                range: start..end,
+                kind,
+            })
+            .collect();
+        assert_eq!(
+            encode_to_unicode_with_formatting(text, &spans).unwrap(),
+            expected
+        );
+    }
+
+    /// 글자체 구간과 Markdown 입력 표기는 같은 점자를 낸다.
+    #[rstest::rstest]
+    #[case::bold("word", FormattingKind::Bold, "**word**")]
+    #[case::italic("word", FormattingKind::Italic, "*word*")]
+    #[case::underline("word", FormattingKind::Underline, "[word]{.underline}")]
+    #[case::script("word", FormattingKind::Script, "[word]{.script}")]
+    #[case::transcriber("word", FormattingKind::Custom1, "[word]{.tn1}")]
+    #[case::passage("a b c d", FormattingKind::Italic, "*a b c d*")]
+    fn formatting_spans_match_markdown(
+        #[case] text: &str,
+        #[case] kind: FormattingKind,
+        #[case] markdown: &str,
+    ) {
+        let spans = [FormattingSpan {
+            range: 0..text.len(),
+            kind,
+        }];
+        assert_eq!(
+            encode_with_formatting(text, &spans).unwrap(),
+            encode(markdown).unwrap()
+        );
+    }
+
+    /// 글자체 구간을 준 글은 Markdown 으로 읽지 않는다 — 별표는 글자다.
+    #[test]
+    fn encode_with_formatting_reads_english_text_literally() {
+        let spans = [FormattingSpan {
+            range: 0..1,
+            kind: FormattingKind::Bold,
+        }];
+        assert_eq!(
+            encode_with_formatting("a *b*", &spans).unwrap(),
+            encode(r"**a** \*b\*").unwrap()
+        );
+    }
+
+    /// 한글 글은 제56항 표지를 그대로 적는다. 밑줄은 드러냄표와 같은 표지이고, 제56항에
+    /// 없는 기울임·필기체는 적지 않는다.
+    #[rstest::rstest]
+    #[case::underline(FormattingKind::Underline, "⠠⠤⠣⠉⠟⠤⠄")]
+    #[case::emphasis(FormattingKind::Emphasis, "⠠⠤⠣⠉⠟⠤⠄")]
+    fn encode_with_formatting_keeps_korean_markers(
+        #[case] kind: FormattingKind,
+        #[case] wrapped: &str,
+    ) {
+        let text = "다음 보기에서 명사가 아닌 것은?";
+        let spans = [FormattingSpan {
+            range: find_nth_range(text, "아닌", 0),
+            kind,
+        }];
+        let unicode = encode_to_unicode_with_formatting(text, &spans).unwrap();
+        assert!(unicode.contains(wrapped), "{unicode}");
+    }
+
+    #[rstest::rstest]
+    fn encode_with_formatting_skips_korean_less_typeforms(
+        #[values(FormattingKind::Italic, FormattingKind::Script)] kind: FormattingKind,
+    ) {
+        let text = "다음 보기에서 명사가 아닌 것은?";
+        let spans = [FormattingSpan {
+            range: find_nth_range(text, "아닌", 0),
+            kind,
+        }];
+        assert_eq!(
+            encode_with_formatting(text, &spans).unwrap(),
+            encode(text).unwrap()
+        );
+    }
+
+    /// UEB §9.3.2: 낱말 표지는 낱말 약자가 같은 글자체 앞 칸(⠘·⠸)으로 시작해도 적는다
+    /// (`She 𝐰𝐚𝐬 right.` → ⠘⠂⠴).
+    #[rstest::rstest]
+    #[case::bold_word("**word**", "⠘⠂⠘⠺")]
+    #[case::bold_whose("**whose**", "⠘⠂⠘⠱")]
+    #[case::underlined_world("[world]{.underline}", "⠸⠂⠸⠺")]
+    #[case::underlined_many("[many]{.underline}", "⠸⠂⠸⠍")]
+    fn word_indicator_precedes_a_prefixed_wordsign(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(encode_to_unicode(input).unwrap(), expected);
     }
 
     #[derive(serde::Deserialize, Default)]
@@ -3475,6 +3695,7 @@ mod coverage_targeted_tests {
     #[case::bold(FormattingKind::Bold, [48, 36], [36, 6])]
     #[case::custom1(FormattingKind::Custom1, [16, 36], [36, 2])]
     #[case::custom2(FormattingKind::Custom2, [8, 36], [36, 1])]
+    #[case::underline(FormattingKind::Underline, [32, 36], [36, 4])]
     fn formatting_kind_markers_all_variants(
         #[case] kind: FormattingKind,
         #[case] start: [u8; 2],

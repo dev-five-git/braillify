@@ -578,14 +578,10 @@ macro_rules! encode_styled_arm {
                             // stays under a single indicator (§9.5); a terminator
                             // closes it if the word continues plain (`𝐭𝐞𝐱𝐭book`,
                             // `a̲n̲d̲/or`).
-                            // §9.3/§10.7 collision skip: `𝐰𝐨𝐫𝐝` alone would emit
-                            // `⠘⠂⠘⠺` (bold word indicator + `word` contraction);
-                            // the redundant leading `⠘⠂` is dropped so the reader
-                            // sees the single bold `⠘⠺` cell pair.
-                            let skip_word_indicator = span_end == j
-                                && styled_word_matches_typeform_prefix_contraction(&chars, *$form);
+                            // §9.3.2: the word indicator stays even when the word's
+                            // contraction begins with the typeform's prefix cell
+                            // (`𝐰𝐚𝐬` → ⠘⠂⠴, so `𝐰𝐨𝐫𝐝` → ⠘⠂⠘⠺).
                             let styled_tail_after_plain_word = span_end == j
-                                && !skip_word_indicator
                                 && chars.iter().all(|c| c.is_ascii_lowercase())
                                 && matches!($i.checked_sub(1).and_then(|p| $tokens.get(p)), Some(EnglishToken::Word(_)));
                             let styled_ing_after_n = styled_tail_after_plain_word
@@ -629,7 +625,7 @@ macro_rules! encode_styled_arm {
                                 && !word_continues_after($tokens, run_end);
                             if use_symbol_indicator {
                                 $out.extend(super::rule_9::symbol_indicator(*$form));
-                            } else if !skip_word_indicator {
+                            } else {
                                 $out.extend(super::rule_9::word_indicator(*$form));
                             }
                             $out.extend(styled_buf);

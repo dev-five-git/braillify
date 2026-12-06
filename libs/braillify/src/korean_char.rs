@@ -97,9 +97,7 @@ fn encode_syllable<S: SpanSink>(korean: &KoreanChar, spans: &mut S) -> Result<Ve
     let vowel = JamoRule::for_vowel(korean.jung);
     if let Some(jong) = korean.jong {
         let (jong0, jong1) = split_korean_jauem(jong)?;
-        if let Ok(code) =
-            shortcut(build_char('ㅇ', korean.jung, Some(jong0)))
-        {
+        if let Ok(code) = shortcut(build_char('ㅇ', korean.jung, Some(jong0))) {
             // 초성 자체를 결합
             if cho0 != 'ㅇ' {
                 let start = result.len();
@@ -110,16 +108,12 @@ fn encode_syllable<S: SpanSink>(korean: &KoreanChar, spans: &mut S) -> Result<Ve
             result.extend(code);
             spans.report(vowel, start, result.len());
             extend_compound_jongseong(jong1, &mut result, spans)?;
-        } else if let Ok(code) =
-            shortcut(build_char(cho0, korean.jung, Some(jong0)))
-        {
+        } else if let Ok(code) = shortcut(build_char(cho0, korean.jung, Some(jong0))) {
             let start = result.len();
             result.extend(code);
             spans.report(JamoRule::Shortcut, start, result.len());
             extend_compound_jongseong(jong1, &mut result, spans)?;
-        } else if let Ok(code) =
-            shortcut(build_char(cho0, korean.jung, None))
-        {
+        } else if let Ok(code) = shortcut(build_char(cho0, korean.jung, None)) {
             let start = result.len();
             result.extend(code);
             spans.report(JamoRule::Shortcut, start, result.len());
@@ -142,9 +136,7 @@ fn encode_syllable<S: SpanSink>(korean: &KoreanChar, spans: &mut S) -> Result<Ve
             result.extend(encode_jongseong(jong)?);
             spans.report(JamoRule::Jongseong, start, result.len());
         }
-    } else if let Ok(code) =
-        shortcut(build_char(cho0, korean.jung, None))
-    {
+    } else if let Ok(code) = shortcut(build_char(cho0, korean.jung, None)) {
         let start = result.len();
         result.extend(code);
         spans.report(JamoRule::Shortcut, start, result.len());

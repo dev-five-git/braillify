@@ -114,14 +114,15 @@ mod tests {
     }
 
     /// 제14항(PDF 15–16쪽, 인쇄 9–10쪽)은 모음 앞에서 약자를 쓰지 않는 규정이라
-    /// 이미 약자 없는 꼴이고, [붙임] '팠'도 'ㅏ'를 적는다. 두 선택이 같다.
+    /// '나이·하얀'은 두 선택이 같다. [붙임] '팠'은 어느 쪽이든 'ㅏ'를 적고, 뒤의
+    /// '다'만 약자 ⠊ 와 풀어 쓴 ⠊⠣ 로 갈린다.
     #[rstest::rstest]
-    #[case::nai("나이", "⠉⠣⠕")]
-    #[case::hayan("하얀", "⠚⠣⠜⠒")]
-    #[case::patda("팠다", "⠙⠣⠌⠊⠣")]
-    fn rule_14_is_already_uncontracted(#[case] text: &str, #[case] expected: &str) {
-        assert_eq!(uncontracted(text), expected);
-        assert_eq!(contracted(text), expected);
+    #[case::nai("나이", "⠉⠣⠕", "⠉⠣⠕")]
+    #[case::hayan("하얀", "⠚⠣⠜⠒", "⠚⠣⠜⠒")]
+    #[case::patda("팠다", "⠙⠣⠌⠊⠣", "⠙⠣⠌⠊")]
+    fn rule_14(#[case] text: &str, #[case] off: &str, #[case] on: &str) {
+        assert_eq!(uncontracted(text), off);
+        assert_eq!(contracted(text), on);
     }
 
     /// 제15항(PDF 16–17쪽, 인쇄 10–11쪽)의 글자 약자 15개와 그 [붙임](약자가
@@ -205,18 +206,24 @@ mod tests {
         assert_eq!(contracted(text), on);
     }
 
-    /// 숫자·문장 부호·로마자는 규정대로 적는다.
-    #[test]
-    fn everything_else_follows_the_regulation() {
-        assert_eq!(uncontracted("안녕하세요."), "⠣⠒⠉⠱⠶⠚⠣⠠⠝⠬⠲");
-        assert_eq!(contracted("안녕하세요."), "⠣⠒⠉⠻⠚⠠⠝⠬⠲");
-        assert_eq!(
-            uncontracted("나는 the chat을 읽었다."),
-            contracted("나는 the chat을 읽었다.")
-                .replacen("⠉⠣⠉⠵", "⠉⠣⠉⠪⠒", 1)
-                .replacen("⠮⠀⠕", "⠪⠂⠀⠕", 1)
-                .replacen("⠕⠂⠁⠎⠌⠊⠲", "⠕⠂⠁⠎⠌⠊⠣⠲", 1)
-        );
+    /// 숫자·문장 부호·로마자는 규정대로 적는다. 영어 약자는
+    /// [`crate::EncodeOptions::english_contractions`] 가 따로 정하므로 'the'는
+    /// 그대로 ⠮ 이다.
+    #[rstest::rstest]
+    #[case::greeting("안녕하세요.", "⠣⠒⠉⠱⠶⠚⠣⠠⠝⠬⠲", "⠣⠒⠉⠻⠚⠠⠝⠬⠲")]
+    #[case::roman_passage(
+        "나는 the chat을 읽었다.",
+        "⠉⠣⠉⠪⠒⠀⠴⠮⠀⠡⠁⠞⠲⠪⠂⠀⠕⠂⠁⠎⠌⠊⠣⠲",
+        "⠉⠉⠵⠀⠴⠮⠀⠡⠁⠞⠲⠮⠀⠕⠂⠁⠎⠌⠊⠲"
+    )]
+    #[case::number("3개", "⠼⠉⠈⠗", "⠼⠉⠈⠗")]
+    fn everything_else_follows_the_regulation(
+        #[case] text: &str,
+        #[case] off: &str,
+        #[case] on: &str,
+    ) {
+        assert_eq!(uncontracted(text), off);
+        assert_eq!(contracted(text), on);
     }
 
     #[test]

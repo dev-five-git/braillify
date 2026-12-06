@@ -290,7 +290,10 @@ mod tests {
             translate_to_braille_font("pOH", science.clone(), None, None).as_deref(),
             Ok("⠴⠏⠠⠕⠠⠓")
         );
-        assert_eq!(encode("pOH", science, None, None).map(|cells| cells.len()), Ok(6));
+        assert_eq!(
+            encode("pOH", science, None, None).map(|cells| cells.len()),
+            Ok(6)
+        );
     }
 
     // UEB 2024 §2.5.1: uncontracted braille is an option the caller selects.
@@ -313,7 +316,8 @@ mod tests {
             Ok(8)
         );
         assert_eq!(
-            translate_to_unicode("the chat", Some("english".to_string()), Some(false), None).as_deref(),
+            translate_to_unicode("the chat", Some("english".to_string()), Some(false), None)
+                .as_deref(),
             Ok("⠞⠓⠑⠀⠉⠓⠁⠞")
         );
     }

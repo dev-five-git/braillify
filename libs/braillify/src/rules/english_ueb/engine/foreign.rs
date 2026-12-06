@@ -588,6 +588,15 @@ mod tests {
     use super::super::test_support::{cells, enc};
     use super::*;
 
+    /// §8.5.6 example: a print space run inside parentheses is one braille space.
+    #[test]
+    fn a_space_run_inside_parentheses_is_one_space() {
+        assert_eq!(
+            enc("(READER'S DIGEST:   August 1998)"),
+            Some(cells("⠐⠣⠠⠠⠗⠂⠙⠻⠄⠠⠎⠀⠠⠠⠙⠊⠛⠑⠌⠒⠀⠠⠁⠥⠛⠥⠌⠀⠼⠁⠊⠊⠓⠐⠜"))
+        );
+    }
+
     #[rstest::rstest]
     #[case::linked_greek_ending("ionogenic", true)]
     #[case::recorded_head_without_link("ionxyzab", false)]

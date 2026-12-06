@@ -1223,6 +1223,60 @@ mod test_support {
         assert_eq!(encoded, cells(expected));
     }
 
+    /// §4.2.4 with §8.3: a word with a modified letter keeps its capitals
+    /// indicator, one cap for a capital letter and two for a capitals word.
+    #[rstest::rstest]
+    #[case::lowercase("háček", "⠓⠘⠌⠁⠘⠬⠉⠑⠅")]
+    #[case::initial_capital("Háček", "⠠⠓⠘⠌⠁⠘⠬⠉⠑⠅")]
+    #[case::capitals_word("HÁČEK", "⠠⠠⠓⠘⠌⠁⠘⠬⠉⠑⠅")]
+    fn modified_word_keeps_its_capitals(#[case] text: &str, #[case] expected: &str) {
+        assert_eq!(enc(text), Some(cells(expected)));
+    }
+
+    /// Print line breaks that braille does not keep: a §11.6.1 step diagram and a
+    /// §15.1.2/§15.2.1 poem written linearly, with its attribution and the line
+    /// indicator ⠸ where a line ended.
+    #[rstest::rstest]
+    #[case::step_diagram("step 1\n↓\nstep 2", "⠌⠑⠏⠀⠼⠁⠀⠰⠳⠩⠀⠌⠑⠏⠀⠼⠃")]
+    #[case::attribution(
+        "hót bréath on my ánkles,\n—Ezra Pound",
+        "⠓⠘⠌⠕⠞⠀⠃⠗⠘⠌⠑⠁⠹⠀⠕⠝⠀⠍⠽⠀⠘⠌⠁⠝⠅⠇⠑⠎⠂⠀⠠⠤⠠⠑⠵⠗⠁⠀⠠⠏⠨⠙"
+    )]
+    #[case::poem_lines(
+        "The sun kept setting, setting still;\nNo hue of afternoon\nUpon the village I perceived\nFrom house to house 'twas noon",
+        "⠠⠮⠀⠎⠥⠝⠀⠅⠑⠏⠞⠀⠎⠑⠞⠞⠬⠂⠀⠎⠑⠞⠞⠬⠀⠌⠆⠸⠀⠠⠝⠕⠀⠓⠥⠑⠀⠷⠀⠁⠋⠝⠸⠀⠠⠘⠥⠀⠮⠀⠧⠊⠇⠇⠁⠛⠑⠀⠠⠊⠀⠏⠻⠉⠧⠙⠸⠀⠠⠋⠀⠓⠳⠎⠑⠀⠞⠕⠀⠓⠳⠎⠑⠀⠄⠞⠺⠁⠎⠀⠝⠕⠕⠝"
+    )]
+    fn writes_print_lines_linearly(#[case] text: &str, #[case] expected: &str) {
+        assert_eq!(enc(text), Some(cells(expected)));
+    }
+
+    /// §9.1.3: the small capitals that open a paragraph are a print convention,
+    /// read as ordinary capitals.
+    #[test]
+    fn opening_small_capitals_are_plain_capitals() {
+        let encoded = enc("CHAPTER 6\nOɴ Tᴜᴇꜱᴅᴀʏ, a meeting of portfolio managers was held ....");
+        let layouts = [
+            "⠠⠠⠡⠁⠏⠞⠻⠀⠼⠋\n⠠⠕⠝⠀⠠⠞⠥⠑⠎⠐⠙⠂⠀⠁⠀⠍⠑⠑⠞⠬⠀⠷\n⠏⠕⠗⠞⠋⠕⠇⠊⠕⠀⠍⠁⠝⠁⠛⠻⠎⠀⠴⠀⠓⠑⠇⠙⠀⠲⠲⠲⠲",
+            "⠠⠠⠡⠁⠏⠞⠻⠀⠼⠋\n⠠⠕⠝⠀⠠⠞⠥⠑⠎⠐⠙⠂⠀⠁⠀⠍⠑⠑⠞⠬⠀⠷⠀⠏⠕⠗⠞⠋⠕⠇⠊⠕⠀⠍⠁⠝⠁⠛⠻⠎⠀⠴⠀⠓⠑⠇⠙⠀⠲⠲⠲⠲",
+            "⠠⠠⠡⠁⠏⠞⠻⠀⠼⠋⠀⠠⠕⠝⠀⠠⠞⠥⠑⠎⠐⠙⠂⠀⠁⠀⠍⠑⠑⠞⠬⠀⠷⠀⠏⠕⠗⠞⠋⠕⠇⠊⠕⠀⠍⠁⠝⠁⠛⠻⠎⠀⠴⠀⠓⠑⠇⠙⠀⠲⠲⠲⠲",
+        ];
+        assert!(
+            layouts.iter().any(|layout| encoded == Some(cells(layout))),
+            "{encoded:?}"
+        );
+    }
+
+    /// Layouts the engine hands to Braille Formats §11 and UEB §16: a table with
+    /// column headings, a §16.3.2 diagonal string in a tabbed layout (a grade 1
+    /// passage), and a line inside text rows, read in line mode on one line.
+    #[rstest::rstest]
+    #[case::column_table("x    y\n───  ───\n1    22", "⠰⠭⠀⠀⠰⠽\n⠐⠒⠀⠀⠐⠒⠒\n⠼⠁⠀⠀⠼⠃⠃")]
+    #[case::diagonal_string_in_columns("x\t╲╲\ny\t╱╱", "⠐⠐⠿⠰⠰⠰\n⠭⠸⠀⠣⠣\n⠽⠸⠀⠜⠜\n⠐⠐⠿⠰⠄")]
+    #[case::line_inside_text_rows("Total ── 12\nNet 5", "⠠⠞⠕⠞⠁⠇⠀⠐⠒⠒⠀⠼⠁⠃⠀⠠⠝⠑⠞⠀⠼⠑")]
+    fn lays_out_spatial_text(#[case] text: &str, #[case] expected: &str) {
+        assert_eq!(enc(text), Some(cells(expected)));
+    }
+
     pub(super) fn enc(text: &str) -> Option<Vec<u8>> {
         super::super::try_encode(text)
     }

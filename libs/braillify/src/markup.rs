@@ -543,6 +543,18 @@ mod tests {
     #[case::korean_keeps_underscores("_가나_ 다", "_가나_ 다")]
     #[case::korean_bold_inside_stars("***굵은*** 글", "*{B굵은B}* 글")]
     #[case::korean_span("[밑줄 글]{.underline}을", "{U밑줄 글U}을")]
+    #[case::underline_span("[ab]{.underline}", "a<u>b<u>")]
+    #[case::italic_span("[x]{.italic}", "x<i>")]
+    #[case::transcriber_span("[x]{.tn1}", "x<Transcriber1>")]
+    #[case::unknown_class_is_plain("[x]{.boxed}", "x")]
+    // CommonMark: 짝이 없는 안쪽 구분자는 바깥 강조 안의 글자다.
+    #[case::unmatched_inner_delimiter("*a _b*", "a<i> _b<i>")]
+    // 한국 점자 제56항 — 점역자 글자체 1·2 의 구간 표지, 구간 끝 빈칸은 구간 밖.
+    #[case::korean_transcriber_spans(
+        "[가]{.tn1}[나]{.tn2}",
+        "\u{E004}가\u{E005}\u{E006}나\u{E007}"
+    )]
+    #[case::korean_trailing_space("[가 ]{.bold}나", "{B가B} 나")]
     // 언어는 글자체가 아니다 — 픽스처의 `context` 로 밝힌다.
     #[case::language_is_not_a_style("a [Il y a]{lang=fr} b", "a Il y a b")]
     fn lowers_markup(#[case] text: &str, #[case] expected: &str) {
@@ -557,6 +569,7 @@ mod tests {
     #[case::intraword_underscore("braille_it_better@learn.org")]
     #[case::spaced_star("a * b")]
     #[case::not_a_span("[1]과 [2]")]
+    #[case::not_an_attribute_list("[x]{y}")]
     #[case::windows_path("c:\\brailledocuments\\letters.txt")]
     #[case::latex("$a_n$와 $b_n$")]
     #[case::drawing("  /\\\n /  \\\n|    |")]

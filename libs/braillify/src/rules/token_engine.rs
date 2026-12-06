@@ -71,14 +71,12 @@ impl TokenRuleEngine {
                 for &rule_index in &phase_rules {
                     let rule = &self.rules[rule_index];
                     let id = RuleId::token(rule_index);
-                    match rule.apply(tokens, i, state)? {
+                    // Every replacement swaps the `consume` tokens at `i` for new ones.
+                    let (consume, replacement) = match rule.apply(tokens, i, state)? {
                         TokenAction::Noop => continue,
-                        TokenAction::Replace(t) => {
-                            tokens[i] = t;
-                            if let Some(origins) = origins.as_deref_mut() {
-                                origins.set(i, id);
-                            }
-                        }
+                        TokenAction::Replace(t) => (1, vec![t]),
+                        TokenAction::ReplaceMany(ts) => (1, ts),
+                        TokenAction::ReplaceRange(consume_count, ts) => (consume_count, ts),
                         #[cfg(test)]
                         TokenAction::InsertBefore(ts) => {
                             let count = ts.len();
@@ -87,34 +85,7 @@ impl TokenRuleEngine {
                             }
                             tokens.splice(i..i, ts);
                             i += count;
-                        }
-                        TokenAction::ReplaceMany(ts) => {
-                            let count = ts.len();
-                            if let Some(origins) = origins.as_deref_mut() {
-                                origins.splice(i..i + 1, id, count);
-                            }
-                            tokens.splice(i..=i, ts);
-                            if count == 0 {
-                                // Array shrank by 1: the next original token now sits at `i`.
-                                // Skip the outer `i += 1` so we re-process this slot
-                                // (otherwise the shifted token would be silently skipped,
-                                // letting e.g. ring-only word tokens leak into char encoding).
-                                continue 'outer;
-                            }
-                            i += count - 1;
-                        }
-                        TokenAction::ReplaceRange(consume_count, ts) => {
-                            // 현재 위치 i부터 consume_count개의 토큰을 통째로 ts로 교체한다.
-                            let end = (i + consume_count).min(tokens.len());
-                            let new_count = ts.len();
-                            if let Some(origins) = origins.as_deref_mut() {
-                                origins.splice(i..end, id, new_count);
-                            }
-                            tokens.splice(i..end, ts);
-                            if new_count == 0 {
-                                continue 'outer;
-                            }
-                            i += new_count - 1;
+                            break;
                         }
                         #[cfg(test)]
                         TokenAction::Remove => {
@@ -124,9 +95,23 @@ impl TokenRuleEngine {
                             }
                             continue;
                         }
+                    };
+                    let end = (i + consume).min(tokens.len());
+                    let count = replacement.len();
+                    if let Some(origins) = origins.as_deref_mut() {
+                        origins.splice(i..end, id, count);
                     }
+                    tokens.splice(i..end, replacement);
                     let tracked = origins.as_deref().map_or(tokens.len(), TokenOrigins::len);
                     debug_assert_eq!(tracked, tokens.len(), "origin table lost lockstep");
+                    if count == 0 {
+                        // The array shrank: the next original token now sits at `i`.
+                        // Skip the outer `i += 1` so we re-process this slot
+                        // (otherwise the shifted token would be silently skipped,
+                        // letting e.g. ring-only word tokens leak into char encoding).
+                        continue 'outer;
+                    }
+                    i += count - 1;
                     break;
                 }
                 i += 1;

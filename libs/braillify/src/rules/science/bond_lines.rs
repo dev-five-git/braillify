@@ -51,12 +51,14 @@ impl Stroke {
         })
     }
 
-    /// 묵자 그림에서 이 선이 다음 줄로 이어지는 칸.
+    /// 묵자 그림에서 사선이 다음 줄로 이어지는 칸. 세로선은 위 선의 끝을 그대로
+    /// 이어받으므로 [`encode`] 가 따로 잇는다.
     fn next_column(self, column: isize) -> isize {
-        match self {
-            Self::Rise => column - 1,
-            Self::Fall => column + 1,
-            Self::Vertical => column,
+        debug_assert!(self != Self::Vertical, "a vertical line continues in place");
+        if self == Self::Rise {
+            column - 1
+        } else {
+            column + 1
         }
     }
 
@@ -166,13 +168,18 @@ struct Side {
 }
 
 fn pairs(row: &[Piece]) -> Option<(Vec<Pair>, Vec<Option<Side>>)> {
-    let slashes: Vec<usize> = row
+    // 사선 묶음: (줄 안 자리, 사선, 첫 칸, 칸 수).
+    let slashes: Vec<(usize, Stroke, isize, isize)> = row
         .iter()
         .enumerate()
-        .filter(|(_, piece)| {
-            matches!(piece, Piece::Strokes { stroke, .. } if *stroke != Stroke::Vertical)
+        .filter_map(|(at, piece)| match piece {
+            Piece::Strokes {
+                stroke,
+                from,
+                count,
+            } if *stroke != Stroke::Vertical => Some((at, *stroke, *from, *count)),
+            _ => None,
         })
-        .map(|(at, _)| at)
         .collect();
     if !slashes.len().is_multiple_of(2) {
         return None;
@@ -181,20 +188,9 @@ fn pairs(row: &[Piece]) -> Option<(Vec<Pair>, Vec<Option<Side>>)> {
     let mut found = Vec::new();
     for couple in slashes.chunks(2) {
         let [
-            Piece::Strokes {
-                stroke: left,
-                from: left_from,
-                count: left_count,
-            },
-            Piece::Strokes {
-                stroke: right,
-                from: right_from,
-                count: right_count,
-            },
-        ] = [&row[couple[0]], &row[couple[1]]]
-        else {
-            return None;
-        };
+            (left_at, left, left_from, left_count),
+            (right_at, right, right_from, right_count),
+        ] = [couple[0], couple[1]];
         let top = match (left, right) {
             (Stroke::Rise, Stroke::Fall) => true,
             (Stroke::Fall, Stroke::Rise) => false,
@@ -202,17 +198,17 @@ fn pairs(row: &[Piece]) -> Option<(Vec<Pair>, Vec<Option<Side>>)> {
         };
         let left_inner = left_from + left_count - 1;
         let right_outer = right_from + right_count - 1;
-        sides[couple[0]] = Some(Side {
-            outer: *left_from,
+        sides[left_at] = Some(Side {
+            outer: left_from,
             inward: 1,
         });
-        sides[couple[1]] = Some(Side {
+        sides[right_at] = Some(Side {
             outer: right_outer,
             inward: -1,
         });
         found.push(Pair {
             top,
-            inner: (left_inner, *right_from),
+            inner: (left_inner, right_from),
         });
     }
     Some((found, sides))
@@ -572,6 +568,13 @@ mod tests {
     #[case::no_slope("|\n|")]
     #[case::unpaired_slope("/\n/")]
     #[case::other_mark(" /\\\n/ ? \\")]
+    #[case::not_an_element("  R\n /\\\n/  \\")]
+    #[case::parallel_slopes("/ /\n/ /")]
+    #[case::vertical_under_no_line(" /\\\n/  \\\n       |")]
+    #[case::line_between_one_end(" /\\\n/  \\\n─")]
+    #[case::atoms_run_into_the_line("  /\\\n /  \\\nHOH──C")]
+    #[case::atom_against_a_vertical(" /\\\n/  \\\nH|  |")]
+    #[case::two_atoms_on_one_side("  /\\\n /  \\\nH────C O")]
     fn leaves_other_text_alone(#[case] text: &str) {
         assert_eq!(braille(text), None);
     }

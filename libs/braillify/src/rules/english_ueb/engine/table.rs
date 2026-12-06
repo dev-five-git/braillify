@@ -35,6 +35,22 @@ enum Row {
     Rule(Vec<Segment>),
 }
 
+impl Row {
+    fn as_text(&self) -> Option<&[Field]> {
+        match self {
+            Row::Text(fields) => Some(fields),
+            Row::Rule(_) => None,
+        }
+    }
+
+    fn as_rule(&self) -> Option<&[Segment]> {
+        match self {
+            Row::Rule(segments) => Some(segments),
+            Row::Text(_) => None,
+        }
+    }
+}
+
 fn is_rule_char(c: char) -> bool {
     c == '─'
 }
@@ -107,26 +123,23 @@ pub(super) fn encode_table(text: &str) -> Option<Vec<u8>> {
         .split('\n')
         .map(|row| classify(&row.trim_end().chars().collect::<Vec<_>>()))
         .collect::<Option<_>>()?;
-    let last_rule = rows.iter().rposition(|row| matches!(row, Row::Rule(_)))?;
+    let last_rule = rows.iter().rposition(|row| row.as_rule().is_some())?;
     // Heading rows alternate with their separators: every separator follows a
     // heading row, and the table opens with a heading.
-    if !matches!(rows.first(), Some(Row::Text(_)))
+    if rows.first().and_then(Row::as_text).is_none()
         || rows
             .windows(2)
             .any(|pair| matches!((&pair[0], &pair[1]), (Row::Rule(_), Row::Rule(_))))
     {
         return None;
     }
-    let Row::Rule(leaves) = &rows[last_rule] else {
-        return None;
-    };
-    let leaves = leaves.clone();
+    let leaves = rows[last_rule].as_rule()?.to_vec();
     let data = &rows[last_rule + 1..];
     if leaves.len() < 2
         || data.is_empty()
         || data
             .iter()
-            .any(|row| !matches!(row, Row::Text(f) if f.len() >= 2))
+            .any(|row| row.as_text().is_none_or(|fields| fields.len() < 2))
     {
         return None;
     }
@@ -136,13 +149,9 @@ pub(super) fn encode_table(text: &str) -> Option<Vec<u8>> {
     let encode = |field: &Field| super::super::encode_forced(&field.text);
     let mut widths = vec![0usize; leaves.len() + 1];
     let heading_rows = &rows[..last_rule];
-    let leaf_heading = heading_rows
-        .last()
-        .filter(|row| matches!(row, Row::Text(_)));
-    for row in data.iter().chain(leaf_heading) {
-        let Row::Text(row_fields) = row else {
-            continue;
-        };
+    // Data rows are all text rows, and so is the row the last separator closes.
+    let leaf_heading = heading_rows.last().and_then(Row::as_text);
+    for row_fields in data.iter().filter_map(Row::as_text).chain(leaf_heading) {
         for field in row_fields {
             let column = leaf_of(field.at);
             widths[column] = widths[column].max(encode(field)?.len());
@@ -218,9 +227,7 @@ pub(super) fn encode_table(text: &str) -> Option<Vec<u8>> {
                 for field in row_fields {
                     let start = match groups_below {
                         Some(rule) => {
-                            let Row::Rule(upper) = &rows[rule] else {
-                                return None;
-                            };
+                            let upper = rows[rule].as_rule()?;
                             let ordinal = rows[..rule]
                                 .iter()
                                 .filter(|row| matches!(row, Row::Rule(_)))
@@ -287,6 +294,18 @@ mod tests {
         "          1         2\n        ──────    ─────\n        x   y     x   y\n        ──  ──    ──  ──\nmode    7   12    5   7\nmedian  9   11    6   7\nmean    10  10    6   8",
         "⠀⠀⠀⠀⠀⠀⠀⠼⠁⠀⠀⠀⠀⠀⠀⠀⠀⠼⠃\n⠀⠀⠀⠀⠀⠀⠀⠐⠒⠒⠒⠒⠒⠒⠒⠀⠀⠐⠒⠒⠒⠒⠒\n⠀⠀⠀⠀⠀⠀⠀⠰⠭⠀⠀⠀⠰⠽⠀⠀⠀⠰⠭⠀⠀⠰⠽\n⠀⠀⠀⠀⠀⠀⠀⠐⠒⠒⠀⠀⠐⠒⠒⠀⠀⠐⠒⠀⠀⠐⠒\n⠍⠕⠙⠑⠀⠀⠀⠼⠛⠀⠀⠀⠼⠁⠃⠀⠀⠼⠑⠀⠀⠼⠛\n⠍⠫⠊⠁⠝⠀⠀⠼⠊⠀⠀⠀⠼⠁⠁⠀⠀⠼⠋⠀⠀⠼⠛\n⠍⠂⠝⠀⠀⠀⠀⠼⠁⠚⠀⠀⠼⠁⠚⠀⠀⠼⠋⠀⠀⠼⠓"
     )]
+    #[case::group_heading_wider_than_its_columns(
+        "pressure
+────────
+x    y
+───  ───
+1    2",
+        "⠏⠗⠑⠎⠎⠥⠗⠑
+⠐⠒⠒⠒⠒⠒⠒⠒
+⠰⠭⠀⠀⠰⠽
+⠐⠒⠀⠀⠐⠒⠒⠒
+⠼⠁⠀⠀⠼⠃"
+    )]
     #[case::no_row_headings("x    y\n───  ───\n1    22", "⠰⠭⠀⠀⠰⠽\n⠐⠒⠀⠀⠐⠒⠒\n⠼⠁⠀⠀⠼⠃⠃")]
     fn lays_out_tables(#[case] text: &str, #[case] expected: &str) {
         assert_eq!(shown(&encode_table(text).unwrap()), expected);
@@ -298,6 +317,22 @@ mod tests {
         "Income       865.73\nExpenditure  700.41\n             ──────\nBalance      165.32"
     )]
     #[case::no_data_rows("a    b\n───  ───")]
+    #[case::opens_with_a_separator(
+        "───  ───
+x    y
+1    2"
+    )]
+    #[case::adjacent_separators(
+        "x    y
+───  ───
+───  ───
+1    2"
+    )]
+    #[case::two_entries_in_one_column(
+        "x    y
+───  ───
+1    2  3"
+    )]
     #[case::drawing("┌──┐\n│  │\n└──┘")]
     fn leaves_other_text(#[case] text: &str) {
         assert!(encode_table(text).is_none());

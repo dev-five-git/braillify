@@ -205,6 +205,9 @@ mod tests {
     #[case::a_tilde('ã', "⠘⠻⠁")]
     #[case::o_stroke('ø', "⠈⠡⠕")]
     #[case::l_stroke('ł', "⠈⠡⠇")]
+    #[case::o_acute('ó', "⠘⠌⠕")]
+    #[case::y_macron('ȳ', "⠈⠤⠽")]
+    #[case::o_breve('ŏ', "⠈⠬⠕")]
     // Uppercase accented letters carry the §8 capital indicator ⠠ before the accent.
     #[case::e_acute_upper('É', "⠠⠘⠌⠑")]
     #[case::o_diaeresis_upper('Ö', "⠠⠘⠒⠕")]

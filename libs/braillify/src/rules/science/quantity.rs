@@ -172,13 +172,10 @@ pub(crate) fn encode(
             .filter(|(pieces, end)| {
                 is_evident_unit(pieces) && chars.get(*end).is_none_or(|c| is_operator(*c))
             });
-        match run {
-            Some((pieces, end)) => {
-                runs.push((at, end, pieces));
-                at = end + 1;
-            }
-            None => at += 1,
-        }
+        at = run.map_or(at + 1, |(pieces, end)| {
+            runs.push((at, end, pieces));
+            end + 1
+        });
     }
     let mut math = Vec::new();
     let mut from = 0;

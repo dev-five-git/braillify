@@ -50,10 +50,6 @@ fn arrow(c: char) -> Option<Vec<u8>> {
     rule_16::line_arrow(c).or_else(|| rule_16::spatial_symbol(c).filter(|cells| cells.len() == 2))
 }
 
-fn is_drawing_char(c: char) -> bool {
-    is_horizontal(c) || diagonal(c).is_some() || vertical(c).is_some() || arrow(c).is_some()
-}
-
 /// A letter standing alone needs the grade 1 indicator unless it is one of the
 /// letters that are words in themselves (§5.7.1).
 fn lone_letter_needs_grade1(c: char) -> bool {
@@ -188,12 +184,14 @@ pub(super) fn encode_drawing(text: &str) -> Option<Vec<u8>> {
         .split('\n')
         .map(|row| row.trim_end().chars().collect())
         .collect();
-    let all = || rows.iter().flatten().copied();
-    let has_line =
-        all().any(|c| is_horizontal(c) || vertical(c).is_some() || diagonal(c).is_some());
-    if !has_line || !all().all(|c| c == ' ' || is_drawing_char(c) || c.is_ascii_alphabetic()) {
+    let has_line = rows
+        .iter()
+        .flatten()
+        .any(|c| is_horizontal(*c) || vertical(*c).is_some() || diagonal(*c).is_some());
+    if !has_line {
         return None;
     }
+    // A row with anything but spaces, line characters and letters is not a drawing.
     let plain: Vec<Row> = rows
         .iter()
         .map(|row| encode_row(row, false))
@@ -261,6 +259,46 @@ mod tests {
     #[case::double_diagonal_is_a_variant("╲  ⫽\n ╲⫽", "⠣⠀⠀⠠⠜\n⠀⠣⠠⠜")]
     #[case::word_label_is_contracted("│ water │\n│       │", "⠸⠀⠺⠁⠞⠻⠀⠸\n⠸⠀⠀⠀⠀⠀⠀⠀⠸")]
     #[case::one_lone_letter_takes_the_indicator("x │\n──┼", "⠰⠭⠀⠸\n⠐⠒⠺")]
+    #[case::forward_and_variant_diagonals(
+        "⑊
+ ╱",
+        "⠠⠣
+⠀⠜"
+    )]
+    #[case::dotted_vertical(
+        "┊
+──
+┊",
+        "⠘
+⠐⠒⠒
+⠘"
+    )]
+    #[case::double_line_on_its_own(
+        "│
+══
+│",
+        "⠸
+⠐⠒⠶⠶
+⠸"
+    )]
+    #[case::text_straight_after_the_line(
+        "│
+──x
+│",
+        "⠸
+⠐⠒⠒⠄⠭
+⠸"
+    )]
+    #[case::passage_spells_words(
+        "x │ x
+──┼──
+x │ ab",
+        "⠐⠐⠿⠰⠰⠰
+⠭⠀⠸⠀⠭
+⠐⠒⠺⠒⠒
+⠭⠀⠸⠀⠁⠃
+⠐⠐⠿⠰⠄"
+    )]
     #[case::three_lone_letters_make_a_passage(
         "x │ x\n──┼──\nx │",
         "⠐⠐⠿⠰⠰⠰\n⠭⠀⠸⠀⠭\n⠐⠒⠺⠒⠒\n⠭⠀⠸\n⠐⠐⠿⠰⠄"

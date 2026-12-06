@@ -285,10 +285,8 @@ impl ContractionRule for InitialContractionPronunciationRule {
             let Some(klen) = super::contraction::key_at(word, pos, key) else {
                 continue;
             };
+            // No key is a prefix of another, so at most one key matches at `pos`.
             let end = pos + klen;
-            if best.is_some_and(|(bl, _)| klen <= bl) {
-                continue;
-            }
             let full: &str = full_word.get_or_init(|| word.iter().collect());
             if *key == "where"
                 && (word.get(end) == Some(&'\'')
@@ -429,6 +427,20 @@ fn contains_contiguous(haystack: &[Phoneme], needle: &[Phoneme]) -> bool {
 mod tests {
     use super::super::pronunciation::cmudict::CmuDictProvider;
     use super::*;
+
+    /// `try_match` keeps the one key that matches at a position; that is only
+    /// sound while no key starts another.
+    #[test]
+    fn no_key_is_a_prefix_of_another() {
+        for key in PRON_CONTRACTIONS.keys() {
+            for other in PRON_CONTRACTIONS.keys() {
+                assert!(
+                    key == other || !other.starts_with(key),
+                    "{key} starts {other}"
+                );
+            }
+        }
+    }
 
     fn rule() -> InitialContractionPronunciationRule {
         InitialContractionPronunciationRule::new(Box::new(CmuDictProvider::new()))

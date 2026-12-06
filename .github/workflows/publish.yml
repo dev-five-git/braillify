@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-  pull_request_target:
+  pull_request:
     branches:
       - main
 permissions: write-all
@@ -27,15 +27,9 @@ jobs:
           - windows-latest
           - macos-latest
     steps:
-      # pull_request_target는 보안상 기본적으로 base branch(main)를 체크아웃한다.
-      # PR 코드의 커버리지를 측정하려면 PR head를 명시적으로 지정해야 한다.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          # actions/checkout v7 은 pull_request_target 에서 fork PR 코드 체크아웃을
-          # 기본 차단한다. 이 opt-in 이 없으면 fork PR 의 모든 job 이 checkout 에서 실패한다.
-          # 지우면 CI 가 다시 깨진다. https://gh.io/securely-using-pull_request_target
-          allow-unsafe-pr-checkout: true
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
@@ -127,24 +121,19 @@ jobs:
             rid: linux-x64
             lib_name: libbraillify_native.so
           # macOS arm64 (native)
-          - runner: macos-14
+          - runner: macos-15
             target: aarch64-apple-darwin
             rid: osx-arm64
             lib_name: libbraillify_native.dylib
-          # macOS x64 (x64 SDK on macos-14)
-          - runner: macos-14
+          # macOS x64 (x64 SDK on macos-15)
+          - runner: macos-15
             target: x86_64-apple-darwin
             rid: osx-x64
             lib_name: libbraillify_native.dylib
     steps:
-      # pull_request_target에서도 PR 코드를 체크아웃해 테스트한다.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          # actions/checkout v7 은 pull_request_target 에서 fork PR 코드 체크아웃을
-          # 기본 차단한다. 이 opt-in 이 없으면 fork PR 의 모든 job 이 checkout 에서 실패한다.
-          # 지우면 CI 가 다시 깨진다. https://gh.io/securely-using-pull_request_target
-          allow-unsafe-pr-checkout: true
 
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2
@@ -219,14 +208,9 @@ jobs:
           - windows-latest
           - macos-latest
     steps:
-      # pull_request_target에서도 PR 코드를 체크아웃해 테스트한다.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          # actions/checkout v7 은 pull_request_target 에서 fork PR 코드 체크아웃을
-          # 기본 차단한다. 이 opt-in 이 없으면 fork PR 의 모든 job 이 checkout 에서 실패한다.
-          # 지우면 CI 가 다시 깨진다. https://gh.io/securely-using-pull_request_target
-          allow-unsafe-pr-checkout: true
 
       # Ruby 플랫폼(Windows ucrt 등)에 맞는 Rust 타겟/bindgen 환경까지 구성하는
       # rb-sys 공식 셋업 액션.
@@ -270,11 +254,9 @@ jobs:
           - runner: windows-2022
             native-target: windows-x86_64
     steps:
-      # pull_request_target에서도 PR 코드를 체크아웃해 실제 JVM 바인딩을 테스트한다.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          allow-unsafe-pr-checkout: true
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v6
       - name: Set up JDK 17
@@ -289,7 +271,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: ${{ github.event_name == 'pull_request_target' }}
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: Test JVM binding
         run: ./gradlew test --no-daemon
         working-directory: packages/jvm
@@ -360,9 +342,6 @@ jobs:
           # changepacks 는 base branch 와 견주어 바뀐 manifest 를 찾으므로 전체
           # 이력이 필요하다. 기본 shallow checkout 이면 그 비교가 실패한다.
           fetch-depth: 0
-          # actions/checkout v7 은 pull_request_target 에서 fork PR 코드 체크아웃을
-          # 기본 차단한다. 이 opt-in 이 없으면 fork PR 의 모든 job 이 checkout 에서 실패한다.
-          allow-unsafe-pr-checkout: true
       # changepacks 는 base branch 를 refs/heads/<name> 에서 찾는데, checkout 은 SHA 를
       # 주면 detached HEAD 로 두고 refs/remotes/origin/* 만 만든다. 그 로컬 ref 를 세운다.
       - name: Materialize the base branch as a local ref
@@ -521,10 +500,10 @@ jobs:
             python-target: x86
 
           # macOS
-          - runner: macos-14
+          - runner: macos-15
             target: x86_64
             os: macos
-          - runner: macos-14
+          - runner: macos-15
             target: aarch64
             os: macos
     steps:
@@ -712,11 +691,11 @@ jobs:
             os: windows
             target: x86_64-pc-windows-msvc
             binary_name: braillify-windows-x86_64.exe
-          - platform: macos-14
+          - platform: macos-15
             os: macos
             target: x86_64-apple-darwin
             binary_name: braillify-darwin-x86_64
-          - platform: macos-14
+          - platform: macos-15
             os: macos
             target: aarch64-apple-darwin
             binary_name: braillify-darwin-arm64
@@ -844,11 +823,11 @@ jobs:
             rid: linux-arm64
             lib_name: libbraillify_native.so
           # macOS
-          - runner: macos-14
+          - runner: macos-15
             target: x86_64-apple-darwin
             rid: osx-x64
             lib_name: libbraillify_native.dylib
-          - runner: macos-14
+          - runner: macos-15
             target: aarch64-apple-darwin
             rid: osx-arm64
             lib_name: libbraillify_native.dylib
@@ -973,11 +952,11 @@ jobs:
             target: aarch64-unknown-linux-gnu
             rid: linux-arm64
             archive: braillify-c-linux-arm64.tar.gz
-          - runner: macos-14
+          - runner: macos-15
             target: x86_64-apple-darwin
             rid: macos-x64
             archive: braillify-c-macos-x64.tar.gz
-          - runner: macos-14
+          - runner: macos-15
             target: aarch64-apple-darwin
             rid: macos-arm64
             archive: braillify-c-macos-arm64.tar.gz
@@ -1211,7 +1190,7 @@ jobs:
             target: aarch64-unknown-linux-gnu
             platform: linux-arm64
           # macOS ARM64
-          - runner: macos-14
+          - runner: macos-15
             target: aarch64-apple-darwin
             platform: darwin-arm64
           # macOS x64
@@ -1219,17 +1198,16 @@ jobs:
             target: x86_64-apple-darwin
             platform: darwin-amd64
     steps:
-      # pull_request_target에서도 PR 코드를 체크아웃해 테스트한다.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          allow-unsafe-pr-checkout: true
 
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           toolchain: stable
           target: ${{ matrix.target }}
+          components: llvm-tools
 
       - uses: actions/setup-go@v7
         with:
@@ -1242,6 +1220,7 @@ jobs:
         run: |
           mkdir -p packages/go/libs/${{ matrix.platform }}
           cp target/${{ matrix.target }}/release/libbraillify_go.a packages/go/libs/${{ matrix.platform }}/
+          bash scripts/strip-llvm-bitcode.sh packages/go/libs/${{ matrix.platform }}/libbraillify_go.a
         shell: bash
 
       - name: Test
@@ -1275,7 +1254,7 @@ jobs:
             target: aarch64-unknown-linux-gnu
             platform: linux-arm64
           # macOS ARM64
-          - runner: macos-14
+          - runner: macos-15
             target: aarch64-apple-darwin
             platform: darwin-arm64
           # macOS x64
@@ -1290,6 +1269,7 @@ jobs:
         with:
           toolchain: stable
           target: ${{ matrix.target }}
+          components: llvm-tools
 
       - name: Install cross-compilation tools (Linux ARM64)
         if: matrix.platform == 'linux-arm64'
@@ -1301,6 +1281,11 @@ jobs:
         run: cargo build --release --target ${{ matrix.target }} -p braillify-go
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+
+      # Go 1.27+ cgo refuses archives that carry LLVM bitcode sections.
+      - name: Strip LLVM bitcode
+        run: bash scripts/strip-llvm-bitcode.sh target/${{ matrix.target }}/release/libbraillify_go.a
+        shell: bash
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7

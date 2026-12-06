@@ -241,9 +241,31 @@ pub struct EncodeOptions {
     /// §2.5.1): no wordsign, groupsign or shortform is used, and grade 1
     /// indicators appear only where another rule needs one (§5.11.1).
     ///
-    /// Korean braille has no uncontracted form (한국 점자 규정 제4항, 제13–18항),
-    /// so a text containing Hangul is written as usual whatever this says.
+    /// A text containing Hangul is Korean braille, written as usual whatever
+    /// this says; see [`EncodeOptions::korean_contractions`] for Korean.
     pub english_contractions: bool,
+    /// Whether Korean is written with its abbreviations (약자·약어), the default
+    /// and the only form the 2024 Korean braille regulation has (제13·15·18항
+    /// "약자/약어를 사용하여 적는다", 제4항 one standard). `false` is a
+    /// transcription option *outside* the regulation, for learners and for
+    /// checking a transcription letter by letter: every syllable is written as
+    /// initial consonant, vowel and final from the jamo tables (제1–12항), and
+    /// no syllable abbreviation (제13–17항) or word abbreviation (제18항) is
+    /// used. Numbers, punctuation, spacing, English and mathematics follow the
+    /// regulation as usual; '운' after a number is no longer spaced (제44항
+    /// [다만] spaces the abbreviation ⠛ because it reads as the digit 7).
+    ///
+    /// ```
+    /// let options = braillify::EncodeOptions {
+    ///     korean_contractions: false,
+    ///     ..Default::default()
+    /// };
+    /// assert_eq!(
+    ///     braillify::encode_to_unicode_with_options("그래서 사람", &options).unwrap(),
+    ///     "⠈⠪⠐⠗⠠⠎⠀⠠⠣⠐⠣⠢"
+    /// );
+    /// ```
+    pub korean_contractions: bool,
 }
 
 impl Default for EncodeOptions {
@@ -251,6 +273,7 @@ impl Default for EncodeOptions {
         Self {
             default_mode: None,
             english_contractions: true,
+            korean_contractions: true,
         }
     }
 }
@@ -1345,6 +1368,10 @@ fn encode_with_options_traced(
     let _english_grade = crate::rules::english_ueb::rule_2_5::Scope::enter(
         !options.english_contractions && !has_korean,
     );
+    // 약자·약어 없는 한글 점자는 규정에 없는, 호출하는 쪽이 고르는 표기다
+    // (rules::korean::contractions). 안에서 다시 부르는 점역도 이 선택을 따른다.
+    let _korean_grade =
+        crate::rules::korean::contractions::Scope::enter(!options.korean_contractions);
     // 통일영어점자 §8.8.3 — 한글 없는 글의 화학식은 영어 점자로 적는다. 과학 기호로는
     // 과학 문맥에서만 읽는다.
     let reads_science_shapes = science || (options.default_mode.is_none() && has_korean);
@@ -2077,6 +2104,7 @@ mod trace_tests {
     fn a_declared_foreign_text_takes_the_ueb_route() {
         let options = EncodeOptions {
             default_mode: Some(EncodingMode::Foreign),
+            ..Default::default()
         };
         let text = "Il y a deux crèches en ville.";
         let plain = encode_with_options(text, &options).expect("input must encode");

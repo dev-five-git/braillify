@@ -82,7 +82,7 @@ impl BrailleRule for Rule18 {
 
     fn matches(&self, ctx: &RuleContext) -> bool {
         // Word shortcuts only apply at the beginning of a word
-        if ctx.index != 0 {
+        if ctx.index != 0 || super::contractions::is_uncontracted() {
             return false;
         }
         match_word_shortcut(ctx.word_chars).is_some()

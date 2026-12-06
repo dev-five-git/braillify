@@ -188,7 +188,7 @@ pub(super) fn rule_44_requires_space_before_korean(s: &str) -> bool {
         return true;
     }
     // '운' 약자: '운' = U+C6B4 (오십칠항). 단일 음절이 '운'으로 시작.
-    first_char == '운'
+    crate::rules::korean::rule_44::is_un_abbreviation(first_char)
 }
 
 pub(super) fn build_word_token(text: String) -> Token<'static> {

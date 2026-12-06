@@ -26,8 +26,14 @@ pub(crate) fn is_number_confusable_korean_char(ch: char) -> bool {
     matches!(
         CharType::new(ch),
         Ok(CharType::Korean(korean))
-            if CONFUSABLE_CHOSEONG.contains(&korean.cho) || ch == '운'
+            if CONFUSABLE_CHOSEONG.contains(&korean.cho) || is_un_abbreviation(ch)
     )
+}
+
+/// '운'이 약자 ⠛ (숫자 7 과 같은 점형)로 적히는가. 약자 없이 적는 점역에서는
+/// '운'이 ⠍⠒ 이라 숫자와 헷갈리지 않으므로 [다만]이 걸리지 않는다.
+pub(crate) fn is_un_abbreviation(ch: char) -> bool {
+    ch == '운' && !super::contractions::is_uncontracted()
 }
 
 /// 제43항 — 숫자 뒤의 마침표(⠲)와 연결표(⠤)는 숫자 사이에 놓이는 그 기호와 점형이

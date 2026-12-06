@@ -37,6 +37,10 @@ impl TokenRule for WordShortcutRule {
         let Some(Token::Word(word)) = tokens.get(index) else {
             return Ok(TokenAction::Noop);
         };
+        // 약자·약어를 쓰지 않는 점역에서는 약어도 글자대로 풀어 적는다.
+        if crate::rules::korean::contractions::is_uncontracted() {
+            return Ok(TokenAction::Noop);
+        }
 
         // 제18항 [다만] withholds the abbreviation only when another *letter*
         // precedes it (오그리고); a quote, bracket or period is punctuation, so

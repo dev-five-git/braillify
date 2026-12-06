@@ -141,6 +141,18 @@ impl BrailleRule for Rule19 {
 mod tests {
     use super::*;
 
+    /// 제8항·제10항(국립국어원 회신 2026-09-07): 낱말 안의 옛 자음자는 발음 표기
+    /// 대괄호 안에서만 ⠸ 을 앞세우고, 그 밖에서는 온표를 앞세운다.
+    #[rstest::rstest]
+    #[case::running_text("가ㅿ나", crate::rules::korean::rule_8::ONTAB)]
+    #[case::pronunciation_brackets("[가ㅿ나]", crate::rules::korean::rule_8::WORD_ATTACHED_PREFIX)]
+    fn prefixes_an_old_consonant_inside_a_word(#[case] text: &str, #[case] prefix: u8) {
+        let body = old_consonant_body('ㅿ').unwrap();
+        let cells = crate::encode(text).unwrap();
+        let at = cells.windows(body.len()).position(|w| w == body).unwrap();
+        assert_eq!(cells[at - 1], prefix);
+    }
+
     #[test]
     fn apply_exercise() {
         let mut owned = crate::test_helpers::CtxOwned::for_text("A", false);

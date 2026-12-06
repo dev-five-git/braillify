@@ -601,6 +601,19 @@ mod tests {
         );
     }
 
+    /// §11.5.1: over a number the radical takes only the grade 1 symbol
+    /// indicator; a letter or an index takes the grade 1 word indicator (§5.3).
+    #[rstest::rstest]
+    #[case::over_a_number("\\sqrt{9} = 3", "⠰⠩⠼⠊⠬⠀⠐⠶⠀⠼⠉")]
+    #[case::over_letters("\\sqrt{x^{2} + y^{2}}", "⠰⠰⠩⠭⠔⠼⠃⠐⠖⠽⠔⠼⠃⠬")]
+    #[case::with_an_index("\\sqrt[3]{8} = 2", "⠰⠰⠩⠔⠼⠉⠼⠓⠬⠀⠐⠶⠀⠼⠃")]
+    fn encodes_radicals(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(
+            encode_technical(&input.chars().collect::<Vec<_>>()),
+            Some(cells(expected))
+        );
+    }
+
     /// §11.3.4 general fractions with single-letter operands use ⠰⠰ grade-1 word.
     #[test]
     fn encodes_letter_fraction_with_grade1_word() {

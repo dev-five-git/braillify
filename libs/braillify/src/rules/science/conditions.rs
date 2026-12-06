@@ -121,7 +121,16 @@ mod tests {
     #[case::one_line("a → a")]
     #[case::not_over_the_arrow("x\na     → a")]
     #[case::no_arrow("x\na a")]
+    #[case::formula_below_two_lines("x\ny\na → a")]
     fn leaves_other_text_alone(#[case] text: &str) {
         assert_eq!(encode(text, formula, condition), None);
+    }
+
+    /// The arrow's cells are found by swapping the arrow; a formula whose braille
+    /// does not change with it has no arrow to put the conditions on.
+    #[test]
+    fn needs_the_arrow_in_the_braille() {
+        let arrowless = |text: &str| Some(vec![decode_unicode('⠁'); text.chars().count()]);
+        assert_eq!(encode("  x\na → a", arrowless, condition), None);
     }
 }

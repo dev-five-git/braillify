@@ -1850,6 +1850,29 @@ mod trace_tests {
         assert_eq!(trace.path(), expected);
     }
 
+    /// UEB §13: a text declared foreign is a foreign passage the UEB engine writes,
+    /// traced or not.
+    #[test]
+    fn a_declared_foreign_text_takes_the_ueb_route() {
+        let options = EncodeOptions {
+            default_mode: Some(EncodingMode::Foreign),
+        };
+        let text = "Il y a deux crèches en ville.";
+        let plain = encode_with_options(text, &options).expect("input must encode");
+        let (traced, trace) =
+            encode_with_options_and_trace(text, &options).expect("input must encode");
+
+        assert_eq!(
+            plain,
+            "⠠⠊⠇⠀⠽⠀⠁⠀⠙⠑⠥⠭⠀⠉⠗⠮⠉⠓⠑⠎⠀⠑⠝⠀⠧⠊⠇⠇⠑⠲"
+                .chars()
+                .map(crate::unicode::decode_unicode)
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(traced, plain);
+        assert_eq!(trace.path(), TracePath::EnglishUeb);
+    }
+
     #[test]
     fn korean_syllables_attribute_every_cell_to_a_registered_rule() {
         let (cells, trace) = encode_with_trace("안녕").expect("input must encode");

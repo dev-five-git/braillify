@@ -1273,6 +1273,12 @@ mod tests {
         assert_eq!(longer_use_allowed(&chars(word), pos, "about"), expected);
     }
 
+    /// §10.9.3: `afterward` may be used in a longer word the list does not name.
+    #[test]
+    fn afterward_is_used_in_longer_words() {
+        assert!(longer_use_allowed(&chars("afterwards"), 0, "afterward"));
+    }
+
     #[test]
     fn about_compound_helper_accepts_plural_tail() {
         assert!(is_about_compound(&chars("thereabouts"), 5));

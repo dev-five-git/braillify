@@ -930,6 +930,15 @@ pub(crate) fn strip_latex_to_math(latex_inner: &str) -> String {
 mod tests {
     use super::strip_latex_to_math;
 
+    /// PDF 수학 제61항 7 — 동치명제 화살표와 점 찍힌 등호.
+    #[rstest::rstest]
+    #[case::equilibrium("\\rightleftharpoons", "\u{21CC}")]
+    #[case::falling_dots("\\fallingdotseq", "\u{2252}")]
+    #[case::rising_dots("\\risingdotseq", "\u{2253}")]
+    fn names_relation_symbols(#[case] latex: &str, #[case] expected: &str) {
+        assert_eq!(strip_latex_to_math(latex), expected);
+    }
+
     /// Comprehensive LaTeX command sweep — exercises many branches in strip_latex_to_math.
     #[test]
     fn strip_command_sweep() {

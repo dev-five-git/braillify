@@ -220,15 +220,17 @@ mod tests {
         );
     }
 
-    /// quote_attachment:25 — ends_with_ascii_double `"` decrements delta.
-    #[test]
-    fn quote_delta_ends_with_ascii_double_decrements() {
-        // Input ending with `"` triggers line 25.
-        assert!(super::quote_delta("text\"") < 0 || super::quote_delta("text\"") == 0);
-        // Input both starts AND ends with `"` cancels out.
-        assert_eq!(super::quote_delta("\"text\""), 0);
-        // Input ends with single ascii quote → starts at 0, line 31 fires.
-        assert!(super::quote_delta("text'") <= 0);
+    /// Opening quotes raise the balance and closing quotes lower it, curly ones
+    /// anywhere in the word and ASCII ones at its edges.
+    #[rstest::rstest]
+    #[case::curly_double_open("“가", 1)]
+    #[case::curly_single_close("나’", -1)]
+    #[case::ascii_double_close("text\"", -1)]
+    #[case::ascii_double_pair("\"text\"", 0)]
+    #[case::ascii_single_open("'text", 1)]
+    #[case::ascii_single_close("text'", -1)]
+    fn quote_delta_counts_quotes(#[case] text: &str, #[case] expected: i32) {
+        assert_eq!(super::quote_delta(text), expected);
     }
 
     #[test]

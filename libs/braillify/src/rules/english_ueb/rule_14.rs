@@ -1543,6 +1543,45 @@ mod tests {
         s.chars().map(decode_unicode).collect()
     }
 
+    /// CBFU letter signs for the French accented letters.
+    #[rstest::rstest]
+    #[case::a_grave('à', '⠷')]
+    #[case::a_circumflex('â', '⠡')]
+    #[case::c_cedilla('ç', '⠯')]
+    #[case::e_grave('è', '⠮')]
+    #[case::e_acute('é', '⠿')]
+    #[case::e_circumflex('ê', '⠣')]
+    #[case::e_diaeresis('ë', '⠫')]
+    #[case::i_circumflex('î', '⠩')]
+    #[case::i_diaeresis('ï', '⠻')]
+    #[case::o_circumflex('ô', '⠹')]
+    #[case::u_grave('ù', '⠾')]
+    #[case::u_circumflex('û', '⠱')]
+    #[case::u_diaeresis('ü', '⠳')]
+    #[case::oe_ligature('œ', '⠪')]
+    fn writes_french_letters(#[case] c: char, #[case] expected: char) {
+        assert_eq!(french_letter_cell(c), Some(expected));
+    }
+
+    /// CBFU punctuation inside a French clause; other marks end the clause.
+    #[rstest::rstest]
+    #[case::semicolon(';', Some('⠆'))]
+    #[case::colon(':', Some('⠒'))]
+    #[case::hyphen('-', Some('⠤'))]
+    #[case::question_mark('?', None)]
+    fn writes_french_punctuation(#[case] c: char, #[case] expected: Option<char>) {
+        assert_eq!(french_punctuation_cell(c), expected);
+    }
+
+    /// A letter CBFU has no sign for cannot be written as French.
+    #[test]
+    fn a_letter_outside_french_is_not_a_french_clause() {
+        assert_eq!(
+            encode_french_clause(&"señor".chars().collect::<Vec<_>>()),
+            None
+        );
+    }
+
     fn enc_ueb_segment(segment: &str) -> Option<Vec<u8>> {
         let tokens = super::super::parser::parse_english(segment);
         super::super::engine::EnglishUebEngine::new().encode(&tokens, false)

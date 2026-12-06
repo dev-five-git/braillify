@@ -1,4 +1,4 @@
-﻿//! Body of MathExpressionTokenRule::apply (extracted from math_expression.rs).
+//! Body of MathExpressionTokenRule::apply (extracted from math_expression.rs).
 
 use crate::math_symbol_shortcut;
 use crate::rules::context::EncoderState;
@@ -1559,17 +1559,18 @@ pub(super) fn run<'a>(
         if !found_close {
             let mut i = index + 1;
             while i < tokens.len() {
-                match tokens.get(i) {
-                    Some(Token::Space(_)) => merged.push(' '),
-                    Some(Token::Word(w)) => {
-                        merged.push_str(w.text.as_ref());
-                        if w.chars.last() == Some(&'}') {
-                            end_idx = i;
-                            found_close = true;
-                            break;
-                        }
+                let token = tokens.get(i);
+                if matches!(token, Some(Token::Space(_))) {
+                    merged.push(' ');
+                } else if let Some(Token::Word(w)) = token {
+                    merged.push_str(w.text.as_ref());
+                    if w.chars.last() == Some(&'}') {
+                        end_idx = i;
+                        found_close = true;
+                        break;
                     }
-                    _ => break,
+                } else {
+                    break;
                 }
                 i += 1;
             }
@@ -2021,79 +2022,77 @@ pub(super) fn run<'a>(
     }
 
     // Try to encode via math engine.
-    // Err arm below: if math encoding fails, fall back to character-level rules.
+    // If math encoding fails, fall back to character-level rules.
     let math_context = math_context_from_state(state);
-    match math::encoder::encode_math_expression_with_context(text, math_context) {
-        Ok(bytes) => {
-            let (prev_has_korean, _next_has_korean) = adjacent_korean_word_flags(tokens, index);
-            let mut wrapped = Vec::with_capacity(bytes.len() + 2);
+    let Ok(bytes) = math::encoder::encode_math_expression_with_context(text, math_context) else {
+        return Ok(TokenAction::Noop);
+    };
+    let (prev_has_korean, _next_has_korean) = adjacent_korean_word_flags(tokens, index);
+    let mut wrapped = Vec::with_capacity(bytes.len() + 2);
 
-            let needs_decimal_context_spacing = needs_decimal_context_spacing(text, &word.chars);
-            let prev_is_space_decimal = index
-                .checked_sub(1)
-                .is_some_and(|i| matches!(tokens.get(i), Some(Token::Space(_))));
-            if needs_decimal_context_spacing && prev_is_space_decimal {
-                wrapped.push(0);
-            }
-
-            // 특수 패턴(증분 + 등호 + 다항식 조합)에만 prefix space 두 칸 추가.
-            // 일반적인 한글 + math 인접 케이스는 Token::Space가 단일 공백을 처리하므로
-            // 추가 prefix/suffix space를 emit하지 않는다.
-            // 문서 맨 앞(index == 0)에서는 제11조에 따라 leading 띄어쓰기를 생략한다.
-            if index != 0 && !prev_has_korean && is_delta_eq_polysum_pattern(text) {
-                wrapped.push(0);
-                wrapped.push(0);
-            }
-
-            // PDF 수학 제11항 — 국어 문장 안 "수식"은 앞뒤 두 칸씩 띄어쓴다.
-            // 단일 연산자/기호(+, =, ×, ÷, /, - 등)는 일반 산식 일부이므로 제외한다.
-            // 변수/숫자/괄호 등 실질적 수식(`f(x)`, `a²`, `2x+3` 등)일 때만 적용.
-            // 단순 부호+숫자(`-2`, `+3`, `0.5` 등)는 일반 숫자 표기이므로
-            // 추가 띄어쓰기를 적용하지 않는다. 첨자/괄호/문자가 있으면 실질적 수식.
-            let only_simple_digits = !word.chars.is_empty()
-                && word.chars.iter().all(|c| {
-                    c.is_ascii_digit() || matches!(*c, '-' | '+' | '\u{2212}' | '.' | ',')
-                });
-            let is_substantial_math = word.chars.len() > 1
-                && word.chars.iter().any(|c| {
-                    c.is_ascii_alphanumeric() || matches!(*c, '(' | ')' | '[' | ']' | '|')
-                })
-                && !only_simple_digits
-                && !is_prose_number_notation(&word.chars)
-                && has_balanced_brackets(&word.chars)
-                && !is_hyphenated_roman_word(&word.chars);
-            let needs_korean_leading = index != 0
-                && prev_has_korean
-                && matches!(tokens.get(index - 1), Some(Token::Space(_)))
-                && !needs_decimal_context_spacing
-                && is_substantial_math;
-            if needs_korean_leading {
-                wrapped.push(0);
-            }
-
-            wrapped.extend_from_slice(&bytes);
-
-            if needs_decimal_context_spacing
-                && matches!(tokens.get(index + 1), Some(Token::Space(_)))
-            {
-                wrapped.push(0);
-            }
-
-            // trailing은 다음 단어가 순수 한글일 때만 추가. (인접 단어가 math+korean
-            // 혼합이면 다음 단어 측에서 leading을 추가하므로 중복 방지.)
-            let next_is_pure_korean =
-                next_word_skip_space(tokens, index + 1).is_some_and(word_is_pure_korean);
-            let needs_trailing_korean_pad = next_is_pure_korean
-                && matches!(tokens.get(index + 1), Some(Token::Space(_)))
-                && !needs_decimal_context_spacing
-                && is_substantial_math;
-            let trailing_pad: &[u8] = if needs_trailing_korean_pad { &[0] } else { &[] };
-            wrapped.extend_from_slice(trailing_pad);
-
-            Ok(TokenAction::Replace(Token::PreEncoded(wrapped)))
-        }
-        Err(_) => Ok(TokenAction::Noop),
+    let needs_decimal_context_spacing = needs_decimal_context_spacing(text, &word.chars);
+    let prev_is_space_decimal = index
+        .checked_sub(1)
+        .is_some_and(|i| matches!(tokens.get(i), Some(Token::Space(_))));
+    if needs_decimal_context_spacing && prev_is_space_decimal {
+        wrapped.push(0);
     }
+
+    // 특수 패턴(증분 + 등호 + 다항식 조합)에만 prefix space 두 칸 추가.
+    // 일반적인 한글 + math 인접 케이스는 Token::Space가 단일 공백을 처리하므로
+    // 추가 prefix/suffix space를 emit하지 않는다.
+    // 문서 맨 앞(index == 0)에서는 제11조에 따라 leading 띄어쓰기를 생략한다.
+    if index != 0 && !prev_has_korean && is_delta_eq_polysum_pattern(text) {
+        wrapped.push(0);
+        wrapped.push(0);
+    }
+
+    // PDF 수학 제11항 — 국어 문장 안 "수식"은 앞뒤 두 칸씩 띄어쓴다.
+    // 단일 연산자/기호(+, =, ×, ÷, /, - 등)는 일반 산식 일부이므로 제외한다.
+    // 변수/숫자/괄호 등 실질적 수식(`f(x)`, `a²`, `2x+3` 등)일 때만 적용.
+    // 단순 부호+숫자(`-2`, `+3`, `0.5` 등)는 일반 숫자 표기이므로
+    // 추가 띄어쓰기를 적용하지 않는다. 첨자/괄호/문자가 있으면 실질적 수식.
+    let only_simple_digits = !word.chars.is_empty()
+        && word
+            .chars
+            .iter()
+            .all(|c| c.is_ascii_digit() || matches!(*c, '-' | '+' | '\u{2212}' | '.' | ','));
+    let is_substantial_math = word.chars.len() > 1
+        && word
+            .chars
+            .iter()
+            .any(|c| c.is_ascii_alphanumeric() || matches!(*c, '(' | ')' | '[' | ']' | '|'))
+        && !only_simple_digits
+        && !is_prose_number_notation(&word.chars)
+        && has_balanced_brackets(&word.chars)
+        && !is_hyphenated_roman_word(&word.chars);
+    let needs_korean_leading = index != 0
+        && prev_has_korean
+        && matches!(tokens.get(index - 1), Some(Token::Space(_)))
+        && !needs_decimal_context_spacing
+        && is_substantial_math;
+    if needs_korean_leading {
+        wrapped.push(0);
+    }
+
+    wrapped.extend_from_slice(&bytes);
+
+    if needs_decimal_context_spacing && matches!(tokens.get(index + 1), Some(Token::Space(_))) {
+        wrapped.push(0);
+    }
+
+    // trailing은 다음 단어가 순수 한글일 때만 추가. (인접 단어가 math+korean
+    // 혼합이면 다음 단어 측에서 leading을 추가하므로 중복 방지.)
+    let next_is_pure_korean =
+        next_word_skip_space(tokens, index + 1).is_some_and(word_is_pure_korean);
+    let needs_trailing_korean_pad = next_is_pure_korean
+        && matches!(tokens.get(index + 1), Some(Token::Space(_)))
+        && !needs_decimal_context_spacing
+        && is_substantial_math;
+    let trailing_pad: &[u8] = if needs_trailing_korean_pad { &[0] } else { &[] };
+    wrapped.extend_from_slice(trailing_pad);
+
+    Ok(TokenAction::Replace(Token::PreEncoded(wrapped)))
 }
 
 // ============================================================

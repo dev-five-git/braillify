@@ -733,6 +733,19 @@ mod tests {
     use super::test_support::enc;
     use super::*;
 
+    /// Appendix 3: a symbol standing alone takes its primary use.
+    #[rstest::rstest]
+    #[case::prime('′', "⠶")]
+    #[case::double_prime('″', "⠶⠶")]
+    #[case::dash('—', "⠠⠤")]
+    #[case::inverted_exclamation('¡', "⠘⠰⠖")]
+    #[case::inverted_question('¿', "⠘⠰⠦")]
+    #[case::listed_in_appendix_3('∴', "⠠⠡")]
+    fn writes_a_lone_symbol(#[case] c: char, #[case] expected: &str) {
+        let expected: Vec<u8> = expected.chars().map(decode_unicode).collect();
+        assert_eq!(lone_symbol_cells(c), Some(expected));
+    }
+
     #[test]
     fn guillemet_passage_uses_document_foreign_scope_fallback() {
         let form = super::super::token::Typeform::Italic;

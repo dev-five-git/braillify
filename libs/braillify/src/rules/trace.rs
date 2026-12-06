@@ -372,12 +372,6 @@ impl TokenOrigins {
         self.origins.get(index).copied().flatten()
     }
 
-    pub(crate) fn set(&mut self, index: usize, rule: RuleId) {
-        if let Some(slot) = self.origins.get_mut(index) {
-            *slot = Some(rule);
-        }
-    }
-
     pub(crate) fn splice(&mut self, range: core::ops::Range<usize>, rule: RuleId, count: usize) {
         let end = range.end.min(self.origins.len());
         let start = range.start.min(end);
@@ -885,8 +879,8 @@ mod tests {
     #[test]
     fn removing_a_token_drops_exactly_its_origin_slot() {
         let mut origins = TokenOrigins::seeded(3);
-        origins.set(0, RuleId::token(1));
-        origins.set(2, RuleId::token(2));
+        origins.splice(0..1, RuleId::token(1), 1);
+        origins.splice(2..3, RuleId::token(2), 1);
 
         origins.remove(1);
         origins.remove(9);
@@ -899,7 +893,7 @@ mod tests {
     #[test]
     fn token_origins_survive_a_splice_that_changes_length() {
         let mut origins = TokenOrigins::seeded(3);
-        origins.set(0, RuleId::token(4));
+        origins.splice(0..1, RuleId::token(4), 1);
 
         origins.splice(1..2, RuleId::token(7), 3);
 

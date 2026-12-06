@@ -52,15 +52,27 @@ unsafe fn encode_string(
 
     match result {
         Ok(Ok(value)) => value,
-        Ok(Err(error)) => {
-            set_last_error(error);
-            ptr::null_mut()
-        }
-        Err(_) => {
-            set_last_error(PANIC_ERROR);
-            ptr::null_mut()
-        }
+        Ok(Err(error)) => fail(error),
+        Err(_) => fail(PANIC_ERROR),
     }
+}
+
+/// Records `error` as the thread's last error and returns the null result.
+fn fail<T>(error: impl Into<String>) -> *mut T {
+    set_last_error(error);
+    ptr::null_mut()
+}
+
+/// Hands `bytes` to the caller as a raw allocation and writes its length.
+///
+/// # Safety
+///
+/// `out_len` must point to writable memory.
+unsafe fn into_raw_bytes(bytes: Vec<u8>, out_len: *mut usize) -> *mut u8 {
+    let allocation = bytes.into_boxed_slice();
+    // SAFETY: guaranteed by the caller.
+    unsafe { *out_len = allocation.len() };
+    Box::into_raw(allocation).cast::<u8>()
 }
 
 unsafe fn encode_bytes(
@@ -83,21 +95,10 @@ unsafe fn encode_bytes(
         unsafe { input_from_ptr(text, "text") }.and_then(encode)
     }));
     match result {
-        Ok(Ok(bytes)) => {
-            let len = bytes.len();
-            let allocation = bytes.into_boxed_slice();
-            // SAFETY: `out_len` satisfies the documented caller contract.
-            unsafe { *out_len = len };
-            Box::into_raw(allocation).cast::<u8>()
-        }
-        Ok(Err(error)) => {
-            set_last_error(error);
-            ptr::null_mut()
-        }
-        Err(_) => {
-            set_last_error(PANIC_ERROR);
-            ptr::null_mut()
-        }
+        // SAFETY: `out_len` satisfies the documented caller contract.
+        Ok(Ok(bytes)) => unsafe { into_raw_bytes(bytes, out_len) },
+        Ok(Err(error)) => fail(error),
+        Err(_) => fail(PANIC_ERROR),
     }
 }
 

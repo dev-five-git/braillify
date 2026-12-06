@@ -244,14 +244,70 @@ pub enum FormattingKind {
 }
 
 impl FormattingKind {
-    pub(crate) fn markers(self) -> ([u8; 2], [u8; 2]) {
+    /// 제56항 글자체 표지의 내부 sentinel (시작, 종료). `symbol_shortcut`이
+    /// 점형으로 전개하며, 결합 부호 표기(`expand_emphasis_marks`)와 같은 것을 쓴다.
+    pub(crate) fn sentinels(self) -> (char, char) {
         match self {
-            Self::Emphasis => ([32, 36], [36, 4]),
-            Self::Bold => ([48, 36], [36, 6]),
-            Self::Custom1 => ([16, 36], [36, 2]),
-            Self::Custom2 => ([8, 36], [36, 1]),
+            Self::Emphasis => ('\u{E000}', '\u{E001}'),
+            Self::Bold => ('\u{E002}', '\u{E003}'),
+            Self::Custom1 => ('\u{E004}', '\u{E005}'),
+            Self::Custom2 => ('\u{E006}', '\u{E007}'),
         }
     }
+}
+
+/// PDF 한글 제56항 — 글자체 span을 sentinel(U+E000~U+E007)로 바꿔 끼운 평문을 만든다.
+///
+/// 표지는 글자체로 쓴 글에만 붙으므로 span 양 끝의 공백은 span 밖으로 밀어낸다
+/// (`가 나`에서 ` 나`를 굵게 → `가 ⠰⠤나⠤⠆`). 공백뿐인 span은 감쌀 글이 없어 버린다.
+/// 같은 위치에서는 닫는 표지를 여는 표지보다 먼저 두고, 겹친 span은 바깥 span이
+/// 먼저 열리고 나중에 닫히도록 둔다.
+pub(crate) fn insert_formatting_sentinels(
+    text: &str,
+    spans: &[FormattingSpan],
+) -> Result<String, String> {
+    // (위치, 닫기 0 / 열기 1, 같은 위치 안의 순서, sentinel)
+    let mut events: Vec<(usize, u8, (usize, usize), char)> = Vec::with_capacity(spans.len() * 2);
+    for (index, span) in spans.iter().enumerate() {
+        let (start, end) = (span.range.start, span.range.end);
+        if start >= end {
+            return Err(format!("Invalid formatting span range: {start}..{end}"));
+        }
+        if end > text.len() {
+            return Err(format!(
+                "Formatting span out of bounds: {start}..{end} (len={})",
+                text.len()
+            ));
+        }
+        if !text.is_char_boundary(start) || !text.is_char_boundary(end) {
+            return Err(format!(
+                "Formatting span must align to UTF-8 boundaries: {start}..{end}"
+            ));
+        }
+        let covered = &text[start..end];
+        let inner = covered.trim();
+        if inner.is_empty() {
+            continue;
+        }
+        let start = start + (covered.len() - covered.trim_start().len());
+        let end = start + inner.len();
+        let (open, close) = span.kind.sentinels();
+        // 여는 표지: 늦게 닫히는(바깥) span부터, 같으면 주어진 순서대로.
+        events.push((start, 1, (usize::MAX - end, index), open));
+        // 닫는 표지: 늦게 열린(안쪽) span부터, 같으면 주어진 역순으로.
+        events.push((end, 0, (usize::MAX - start, usize::MAX - index), close));
+    }
+    events.sort_unstable_by_key(|&(pos, order, key, _)| (pos, order, key));
+
+    let mut marked = String::with_capacity(text.len() + events.len() * 3);
+    let mut cursor = 0;
+    for (pos, _, _, sentinel) in events {
+        marked.push_str(&text[cursor..pos]);
+        marked.push(sentinel);
+        cursor = pos;
+    }
+    marked.push_str(&text[cursor..]);
+    Ok(marked)
 }
 
 pub fn encode(text: &str) -> Result<Vec<u8>, String> {
@@ -1721,21 +1777,13 @@ fn mark_trace_path(trace: &mut Option<&mut Trace>, path: TracePath) {
 }
 
 /// Encode text with explicit formatting spans.
+///
+/// PDF 한글 제56항 — 각 span은 해당 글자체 표지(⠠⠤…⠤⠄, ⠰⠤…⠤⠆, ⠐⠤…⠤⠂,
+/// ⠈⠤…⠤⠁)로 감싼다. span을 sentinel로 바꿔 끼운 뒤 [`encode`]하므로 결과는
+/// 결합 부호 표기(`굵̱게̱`)와 같고, 약어·묶음표 같은 단어 규칙도 그대로 적용된다.
+/// span 양 끝의 공백은 표지 밖에 둔다.
 pub fn encode_with_formatting(text: &str, spans: &[FormattingSpan]) -> Result<Vec<u8>, String> {
-    if spans.is_empty() {
-        return encode(text);
-    }
-
-    let english_indicator = text
-        .split(' ')
-        .filter(|w| !w.is_empty())
-        .any(|word| word.chars().any(utils::is_korean_char));
-
-    with_encoder(english_indicator, |encoder| {
-        let mut result = Vec::new();
-        encoder.encode_with_formatting(text, spans, &mut result)?;
-        Ok(result)
-    })
+    encode(&insert_formatting_sentinels(text, spans)?)
 }
 
 pub fn encode_to_unicode(text: &str) -> Result<String, String> {
@@ -2481,6 +2529,165 @@ mod test {
         }];
         let err = encode_with_formatting(text, &spans);
         assert!(err.is_err());
+    }
+
+    fn formatted_unicode(text: &str, spans: &[(&str, FormattingKind)]) -> String {
+        let spans: Vec<FormattingSpan> = spans
+            .iter()
+            .map(|&(needle, kind)| FormattingSpan {
+                range: find_nth_range(text, needle, 0),
+                kind,
+            })
+            .collect();
+        encode_to_unicode_with_formatting(text, &spans).unwrap()
+    }
+
+    /// PDF 한글 제56항 (규정 p.38–39) — span API가 결합 부호 fixture
+    /// (`test_cases/korean/rule_56.json`)와 같은 점자를 낸다. 마지막 예는 약어
+    /// `전`(⠨⠾, 제17항)이 표지 안에서 그대로 쓰이는지를 본다.
+    #[rstest::rstest]
+    #[case::emphasis_two_spans(
+        "배부른 돼지보다는 배고픈 소크라테스가 되겠다.",
+        &[("배부른 돼지", FormattingKind::Emphasis), ("배고픈 소크라테스", FormattingKind::Emphasis)],
+        "⠠⠤⠘⠗⠘⠍⠐⠵⠀⠊⠧⠗⠨⠕⠤⠄⠘⠥⠊⠉⠵⠀⠠⠤⠘⠗⠈⠥⠙⠵⠀⠠⠥⠋⠪⠐⠣⠓⠝⠠⠪⠤⠄⠫⠀⠊⠽⠈⠝⠌⠊⠲"
+    )]
+    #[case::emphasis("다음 보기에서 명사가 아닌 것은?", &[("아닌", FormattingKind::Emphasis)], "⠊⠣⠪⠢⠀⠘⠥⠈⠕⠝⠠⠎⠀⠑⠻⠇⠫⠀⠠⠤⠣⠉⠟⠤⠄⠀⠸⠎⠵⠦")]
+    #[case::bold("서울은 대한민국의 수도이다.", &[("수도", FormattingKind::Bold)], "⠠⠎⠯⠵⠀⠊⠗⠚⠒⠑⠟⠈⠍⠁⠺⠀⠰⠤⠠⠍⠊⠥⠤⠆⠕⠊⠲")]
+    #[case::custom1_keeps_abbreviation(
+        "최명희 작가는 전라북도 전주 출신입니다.",
+        &[("전라북도 전주", FormattingKind::Custom1)],
+        "⠰⠽⠑⠻⠚⠺⠀⠨⠁⠫⠉⠵⠀⠐⠤⠨⠾⠐⠣⠘⠍⠁⠊⠥⠀⠨⠾⠨⠍⠤⠂⠀⠰⠯⠠⠟⠕⠃⠉⠕⠊⠲"
+    )]
+    #[case::custom2_number("금액 할인: 15,000원 14,500원", &[("15,000원", FormattingKind::Custom2)], "⠈⠪⠢⠗⠁⠀⠚⠂⠟⠐⠂⠀⠈⠤⠼⠁⠑⠂⠚⠚⠚⠏⠒⠤⠁⠀⠼⠁⠙⠂⠑⠚⠚⠏⠒")]
+    fn encode_with_formatting_matches_rule_56_fixture(
+        #[case] text: &str,
+        #[case] spans: &[(&str, FormattingKind)],
+        #[case] expected: &str,
+    ) {
+        assert_eq!(formatted_unicode(text, spans), expected);
+    }
+
+    /// PDF 한글 제56항 — 표지는 글자체로 쓴 글을 감싼다. 표지 안의 단어도
+    /// 평소대로 점역하므로 약어 `그래서`(⠁⠎)·`그리고`(⠁⠥, 제18항)와 묶음표
+    /// `[ ]`(⠦⠆ ⠰⠴, 제49항)는 표지 안에서도 그대로다. span 끝의 공백은 표지 밖에 둔다.
+    /// 예전에는 이 입력들이 panic 하거나 Err 를 냈다.
+    #[rstest::rstest]
+    #[case::after_abbreviation("그래서 굵게 끝", &[("굵게", FormattingKind::Bold)], "⠁⠎⠀⠰⠤⠈⠯⠁⠈⠝⠤⠆⠀⠠⠈⠳")]
+    #[case::bracketed_word("그리고 [중요한] 말", &[("[중요한]", FormattingKind::Bold)], "⠁⠥⠀⠰⠤⠦⠆⠨⠍⠶⠬⠚⠒⠰⠴⠤⠆⠀⠑⠂")]
+    #[case::inside_brackets("그리고 [중요한] 말", &[("중요한", FormattingKind::Bold)], "⠁⠥⠀⠦⠆⠰⠤⠨⠍⠶⠬⠚⠒⠤⠆⠰⠴⠀⠑⠂")]
+    #[case::abbreviation_alone("그래서", &[("그래서", FormattingKind::Emphasis)], "⠠⠤⠁⠎⠤⠄")]
+    #[case::abbreviation_alone_custom2("그리고", &[("그리고", FormattingKind::Custom2)], "⠈⠤⠁⠥⠤⠁")]
+    #[case::leading_space("가 나", &[(" 나", FormattingKind::Bold)], "⠫⠀⠰⠤⠉⠤⠆")]
+    #[case::trailing_space("가 나", &[("가 ", FormattingKind::Bold)], "⠰⠤⠫⠤⠆⠀⠉")]
+    #[case::space_after_abbreviation("그래서 나", &[(" 나", FormattingKind::Emphasis)], "⠁⠎⠀⠠⠤⠉⠤⠄")]
+    #[case::blank_only("가 나", &[(" ", FormattingKind::Bold)], "⠫⠀⠉")]
+    fn encode_with_formatting_word_rules_stay_inside_marks(
+        #[case] text: &str,
+        #[case] spans: &[(&str, FormattingKind)],
+        #[case] expected: &str,
+    ) {
+        assert_eq!(formatted_unicode(text, spans), expected);
+    }
+
+    /// 겹친 span은 바깥 span이 먼저 열리고 나중에 닫힌다 (주어진 순서와 무관).
+    #[rstest::rstest]
+    #[case::outer_first(&[(0..9, FormattingKind::Bold), (0..3, FormattingKind::Emphasis)])]
+    #[case::inner_first(&[(0..3, FormattingKind::Emphasis), (0..9, FormattingKind::Bold)])]
+    fn insert_formatting_sentinels_nests_overlapping_spans(
+        #[case] spans: &[(std::ops::Range<usize>, FormattingKind)],
+    ) {
+        let spans: Vec<FormattingSpan> = spans
+            .iter()
+            .map(|(range, kind)| FormattingSpan {
+                range: range.clone(),
+                kind: *kind,
+            })
+            .collect();
+        assert_eq!(
+            insert_formatting_sentinels("가나다", &spans).unwrap(),
+            "\u{E002}\u{E000}가\u{E001}나다\u{E003}"
+        );
+    }
+
+    /// Sentences for the span property test: every Korean regulation fixture
+    /// input plus a sample of the 2024 NIKL corpus.
+    fn formatting_property_sentences() -> &'static [String] {
+        static SENTENCES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+        SENTENCES.get_or_init(|| {
+            #[derive(serde::Deserialize)]
+            struct Entry {
+                input: String,
+            }
+            let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../test_cases"));
+            let mut sentences = Vec::new();
+            let mut fixtures: Vec<_> = std::fs::read_dir(root.join("korean"))
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .collect();
+            fixtures.sort();
+            for path in fixtures {
+                let entries: Vec<Entry> =
+                    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+                sentences.extend(entries.into_iter().map(|e| e.input));
+            }
+            let corpus: Vec<Entry> = serde_json::from_str(
+                &std::fs::read_to_string(root.join("2024_corpus/sentence_03.json")).unwrap(),
+            )
+            .unwrap();
+            sentences.extend(corpus.into_iter().step_by(50).map(|e| e.input));
+            sentences.retain(|s| !s.is_empty());
+            sentences
+        })
+    }
+
+    fn formatting_kind_from(index: u8) -> FormattingKind {
+        match index % 4 {
+            0 => FormattingKind::Emphasis,
+            1 => FormattingKind::Bold,
+            2 => FormattingKind::Custom1,
+            _ => FormattingKind::Custom2,
+        }
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(512))]
+
+        /// Any valid span set on a real sentence must encode without panicking,
+        /// and give exactly what the same text with the typeface sentinels
+        /// written in gives.
+        #[test]
+        fn encode_with_formatting_never_panics_and_equals_sentinel_form(
+            sentence in proptest::prelude::any::<proptest::sample::Index>(),
+            raw_spans in proptest::collection::vec(
+                (
+                    proptest::prelude::any::<proptest::sample::Index>(),
+                    proptest::prelude::any::<proptest::sample::Index>(),
+                    proptest::prelude::any::<u8>(),
+                ),
+                1..4,
+            ),
+        ) {
+            let sentences = formatting_property_sentences();
+            let text = sentences[sentence.index(sentences.len())].as_str();
+            let boundaries: Vec<usize> = text
+                .char_indices()
+                .map(|(i, _)| i)
+                .chain(std::iter::once(text.len()))
+                .collect();
+            let spans: Vec<FormattingSpan> = raw_spans
+                .iter()
+                .filter_map(|(a, b, kind)| {
+                    let a = boundaries[a.index(boundaries.len())];
+                    let b = boundaries[b.index(boundaries.len())];
+                    (a != b).then(|| FormattingSpan {
+                        range: a.min(b)..a.max(b),
+                        kind: formatting_kind_from(*kind),
+                    })
+                })
+                .collect();
+            let marked = insert_formatting_sentinels(text, &spans).unwrap();
+            proptest::prop_assert_eq!(encode_with_formatting(text, &spans), encode(&marked));
+        }
     }
 
     #[derive(serde::Deserialize, Default)]
@@ -3467,20 +3674,28 @@ mod coverage_targeted_tests {
     use super::*;
     use crate::rules::context::EncodingMode;
 
-    /// All four FormattingKind variants must produce their declared markers.
-    /// Covers `FormattingKind::markers` arms for Emphasis/Bold/Custom1/Custom2.
-    /// `FormattingKind::markers()` — 각 강조 종류별 시작·종료 점형 페어.
+    /// `FormattingKind::sentinels()` — 각 강조 종류의 sentinel이 제56항 표지
+    /// (드러냄표 ⠠⠤…⠤⠄, 굵은 글자 ⠰⠤…⠤⠆, [붙임] 점역자 글자체 ⠐⠤…⠤⠂ / ⠈⠤…⠤⠁)로
+    /// 전개된다.
     #[rstest::rstest]
     #[case::emphasis(FormattingKind::Emphasis, [32, 36], [36, 4])]
     #[case::bold(FormattingKind::Bold, [48, 36], [36, 6])]
     #[case::custom1(FormattingKind::Custom1, [16, 36], [36, 2])]
     #[case::custom2(FormattingKind::Custom2, [8, 36], [36, 1])]
-    fn formatting_kind_markers_all_variants(
+    fn formatting_kind_sentinels_all_variants(
         #[case] kind: FormattingKind,
         #[case] start: [u8; 2],
         #[case] end: [u8; 2],
     ) {
-        assert_eq!(kind.markers(), (start, end));
+        let (open, close) = kind.sentinels();
+        assert_eq!(
+            symbol_shortcut::encode_char_symbol_shortcut(open).unwrap(),
+            start
+        );
+        assert_eq!(
+            symbol_shortcut::encode_char_symbol_shortcut(close).unwrap(),
+            end
+        );
     }
 
     #[rstest::rstest]

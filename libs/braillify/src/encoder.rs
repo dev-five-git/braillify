@@ -1,9 +1,8 @@
-use std::borrow::Cow;
 
 use crate::korean_char::JamoSpans;
 use crate::rules;
 use crate::rules::context::EncodingMode;
-use crate::rules::token::{Token, WordMeta, WordToken};
+use crate::rules::token::Token;
 use crate::rules::trace::{TokenOrigins, TracePath, TraceSink};
 
 pub struct Encoder {
@@ -245,19 +244,6 @@ impl Encoder {
         result: &mut Vec<u8>,
         trace: Option<TraceSink<'_>>,
     ) -> Result<(), String> {
-        self.encode_via_ir_with_transform(text, result, trace, |_, _| Ok(()))
-    }
-
-    fn encode_via_ir_with_transform<F>(
-        &mut self,
-        text: &str,
-        result: &mut Vec<u8>,
-        trace: Option<TraceSink<'_>>,
-        transform: F,
-    ) -> Result<(), String>
-    where
-        F: FnOnce(&str, &mut Vec<Token<'_>>) -> Result<(), String>,
-    {
         let mut ir = rules::token::DocumentIR::parse(text, self.english_indicator);
         ir.state.matrix_context_active = self.matrix_context_active;
         ir.state.math_mode_active = self.math_mode_active;
@@ -303,11 +289,6 @@ impl Encoder {
         ir.state.mode_stack = mode_stack_after_token_rules;
         ir.state.english_dominant_wrap_active = wrap_active_after_token_rules;
         ir.state.english_dominant_no_indicator = no_indicator_after_token_rules;
-        transform(text, &mut ir.tokens)?;
-
-        // `transform` injects formatting tokens without origin tracking, so the
-        // side table no longer lines up with the stream and must be dropped.
-        let origins = origins.filter(|o| o.len() == ir.tokens.len());
 
         let output = rules::emit::emit(&mut ir, &mut self.rule_engine, trace, origins.as_ref());
         rules::math::end_collection();
@@ -383,209 +364,26 @@ impl Encoder {
         self.encode_via_ir(text, result, trace)
     }
 
+    /// Encode `text` with explicit 제56항 typeface spans.
+    ///
+    /// The spans are written into the text as the typeface sentinels
+    /// (U+E000–U+E007, see [`crate::insert_formatting_sentinels`]) and the
+    /// result is encoded like any other text, so the marks pass through the
+    /// same word-level rules (abbreviations, brackets) as the plain encoding.
     pub fn encode_with_formatting(
         &mut self,
         text: &str,
         spans: &[crate::FormattingSpan],
         result: &mut Vec<u8>,
     ) -> Result<(), String> {
-        if spans.is_empty() {
-            return self.encode(text, result);
-        }
-
-        self.encode_via_ir_with_transform(text, result, None, |source, tokens| {
-            inject_formatting_tokens(source, spans, tokens)
-        })
+        let marked = crate::insert_formatting_sentinels(text, spans)?;
+        self.encode(&marked, result)
     }
-}
-
-fn inject_formatting_tokens(
-    text: &str,
-    spans: &[crate::FormattingSpan],
-    tokens: &mut Vec<Token<'_>>,
-) -> Result<(), String> {
-    let text_len = text.len();
-    let mut starts: std::collections::BTreeMap<usize, Vec<crate::FormattingKind>> =
-        std::collections::BTreeMap::new();
-    let mut ends: std::collections::BTreeMap<usize, Vec<crate::FormattingKind>> =
-        std::collections::BTreeMap::new();
-
-    for span in spans {
-        let start = span.range.start;
-        let end = span.range.end;
-        if start >= end {
-            return Err(format!("Invalid formatting span range: {start}..{end}"));
-        }
-        if end > text_len {
-            return Err(format!(
-                "Formatting span out of bounds: {start}..{end} (len={text_len})"
-            ));
-        }
-        if !text.is_char_boundary(start) || !text.is_char_boundary(end) {
-            return Err(format!(
-                "Formatting span must align to UTF-8 boundaries: {start}..{end}"
-            ));
-        }
-        starts.entry(start).or_default().push(span.kind);
-        ends.entry(end).or_default().push(span.kind);
-    }
-
-    let mut new_tokens = Vec::new();
-    let mut cursor = 0usize;
-
-    let emit_events_at =
-        |pos: usize,
-         out: &mut Vec<Token<'_>>,
-         start_map: &mut std::collections::BTreeMap<usize, Vec<crate::FormattingKind>>,
-         end_map: &mut std::collections::BTreeMap<usize, Vec<crate::FormattingKind>>| {
-            if let Some(kinds) = end_map.remove(&pos) {
-                for kind in kinds.iter().rev() {
-                    let (_, close) = kind.markers();
-                    out.push(Token::PreEncoded(close.to_vec()));
-                }
-            }
-            if let Some(kinds) = start_map.remove(&pos) {
-                for kind in kinds {
-                    let (open, _) = kind.markers();
-                    out.push(Token::PreEncoded(open.to_vec()));
-                }
-            }
-        };
-
-    emit_events_at(cursor, &mut new_tokens, &mut starts, &mut ends);
-
-    for token in tokens.iter() {
-        match token {
-            Token::Word(word) => {
-                let text_ref = word.text.as_ref();
-                let word_end = cursor.saturating_add(text_ref.len());
-                let mut internal_points = starts
-                    .keys()
-                    .chain(ends.keys())
-                    .copied()
-                    .filter(|pos| *pos > cursor && *pos < word_end)
-                    .map(|pos| pos - cursor)
-                    .collect::<Vec<_>>();
-                internal_points.sort_unstable();
-                internal_points.dedup();
-
-                let mut local_start = 0usize;
-                for local_end in internal_points
-                    .into_iter()
-                    .chain(std::iter::once(text_ref.len()))
-                {
-                    let seg = &text_ref[local_start..local_end];
-                    let seg_chars: Vec<char> = seg.chars().collect();
-                    new_tokens.push(Token::Word(WordToken {
-                        text: Cow::Owned(seg.to_string()),
-                        chars: seg_chars.clone(),
-                        meta: WordMeta::from_chars(&seg_chars),
-                    }));
-
-                    cursor += seg.len();
-                    emit_events_at(cursor, &mut new_tokens, &mut starts, &mut ends);
-                    local_start = local_end;
-                }
-            }
-            Token::Space(space) => {
-                new_tokens.push(Token::Space(*space));
-                cursor += 1;
-                emit_events_at(cursor, &mut new_tokens, &mut starts, &mut ends);
-            }
-            _ => new_tokens.push(token.clone()),
-        }
-    }
-
-    emit_events_at(cursor, &mut new_tokens, &mut starts, &mut ends);
-    if !starts.is_empty() || !ends.is_empty() {
-        return Err("Formatting spans could not be mapped to token boundaries".to_string());
-    }
-
-    *tokens = new_tokens;
-    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::FormattingKind;
-    use crate::FormattingSpan;
-
-    /// `inject_formatting_tokens` Err arm for span start >= end (line 297).
-    #[test]
-    fn inject_formatting_invalid_start_ge_end() {
-        let text = "abc";
-        let spans = vec![FormattingSpan {
-            kind: FormattingKind::Emphasis,
-            range: 2..2,
-        }];
-        let mut tokens: Vec<Token<'_>> = vec![];
-        let result = inject_formatting_tokens(text, &spans, &mut tokens);
-        assert!(result.is_err());
-    }
-
-    /// `inject_formatting_tokens` Err arm for span out of bounds (line 300-302).
-    #[test]
-    fn inject_formatting_out_of_bounds() {
-        let text = "ab";
-        let spans = vec![FormattingSpan {
-            kind: FormattingKind::Emphasis,
-            range: 0..5,
-        }];
-        let mut tokens: Vec<Token<'_>> = vec![];
-        let result = inject_formatting_tokens(text, &spans, &mut tokens);
-        assert!(result.is_err());
-    }
-
-    /// `inject_formatting_tokens` Err arm for span not aligned to UTF-8
-    /// boundary (lines 304-307).
-    #[test]
-    fn inject_formatting_not_utf8_boundary() {
-        let text = "가나"; // 6 bytes (3 each); byte 1 is mid-char
-        let spans = vec![FormattingSpan {
-            kind: FormattingKind::Emphasis,
-            range: 1..6,
-        }];
-        let mut tokens: Vec<Token<'_>> = vec![];
-        let result = inject_formatting_tokens(text, &spans, &mut tokens);
-        assert!(result.is_err());
-    }
-
-    /// `inject_formatting_tokens` `_ => push(token.clone())` arm (line 375)
-    /// fires when tokens contain non-Word non-Space variants.
-    #[test]
-    fn inject_formatting_with_preencoded_token_passes_through() {
-        let text = "ab";
-        let spans = vec![FormattingSpan {
-            kind: FormattingKind::Emphasis,
-            range: 0..2,
-        }];
-        let mut tokens: Vec<Token<'_>> = vec![
-            Token::PreEncoded(vec![0, 1, 2]),
-            Token::Word(WordToken {
-                text: std::borrow::Cow::Borrowed("ab"),
-                chars: vec!['a', 'b'],
-                meta: WordMeta::from_chars(&['a', 'b']),
-            }),
-        ];
-        let _ = inject_formatting_tokens(text, &spans, &mut tokens);
-    }
-
-    /// `inject_formatting_tokens` Err arm at line 381 when starts/ends cannot
-    /// be mapped to token boundaries (span beyond actual tokens).
-    #[test]
-    fn inject_formatting_spans_unmappable_to_tokens() {
-        let text = "abc";
-        // Span over "abc" but tokens slice is empty so events can't be emitted.
-        let spans = vec![FormattingSpan {
-            kind: FormattingKind::Emphasis,
-            range: 0..3,
-        }];
-        let mut tokens: Vec<Token<'_>> = vec![]; // no tokens to absorb events
-        let result = inject_formatting_tokens(text, &spans, &mut tokens);
-        // Without tokens, starts/ends remain non-empty after the loop → Err.
-        assert!(result.is_err());
-    }
 
     /// `encode_with_formatting` with empty spans short-circuits to plain `encode`.
     #[test]

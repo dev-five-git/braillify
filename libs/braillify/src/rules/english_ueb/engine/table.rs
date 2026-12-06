@@ -124,7 +124,9 @@ pub(super) fn encode_table(text: &str) -> Option<Vec<u8>> {
     let data = &rows[last_rule + 1..];
     if leaves.len() < 2
         || data.is_empty()
-        || data.iter().any(|row| !matches!(row, Row::Text(f) if f.len() >= 2))
+        || data
+            .iter()
+            .any(|row| !matches!(row, Row::Text(f) if f.len() >= 2))
     {
         return None;
     }
@@ -134,7 +136,9 @@ pub(super) fn encode_table(text: &str) -> Option<Vec<u8>> {
     let encode = |field: &Field| super::super::encode_forced(&field.text);
     let mut widths = vec![0usize; leaves.len() + 1];
     let heading_rows = &rows[..last_rule];
-    let leaf_heading = heading_rows.last().filter(|row| matches!(row, Row::Text(_)));
+    let leaf_heading = heading_rows
+        .last()
+        .filter(|row| matches!(row, Row::Text(_)));
     for row in data.iter().chain(leaf_heading) {
         let Row::Text(row_fields) = row else {
             continue;
@@ -283,10 +287,7 @@ mod tests {
         "          1         2\n        ──────    ─────\n        x   y     x   y\n        ──  ──    ──  ──\nmode    7   12    5   7\nmedian  9   11    6   7\nmean    10  10    6   8",
         "⠀⠀⠀⠀⠀⠀⠀⠼⠁⠀⠀⠀⠀⠀⠀⠀⠀⠼⠃\n⠀⠀⠀⠀⠀⠀⠀⠐⠒⠒⠒⠒⠒⠒⠒⠀⠀⠐⠒⠒⠒⠒⠒\n⠀⠀⠀⠀⠀⠀⠀⠰⠭⠀⠀⠀⠰⠽⠀⠀⠀⠰⠭⠀⠀⠰⠽\n⠀⠀⠀⠀⠀⠀⠀⠐⠒⠒⠀⠀⠐⠒⠒⠀⠀⠐⠒⠀⠀⠐⠒\n⠍⠕⠙⠑⠀⠀⠀⠼⠛⠀⠀⠀⠼⠁⠃⠀⠀⠼⠑⠀⠀⠼⠛\n⠍⠫⠊⠁⠝⠀⠀⠼⠊⠀⠀⠀⠼⠁⠁⠀⠀⠼⠋⠀⠀⠼⠛\n⠍⠂⠝⠀⠀⠀⠀⠼⠁⠚⠀⠀⠼⠁⠚⠀⠀⠼⠋⠀⠀⠼⠓"
     )]
-    #[case::no_row_headings(
-        "x    y\n───  ───\n1    22",
-        "⠰⠭⠀⠀⠰⠽\n⠐⠒⠀⠀⠐⠒⠒\n⠼⠁⠀⠀⠼⠃⠃"
-    )]
+    #[case::no_row_headings("x    y\n───  ───\n1    22", "⠰⠭⠀⠀⠰⠽\n⠐⠒⠀⠀⠐⠒⠒\n⠼⠁⠀⠀⠼⠃⠃")]
     fn lays_out_tables(#[case] text: &str, #[case] expected: &str) {
         assert_eq!(shown(&encode_table(text).unwrap()), expected);
     }

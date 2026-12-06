@@ -1582,7 +1582,9 @@ mod tests {
             .unwrap();
         ir.state = state_before_token_rules;
         let emitted = emit(&mut ir, &mut engine, None, None).unwrap();
-        let expected = encode(text).unwrap();
+        // The blanks for spaces at the edges of a line are written around the
+        // emitter by the encode entry point, so compare with the text inside them.
+        let expected = encode(text.trim_matches(' ')).unwrap();
         assert_eq!(
             emitted, expected,
             "round-trip mismatch for {:?}\n  emit:   {:?}\n  encode: {:?}",

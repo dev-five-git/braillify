@@ -2276,6 +2276,31 @@ mod state_bleed_tests {
 }
 
 #[cfg(test)]
+mod quote_spacing_tests {
+    use super::encode_to_unicode;
+
+    /// 제49항 keeps the 묵자 spacing, and 제54항 only joins a quotation mark to the
+    /// word it encloses. A space before an opening quote, after a closing quote or
+    /// between the quoted words therefore stays a blank cell.
+    #[rstest::rstest]
+    #[case::space_before_opening_double("기자가 \"내일 비가 온다\"")]
+    #[case::words_inside_double("\"우리는 내일 다시 만난다\"")]
+    #[case::closing_then_particle("\"좋은 아침\"이라고 인사한 뒤 떠났다")]
+    #[case::curly_double("그는 “모두 같이 가자”라고 말했다")]
+    #[case::curly_single("‘바로 지금’ 시작하자")]
+    #[case::closing_curly_as_opener("새로 나온 ’빛나는 별’은 인기다")]
+    fn spaces_around_quotes_stay_blank(#[case] input: &str) {
+        let braille = encode_to_unicode(input).expect("input must encode");
+
+        assert_eq!(
+            braille.matches('⠀').count(),
+            input.matches(' ').count(),
+            "{input} → {braille}"
+        );
+    }
+}
+
+#[cfg(test)]
 mod word_span_tests {
     use super::{
         encode, encode_to_unicode, encode_to_unicode_with_word_spans, encode_with_word_spans,

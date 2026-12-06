@@ -681,7 +681,10 @@ mod tests {
     use crate::rules::context::EncodingMode;
 
     fn unicode(text: &str, mode: Option<EncodingMode>) -> String {
-        let options = crate::EncodeOptions { default_mode: mode };
+        let options = crate::EncodeOptions {
+            default_mode: mode,
+            ..Default::default()
+        };
         crate::encode_with_options(text, &options)
             .expect("old Hangul should encode")
             .iter()

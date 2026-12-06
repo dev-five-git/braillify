@@ -2077,6 +2077,7 @@ mod trace_tests {
     fn a_declared_foreign_text_takes_the_ueb_route() {
         let options = EncodeOptions {
             default_mode: Some(EncodingMode::Foreign),
+            ..Default::default()
         };
         let text = "Il y a deux crèches en ville.";
         let plain = encode_with_options(text, &options).expect("input must encode");

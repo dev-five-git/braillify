@@ -3,20 +3,10 @@ use std::borrow::Cow;
 use crate::rules::token::{SpaceKind, Token, WordMeta, WordToken};
 use crate::rules::token_rule::{TokenAction, TokenPhase, TokenRule};
 
-/// 제60항이 별표와 참고표의 앞뒤를 한 칸씩 띄우도록 하므로 별표 간격을 조정한다.
-pub struct AsteriskSpacingRule;
-
 /// 제60항 — 글의 첫머리에 선 별표는 주석을 이끄는 표이므로 본문대로 뒤를 한 칸
 /// 띄운다(`*조용제 지사 이야기는`). [다만 2] 가 묵자를 따르게 하는 것은 본문 속에서
 /// 주석을 가리키는 별표(`*가온 음자리표`)다.
 pub struct LeadingAsteriskSpacingRule;
-
-fn is_last_word_index(tokens: &[Token], index: usize) -> bool {
-    !tokens
-        .iter()
-        .skip(index + 1)
-        .any(|t| matches!(t, Token::Word(_)))
-}
 
 static META: crate::rules::RuleMeta = crate::rules::RuleMeta {
     section: "60",
@@ -25,59 +15,6 @@ static META: crate::rules::RuleMeta = crate::rules::RuleMeta {
     standard_ref: "2024 Korean Braille Standard, 제60항 별표·참고표",
     description: "별표 앞뒤 띄어쓰기 조정",
 };
-
-impl TokenRule for AsteriskSpacingRule {
-    fn meta(&self) -> &'static crate::rules::RuleMeta {
-        &META
-    }
-
-    fn phase(&self) -> TokenPhase {
-        TokenPhase::PostWord
-    }
-
-    fn priority(&self) -> u16 {
-        400
-    }
-
-    fn apply<'a>(
-        &self,
-        tokens: &[Token<'a>],
-        index: usize,
-        _state: &mut crate::rules::context::EncoderState,
-    ) -> Result<TokenAction<'a>, String> {
-        let Some(Token::Word(current)) = tokens.get(index) else {
-            return Ok(TokenAction::Noop);
-        };
-
-        if !is_last_word_index(tokens, index) {
-            return Ok(TokenAction::Noop);
-        }
-        // An asterisk that is the whole text is the symbol itself (⠐⠔); the blanks
-        // of 제60항 separate it from the words around it, and there are none.
-        let only_word = !tokens[..index]
-            .iter()
-            .any(|token| matches!(token, Token::Word(_)));
-        if only_word && current.text == "*" {
-            return Ok(TokenAction::Noop);
-        }
-
-        let mut trailing_spaces = 0usize;
-
-        if current.text == "*" || current.text.ends_with('*') {
-            trailing_spaces += 1;
-        }
-
-        if trailing_spaces == 0 {
-            return Ok(TokenAction::Noop);
-        }
-
-        let replacement = vec![
-            Token::Word(current.clone()),
-            Token::PreEncoded(vec![0; trailing_spaces]),
-        ];
-        Ok(TokenAction::ReplaceMany(replacement))
-    }
-}
 
 fn owned_word<'a>(chars: &[char]) -> Token<'a> {
     Token::Word(WordToken {
@@ -141,10 +78,15 @@ mod leading_asterisk {
         assert!(encoded.contains(cells), "{encoded}");
     }
 
-    /// 제60항: 홀로 적힌 별표는 기호 자체라 띄울 이웃 낱말이 없다.
+    /// 제60항: 별표 앞뒤의 한 칸은 별표를 이웃 낱말과 가르는 빈칸이다. 글 끝의 별표
+    /// 뒤에는 가를 낱말이 없으므로 빈칸을 적지 않는다. 낱말을 감싼 별표는 [다만 2]
+    /// 대로 묵자를 따른다(`\*안녕\*`).
     #[rstest::rstest]
     #[case::alone("*", "⠐⠔")]
-    #[case::after_words("가나 *", "⠫⠉⠀⠐⠔⠀")]
+    #[case::after_words("가나 *", "⠫⠉⠀⠐⠔")]
+    #[case::closing_a_word("가*", "⠫⠐⠔")]
+    #[case::around_a_word("*그리고*", "⠐⠔⠁⠥⠐⠔")]
+    #[case::around_a_word_before_text("*그리고* 다", "⠐⠔⠁⠥⠐⠔⠀⠊")]
     fn an_asterisk_alone_takes_no_blank(#[case] input: &str, #[case] expected: &str) {
         assert_eq!(crate::encode_to_unicode(input).unwrap(), expected);
     }

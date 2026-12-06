@@ -186,6 +186,38 @@ pub(crate) fn lower(text: &str) -> Cow<'_, str> {
     }
 }
 
+/// [`crate::FormattingKind`] 의 글자체. Markdown 표기와 같은 짝을 쓴다 — 밑줄(`.underline`)과
+/// 드러냄표(`Emphasis`)는 한글 글에서 같은 제56항 표지이고, `tn1`·`tn2` 는 `Custom1`·`Custom2`
+/// 의 표지다([`korean_wraps`]).
+fn kind_styles(kind: crate::FormattingKind) -> u16 {
+    use crate::FormattingKind;
+    match kind {
+        FormattingKind::Italic => ITALIC,
+        FormattingKind::Bold => BOLD,
+        FormattingKind::Emphasis | FormattingKind::Underline => UNDERLINE,
+        FormattingKind::Script => SCRIPT,
+        FormattingKind::Custom1 => TRANSCRIBER[0],
+        FormattingKind::Custom2 => TRANSCRIBER[1],
+    }
+}
+
+/// 한글 없는 글의 글자체 구간(바이트 범위)을 통일영어점자 §9 글자체 표지로 바꾼다.
+/// 글자는 그대로 읽고(Markdown 으로 풀지 않는다), 표지는 Markdown 입력 표기와 같게 붙인다.
+/// 구간은 미리 검사한 것이어야 한다.
+pub(crate) fn english_typeforms(text: &str, spans: &[crate::FormattingSpan]) -> String {
+    let atoms: Vec<Atom> = text
+        .char_indices()
+        .map(|(offset, ch)| Atom {
+            styles: spans
+                .iter()
+                .filter(|span| span.range.contains(&offset))
+                .fold(0, |styles, span| styles | kind_styles(span.kind)),
+            ..literal_atom(ch, true)
+        })
+        .collect();
+    english_form(&atoms.iter().collect::<Vec<_>>())
+}
+
 /// 통일영어점자 §9 의 글자체 표지는 낱말·구간 단위로 적는다. 글자가 든 강조 구간 안의
 /// 문장 부호는 구간에 딸려 따로 표지를 받지 않으므로 표지를 붙이지 않는다(`*despair,
 /// and fell.*` 의 쉼표·마침표). 글자 없이 기호만 강조한 구간(`*9/11*`, `[!]{.bold}`)은

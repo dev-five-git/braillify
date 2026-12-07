@@ -1703,7 +1703,9 @@ jobs:
             '    }' \
             '  }' \
             '}' > Consumer.java
-          javac -cp "$JAR" Consumer.java
+          # 소스에 한글 리터럴이 있다. JDK 17 의 javac 는 Windows 에서 시스템 코드페이지로
+          # 읽으므로 UTF-8 을 지정해야 "안녕하세요" 가 깨지지 않는다.
+          javac -encoding UTF-8 -cp "$JAR" Consumer.java
           java ${{ matrix.java-options }} -cp "$JAR${{ matrix.path-separator }}." Consumer
 
       - name: Compile and run Kotlin consumer

@@ -1,18 +1,63 @@
-import { mkdtemp, readdir, realpath, rm, unlink } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, realpath, rm, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
+import { spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process'
 
 import type { Partner } from './together-data'
 
-export function chromeFailure(result: SpawnSyncReturns<string>, label: string, elapsed: number, outputExists: boolean) {
+export type ChromeResult = Pick<SpawnSyncReturns<string>, 'status' | 'error' | 'stderr'>
+
+export function chromeFailure(result: ChromeResult, label: string, elapsed: number, outputExists: boolean) {
   const diagnostics = [...(result.stderr || '').matchAll(/\b(?:ERROR|WARNING):[a-zA-Z0-9_.-]+\(\d+\)/g)].map((match) => match[0])
   const code = (result.error as NodeJS.ErrnoException | undefined)?.code || 'none'
   return `Chrome image generation failed: ${label} elapsed=${Math.round(elapsed)}ms status=${result.status} error=${code} outputExistsAfter=${outputExists} (may predate invocation) stderr=${diagnostics.join(',') || '(no recognized diagnostics)'}`
 }
 
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+
+/** A PNG is complete once its last chunk is IEND (length, type, CRC: the type sits 8 bytes from the end). */
+export const pngComplete = (png: Buffer) => png.length >= 20 && png.subarray(0, 8).equals(PNG_SIGNATURE) && png.toString('latin1', png.length - 8, png.length - 4) === 'IEND'
+
+/**
+ * Runs Chrome until it writes a complete PNG to `output`, then stops it.
+ *
+ * Headless Chrome on macOS sometimes writes the screenshot and then never exits, so the
+ * finished file, not the process exit, is the completion signal. The caller removes any
+ * old `output` first so the file can only come from this run.
+ */
+export function captureScreenshot(command: string, args: string[], output: string, timeout: number) {
+  return new Promise<ChromeResult>((resolve) => {
+    const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'] })
+    let stderr = '', captured = false, timedOut = false, settled = false
+    const finish = (result: ChromeResult) => {
+      if (settled) return
+      settled = true
+      clearInterval(poll)
+      clearTimeout(timer)
+      resolve(result)
+    }
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr += chunk })
+    const poll = setInterval(async () => {
+      if (captured || !(await readFile(output).then(pngComplete, () => false))) return
+      captured = true
+      child.kill('SIGKILL')
+    }, 200)
+    const timer = setTimeout(() => {
+      timedOut = true
+      child.kill('SIGKILL')
+    }, timeout)
+    child.on('error', (error) => finish({ status: null, error, stderr }))
+    child.on('exit', (status) => {
+      if (captured) finish({ status: 0, stderr })
+      else if (timedOut) finish({ status: null, error: Object.assign(new Error(`Chrome timed out after ${timeout}ms`), { code: 'ETIMEDOUT' }), stderr })
+      else finish({ status, stderr })
+    })
+  })
+}
+
 export async function withChromeProfile<T>(work: string, run: (profile: string) => T | Promise<T>): Promise<T> {
   const profile = await mkdtemp(join(work, 'profile-'))
-  try { return await run(profile) } finally { await rm(profile, { recursive: true, force: true }) }
+  // Chrome's helper processes can outlive the killed browser for a moment and hold the profile open.
+  try { return await run(profile) } finally { await rm(profile, { recursive: true, force: true, maxRetries: 10 }) }
 }
 
 export const escapeHtml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')

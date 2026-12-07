@@ -1,11 +1,11 @@
-import { expect, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
-import { brailleSvg, chromeFailure, escapeHtml, pruneTogetherImages, translateName, withChromeProfile } from './together-image-utils'
+import { brailleSvg, captureScreenshot, chromeFailure, escapeHtml, pngComplete, pruneTogetherImages, translateName, withChromeProfile } from './together-image-utils'
 
 const cli = join(import.meta.dir, '..', 'target', 'release', process.platform === 'win32' ? 'braillify.exe' : 'braillify')
 const chrome = process.env.CHROME_PATH || Bun.which('google-chrome') || Bun.which('chromium') || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '')
@@ -27,6 +27,53 @@ test('Chrome 실패 진단은 프로세스 상태와 비공개 정보가 제거�
   expect(timeoutMessage).toContain('error=ETIMEDOUT')
   expect(timeoutMessage).toContain('outputExistsAfter=false (may predate invocation)')
   expect(timeoutMessage).toContain('stderr=(no recognized diagnostics)')
+})
+
+const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.alloc(8), Buffer.from([0, 0, 0, 0]), Buffer.from('IEND'), Buffer.from([174, 66, 96, 130])])
+
+test.each([
+  ['complete', png, true],
+  ['truncated', png.subarray(0, png.length - 8), false],
+  ['not a png', Buffer.concat([Buffer.alloc(8), png.subarray(8)]), false],
+  ['empty', Buffer.alloc(0), false],
+] as const)('PNG 완성 여부를 IEND 로 판단한다: %s', (_label, buffer, expected) => {
+  expect(pngComplete(buffer)).toBe(expected)
+})
+
+describe('Chrome 스크린샷 실행', () => {
+  const run = async (script: string, timeout = 10_000) => {
+    const output = join(await mkdtemp(join(tmpdir(), 'braillify-capture-')), 'shot.png')
+    const started = performance.now()
+    const result = await captureScreenshot(process.execPath, ['-e', script, output], output, timeout)
+    return { result, elapsed: performance.now() - started }
+  }
+
+  test('완성된 PNG를 쓰고 멈춘 프로세스는 기다리지 않고 성공으로 끝낸다', async () => {
+    const { result, elapsed } = await run(`require('fs').writeFileSync(process.argv.at(-1), Buffer.from('${png.toString('base64')}', 'base64')); process.stderr.write('[ERROR:x.cc(1)] hang'); setInterval(() => {}, 1000)`, 30_000)
+    expect(result.status).toBe(0)
+    expect(result.error).toBeUndefined()
+    expect(result.stderr).toContain('ERROR:x.cc(1)')
+    expect(elapsed).toBeLessThan(10_000)
+  })
+
+  test('PNG 없이 멈추면 시간 초과로 끝낸다', async () => {
+    const { result } = await run('setInterval(() => {}, 1000)', 300)
+    expect(result.status).toBeNull()
+    expect((result.error as NodeJS.ErrnoException).code).toBe('ETIMEDOUT')
+  })
+
+  test('스스로 끝난 프로세스의 종료 코드를 돌려준다', async () => {
+    const { result } = await run('process.exit(3)')
+    expect(result.status).toBe(3)
+    expect(result.error).toBeUndefined()
+  })
+
+  test('실행 파일이 없으면 실행 오류를 돌려준다', async () => {
+    const output = join(tmpdir(), 'braillify-missing-chrome.png')
+    const result = await captureScreenshot(join(tmpdir(), 'missing-chrome-executable'), [], output, 10_000)
+    expect(result.status).toBeNull()
+    expect((result.error as NodeJS.ErrnoException).code).toBe('ENOENT')
+  })
 })
 
 test('Chrome 프로필은 성공과 실패 직후 정리한다', async () => {

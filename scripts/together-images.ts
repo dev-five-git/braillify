@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import type { Partner } from './together-data'
 
-import { brailleSvg, chromeFailure, escapeHtml, translateName, withChromeProfile } from './together-image-utils'
+import { brailleSvg, captureScreenshot, chromeFailure, escapeHtml, translateName, withChromeProfile } from './together-image-utils'
 export { brailleSvg, escapeHtml, pruneTogetherImages, translateName } from './together-image-utils'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -35,14 +35,15 @@ export async function generateTogetherImages(partners: Partner[], publicDir: str
       const parent = await realpath(dirname(output))
       if (!parent.startsWith(`${safeRoot}${process.platform === 'win32' ? '\\' : '/'}`)) throw new Error('Image output is outside public directory')
       try { if ((await lstat(output)).isSymbolicLink()) throw new Error('Image output cannot be a symlink') } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
-      const args = (profile: string) => ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--user-data-dir=${profile}`, `--window-size=${width},${height}`, `--force-device-scale-factor=${scale}`, '--virtual-time-budget=3000']
+      const args = (profile: string) => ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--use-mock-keychain', '--password-store=basic', `--user-data-dir=${profile}`, `--window-size=${width},${height}`, `--force-device-scale-factor=${scale}`, '--virtual-time-budget=3000']
       if (checkLogo) {
         const check = await withChromeProfile(work, (profile) => spawnSync(chrome, [...args(profile), '--dump-dom', pathToFileURL(page).href], { encoding: 'utf8', timeout: 60000, maxBuffer: 8 * 1024 * 1024 }))
         if (check.error || check.status !== 0) throw new Error(`Chrome logo check failed: ${check.error || check.stderr || `exit ${check.status}`}`)
         if (!check.stdout.includes('data-logo-status="ok"')) throw new Error('Partner logo cannot be decoded or is too large')
       }
+      await rm(output, { force: true })
       const started = performance.now()
-      const result = await withChromeProfile(work, (profile) => spawnSync(chrome, [...args(profile), `--screenshot=${output}`, pathToFileURL(page).href], { encoding: 'utf8', timeout: 60000 }))
+      const result = await withChromeProfile(work, (profile) => captureScreenshot(chrome, [...args(profile), `--screenshot=${output}`, pathToFileURL(page).href], output, 60000))
       if (result.error || result.status !== 0) throw new Error(chromeFailure(result, basename(output), performance.now() - started, existsSync(output)))
       const png = await readFile(output)
       if (png.length < 24 || png.readUInt32BE(16) !== width * scale || png.readUInt32BE(20) !== height * scale) throw new Error('Unexpected generated image dimensions')

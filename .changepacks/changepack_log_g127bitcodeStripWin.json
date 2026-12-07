@@ -1,1 +1,0 @@
-{"changes":{"packages/go/Cargo.toml":"Patch"},"note":"Link with Go 1.27 and later: the static libraries no longer carry the LLVM bitcode sections cgo now refuses, and the Windows build links the synchronization library newer Rust std needs.","date":"2026-12-06T12:00:00.0000000Z"}

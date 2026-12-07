@@ -55,6 +55,10 @@ jobs:
         run: bun install
       - name: Build
         run: bun run build
+      - name: Verify image test prerequisites
+        shell: bash
+        run: |
+          bun -e 'const { existsSync } = require("node:fs"); const exe = process.platform === "win32" ? "target/release/braillify.exe" : "target/release/braillify"; const chrome = process.env.CHROME_PATH || Bun.which("google-chrome") || Bun.which("chromium") || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : ""); if (!existsSync(exe) || !chrome || !(Bun.which(chrome) || existsSync(chrome))) throw new Error("Image integration tests require the release CLI and Chrome");'
       - name: Lint
         run: bun run lint
       - name: reformat
@@ -317,6 +321,28 @@ jobs:
           path: ./apps/landing/out
           retention-days: 1
       - uses: actions/deploy-pages@v5
+
+  together-approval-replies:
+    name: Notify approved partners
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: deploy-landing
+    runs-on: ubuntu-latest
+    concurrency:
+      group: together-approval-replies
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun scripts/send-together-replies.ts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # publish
   changepacks:

@@ -378,6 +378,33 @@ jobs:
         id: changepacks
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+      # changepacks 는 Cargo.toml 버전만 올리고 Cargo.lock 은 그대로 둔다. 그대로
+      # 머지되면 lock 의 워크스페이스 버전이 manifest 와 어긋난다(2.3.0 릴리스).
+      # 열린 "Update Versions" PR 브랜치에 lock 갱신 커밋을 더한다. 그 브랜치는
+      # GITHUB_TOKEN 으로 push 되어 원래 CI 가 돌지 않으므로 이 커밋도 CI 를 바꾸지 않는다.
+      - uses: dtolnay/rust-toolchain@stable
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      - name: Keep Cargo.lock in step with the version bump
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: changepacks/${{ github.ref_name }}
+        run: |
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            echo "No open release PR from $BRANCH"
+            exit 0
+          fi
+          git fetch origin "$BRANCH"
+          git checkout --force -B "$BRANCH" "origin/$BRANCH"
+          cargo update --workspace
+          if git diff --quiet -- Cargo.lock; then
+            echo "Cargo.lock already matches the bumped versions"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Cargo.lock" -- Cargo.lock
+          git push origin "HEAD:$BRANCH"
     outputs:
       changepacks: ${{ steps.changepacks.outputs.changepacks }}
       release_assets_urls: ${{ steps.changepacks.outputs.release_assets_urls }}
@@ -762,24 +789,41 @@ jobs:
           upload_url: ${{ fromJson(needs.changepacks.outputs.release_assets_urls)['libs/braillify/Cargo.toml'] }}
           asset_path: ${{ matrix.binary_name }}
 
+  # changepacks 출력이 아니라 "manifest 버전이 crates.io 에 있는가" 로 정한다.
+  # changepacks 출력은 릴리스 커밋에서만 libs/braillify 를 담으므로, 그 실행에서
+  # publish 가 빠지면(2.3.0) 다음 main push 에서 다시 시도할 길이 없었다.
+  # main push 마다 돌지만 이미 있는 버전이면 바로 끝난다.
   cargo-publish:
     name: Cargo Publish
     runs-on: ubuntu-latest
-    if: ${{ contains(needs.changepacks.outputs.changepacks, 'libs/braillify') }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     needs:
       - changepacks
     steps:
       - uses: actions/checkout@v7
       - name: Publish to Cargo
         run: |
-          # Cargo.toml 의 현재 버전이 이미 crates.io 에 publish 되어 있으면 nothing to do.
-          # (버전을 bump 하면 새 버전은 아직 존재하지 않으므로 정상 publish 됨)
-          VERSION=$(cargo pkgid -p braillify | sed -E 's/.*[#@]([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
-          if curl -fsSL "https://crates.io/api/v1/crates/braillify/$VERSION" \
-               -H "User-Agent: braillify-ci" >/dev/null 2>&1; then
-            echo "::notice::braillify@$VERSION is already on crates.io. Nothing to publish (bump version to release a new one)."
-            exit 0
+          # 버전은 Cargo.toml 에서 읽는다. `cargo pkgid` 는 Cargo.lock 을 읽어서,
+          # changepacks 가 lock 을 갱신하지 않은 2.3.0 릴리스에서 2.2.0 을 보고 건너뛰었다.
+          VERSION=$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name == "braillify") | .version')
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not read the braillify version from libs/braillify/Cargo.toml"
+            exit 1
           fi
+          STATUS=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "User-Agent: braillify-ci" \
+            "https://crates.io/api/v1/crates/braillify/$VERSION")
+          case "$STATUS" in
+            200)
+              echo "::notice::braillify@$VERSION is already on crates.io. Nothing to publish."
+              exit 0 ;;
+            404) ;;
+            *)
+              echo "::error::crates.io answered HTTP $STATUS for braillify@$VERSION"
+              exit 1 ;;
+          esac
+          # --locked 는 주지 않는다. lock 이 뒤처져 있어도 cargo 가 스스로 갱신한다.
           cargo publish -p braillify
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

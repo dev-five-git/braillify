@@ -14,7 +14,7 @@ plugins {
 }
 
 group = "io.github.kdyann"
-version = "0.1.0"
+version = "0.2.0"
 description = "Korean text-to-braille conversion for Java and Kotlin"
 
 repositories {

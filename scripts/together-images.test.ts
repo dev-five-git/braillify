@@ -44,7 +44,7 @@ describe('Chrome 스크린샷 실행', () => {
   const run = async (script: string, timeout = 10_000) => {
     const output = join(await mkdtemp(join(tmpdir(), 'braillify-capture-')), 'shot.png')
     const started = performance.now()
-    const result = await captureScreenshot(process.execPath, ['-e', script, output], output, timeout)
+    const result = await captureScreenshot(process.execPath, ['-e', script, output], output, timeout, 300)
     return { result, elapsed: performance.now() - started }
   }
 
@@ -54,6 +54,12 @@ describe('Chrome 스크린샷 실행', () => {
     expect(result.error).toBeUndefined()
     expect(result.stderr).toContain('ERROR:x.cc(1)')
     expect(elapsed).toBeLessThan(10_000)
+  })
+
+  test('PNG를 쓰고 스스로 끝나면 그대로 성공한다', async () => {
+    const { result } = await run(`require('fs').writeFileSync(process.argv.at(-1), Buffer.from('${png.toString('base64')}', 'base64')); setTimeout(() => {}, 250)`)
+    expect(result.status).toBe(0)
+    expect(result.error).toBeUndefined()
   })
 
   test('PNG 없이 멈추면 시간 초과로 끝낸다', async () => {

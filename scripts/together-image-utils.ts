@@ -1,6 +1,6 @@
 import { mkdtemp, readdir, readFile, realpath, rm, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
-import { spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess, type SpawnSyncReturns } from 'node:child_process'
 
 import type { Partner } from './together-data'
 
@@ -17,33 +17,41 @@ const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
 /** A PNG is complete once its last chunk is IEND (length, type, CRC: the type sits 8 bytes from the end). */
 export const pngComplete = (png: Buffer) => png.length >= 20 && png.subarray(0, 8).equals(PNG_SIGNATURE) && png.toString('latin1', png.length - 8, png.length - 4) === 'IEND'
 
+/** Stops a process and the helpers it started: killing only Chrome's browser process leaves renderers holding its files. */
+// One expression so line coverage does not depend on the OS. On POSIX the child leads its own group (`detached`).
+const killTree = (child: ChildProcess) => process.platform === 'win32' ? spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']) : process.kill(-child.pid!, 'SIGKILL')
+
 /**
- * Runs Chrome until it writes a complete PNG to `output`, then stops it.
+ * Runs Chrome until it exits, or until it has written a complete PNG to `output` and then
+ * fails to exit within `grace` ms.
  *
- * Headless Chrome on macOS sometimes writes the screenshot and then never exits, so the
- * finished file, not the process exit, is the completion signal. The caller removes any
- * old `output` first so the file can only come from this run.
+ * Headless Chrome on macOS sometimes writes the screenshot and then never exits, so a
+ * finished file counts as success. Chrome that exits by itself is left to do so, which lets
+ * it reap its helper processes. The caller removes any old `output` first so the file can
+ * only come from this run.
  */
-export function captureScreenshot(command: string, args: string[], output: string, timeout: number) {
+export function captureScreenshot(command: string, args: string[], output: string, timeout: number, grace = 2000) {
   return new Promise<ChromeResult>((resolve) => {
-    const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'] })
+    const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' })
     let stderr = '', captured = false, timedOut = false, settled = false
+    let stop: ReturnType<typeof setTimeout> | undefined
     const finish = (result: ChromeResult) => {
       if (settled) return
       settled = true
       clearInterval(poll)
       clearTimeout(timer)
+      clearTimeout(stop)
       resolve(result)
     }
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr += chunk })
     const poll = setInterval(async () => {
       if (captured || !(await readFile(output).then(pngComplete, () => false))) return
       captured = true
-      child.kill('SIGKILL')
+      stop = setTimeout(() => killTree(child), grace)
     }, 200)
     const timer = setTimeout(() => {
       timedOut = true
-      child.kill('SIGKILL')
+      killTree(child)
     }, timeout)
     child.on('error', (error) => finish({ status: null, error, stderr }))
     child.on('exit', (status) => {

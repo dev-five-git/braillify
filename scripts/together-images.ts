@@ -66,5 +66,5 @@ export async function generateTogetherImages(partners: Partner[], publicDir: str
         for (const color of ['light', 'dark']) await render(badge(color === 'dark'), 300, 80, join(publicDir, 'together/badge', `org-${partner.issue}-${color}${suffix}.png`), scale)
       }
     }
-  } finally { await rm(work, { recursive: true, force: true }) }
+  } finally { await rm(work, { recursive: true, force: true, maxRetries: 10 }) }
 }

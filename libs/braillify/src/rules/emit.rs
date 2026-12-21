@@ -1707,6 +1707,31 @@ mod tests {
         );
     }
 
+    /// 묶음표가 앞 어절에서 열렸으면 사이의 빈칸을 건너 끝까지 훑고(`(A B)`),
+    /// 낱말도 빈칸도 아닌 토큰을 만나면 거기서 멈춘다.
+    #[rstest::rstest]
+    #[case::opens_in_an_earlier_word(
+        vec![word_token("(A"), Token::Space(SpaceKind::Regular), word_token("B)")],
+        true
+    )]
+    #[case::earlier_word_without_ascii(
+        vec![word_token("(가"), Token::Space(SpaceKind::Regular), word_token("나)")],
+        false
+    )]
+    #[case::stops_at_a_pre_encoded_token(
+        vec![word_token("(A"), Token::PreEncoded(vec![0]), word_token("B)")],
+        false
+    )]
+    fn closed_enclosure_scan_crosses_spaces_only(
+        #[case] tokens: Vec<Token<'static>>,
+        #[case] expected: bool,
+    ) {
+        assert_eq!(
+            closed_enclosure_before_contains_ascii(&tokens, tokens.len()),
+            expected
+        );
+    }
+
     #[test]
     fn new_section_probe_handles_a_mode_prefix_without_a_current_word() {
         let tokens = vec![

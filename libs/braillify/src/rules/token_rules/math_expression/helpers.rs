@@ -1040,6 +1040,7 @@ mod tests {
     #[case::denominator_group("2/(삼+오)", true)]
     #[case::numerator_group("(자연수)/2", true)]
     #[case::group_after_operator("1+(자연수)/2", true)]
+    #[case::nested_group("((삼)+1)/2", true)]
     #[case::unmatched_closer_is_skipped("가)2/(삼)", true)]
     #[case::roman_word_gloss("ICT(정보통신기술)/SW", false)]
     #[case::name_gloss("Phoebe(임성한)/연출", false)]

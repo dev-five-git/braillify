@@ -289,6 +289,14 @@ fn is_number_adjacent_punctuation(ch: char) -> bool {
 mod tests {
     use super::*;
 
+    /// 제32항·제33항 [다만] — 로마자끼리 잇는 물결표는 구간을 끊지 않는다.
+    #[rstest::rstest]
+    #[case::between_roman_numbers("정원(T1~T3)는", "⠨⠻⠏⠒⠦⠄⠴⠠⠞⠼⠁⠈⠔⠠⠞⠼⠉⠠⠴⠉⠵")]
+    #[case::between_letters("정원(A~E)는", "⠨⠻⠏⠒⠦⠄⠴⠠⠁⠈⠔⠠⠑⠠⠴⠉⠵")]
+    fn tilde_between_roman_items_stays_in_the_section(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+
     /// 제32항·제35항 — 로마자와 숫자가 이어지는 구간 안의 쉼표와 `%`는 통일영어점자로
     /// 적고, 한글이 이어지면 한글 점자로 적는다.
     #[rstest::rstest]

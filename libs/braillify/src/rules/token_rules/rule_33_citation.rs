@@ -126,11 +126,16 @@ impl TokenRule for Rule33CitationYearSuffixRule {
         });
         // letter
         bytes.push(encode_english(letter)?);
-        // 구두점 — 영어 모드 inside
+        // 구두점 — 로마자 항목이 이어지면 구간 안의 통일영어점자 쉼표, 한글이 이어지면
+        // 제33항 본문의 한글 쉼표
         // `match_year_suffix` returns Some only when punct is `,`, `;`, or `.`
         // (see lines 62-64), so no defensive `_ =>` arm is needed.
         if punct == ',' {
-            bytes.push(decode_unicode('⠂'));
+            bytes.push(decode_unicode(if next_word_leaves_roman(tokens, index) {
+                '⠐'
+            } else {
+                '⠂'
+            }));
         } else if punct == ';' {
             bytes.push(decode_unicode('⠰'));
             bytes.push(decode_unicode('⠆'));
@@ -141,6 +146,22 @@ impl TokenRule for Rule33CitationYearSuffixRule {
 
         Ok(TokenAction::Replace(Token::PreEncoded(bytes)))
     }
+}
+
+/// 쉼표 다음 어절이 한글이나 한글에 딸린 수로 시작하는지 본다 (제33항).
+fn next_word_leaves_roman(tokens: &[Token<'_>], index: usize) -> bool {
+    tokens[index + 1..]
+        .iter()
+        .find_map(|token| match token {
+            Token::Word(word) => Some(word),
+            _ => None,
+        })
+        .is_some_and(|word| {
+            word.chars
+                .first()
+                .is_some_and(|ch| crate::utils::is_korean_char(*ch))
+                || crate::english_logic::begins_korean_mode_number(word.chars.iter().copied())
+        })
 }
 
 /// Walk backward through `tokens[..index]` looking for the nearest non-space/
@@ -273,6 +294,26 @@ mod tests {
         let mut state = EncoderState::new(false);
         let action = r.apply(&tokens, 0, &mut state).unwrap();
         assert!(matches!(action, TokenAction::Replace(Token::PreEncoded(_))));
+    }
+
+    /// 제33항 — 쉼표는 로마자와 한글 사이에서만 한글 점자로 적는다.
+    #[rstest::rstest]
+    #[case::roman_item_follows("1998b", 2)]
+    #[case::korean_follows("정원", 16)]
+    #[case::korean_number_follows("2014년", 16)]
+    fn comma_cell_follows_the_next_item(#[case] next: &str, #[case] comma: u8) {
+        let tokens = vec![
+            word_token("1998a,"),
+            Token::Space(SpaceKind::Regular),
+            word_token(next),
+        ];
+        let action = Rule33CitationYearSuffixRule
+            .apply(&tokens, 0, &mut EncoderState::new(true))
+            .unwrap();
+        assert!(matches!(
+            action,
+            TokenAction::Replace(Token::PreEncoded(bytes)) if bytes.last() == Some(&comma)
+        ));
     }
 
     #[test]

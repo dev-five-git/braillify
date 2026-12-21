@@ -567,6 +567,15 @@ pub(crate) fn should_render_symbol_as_english(
                 && prev_ascii_letter_or_digit(word_chars, index)
                 && next_ascii_letter_or_digit(word_chars, index, remaining_words)
         }
+        // 제33항 [다만]은 로마자와 **한글** 사이의 물결표 앞에 종료표를 적게 한다.
+        // 로마자끼리 잇는 물결표(`T1~T3`, `(A~E)`)는 제32항의 로마자 구간 안에 있다.
+        '~' | '∼' => {
+            is_english
+                && prev_char.is_some_and(|ch| ch.is_ascii_alphanumeric())
+                && word_chars
+                    .get(index + 1)
+                    .is_some_and(char::is_ascii_alphabetic)
+        }
         '/' | '@' | '#' | '.' | '_' | ':' => {
             let prev_ascii = prev_ascii_letter_or_digit(word_chars, index);
             let next_ascii = next_ascii_letter_or_digit(word_chars, index, remaining_words)
@@ -753,6 +762,8 @@ mod tests {
     #[case::stop_after_korean_number("CC(파72.", 6, &["7,159야드)"], true, false, false, false)]
     #[case::slash_after_korean_number("CC(파72/7,159야드)", 6, &[], true, false, false, false)]
     #[case::stop_after_roman_number("파CC72.5", 5, &[], true, false, false, true)]
+    #[case::tilde_between_roman("T1~T3", 2, &[], true, true, false, true)]
+    #[case::tilde_before_korean("T1~나", 2, &[], true, true, false, false)]
     #[case::rule_39_english_majority("(Korean:", 0, &["반찬)"], true, true, true, true)]
     // 닫는 따옴표 뒤는 제56항의 한국어 괄호, 제39항 문서에서만 UEB 괄호.
     #[case::after_closing_quote("’(Motor", 1, &[], true, true, false, false)]

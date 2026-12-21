@@ -237,6 +237,48 @@ pub(super) fn is_strong_mixed_math_candidate(chars: &[char], text: &str) -> bool
         || has_function_call
 }
 
+/// 수학 제7항 2 — 빗금으로 적은 분수에서 한글이 든 묶음이 분자나 분모인지 본다
+/// (`2/(삼+오)`, `(자연수)/2`). 묶음이 빗금에 닿아 있고, 스스로 한 항이어야 한다.
+/// 낱말에 붙어 그 낱말을 풀이하는 괄호(`ICT(정보통신기술)/SW`, `Phoebe(임성한)/연출`)는
+/// 분수의 항이 아니라 제34항의 묶음표이고, 빗금도 한글 제49항의 빗금이다.
+fn korean_group_is_a_fraction_operand(chars: &[char]) -> bool {
+    let mut open_stack: Vec<(usize, bool)> = Vec::new();
+    for (at, &c) in chars.iter().enumerate() {
+        match c {
+            '(' => open_stack.push((at, false)),
+            ')' => {
+                let Some((open, has_korean)) = open_stack.pop() else {
+                    continue;
+                };
+                if let Some(parent) = open_stack.last_mut() {
+                    parent.1 |= has_korean;
+                }
+                if !has_korean {
+                    continue;
+                }
+                let previous = open.checked_sub(1).map(|before| chars[before]);
+                let stands_alone = previous.is_none_or(|before| {
+                    matches!(
+                        before,
+                        '=' | '+' | '-' | '\u{2212}' | '×' | '÷' | '/' | '(' | ' '
+                    )
+                });
+                let divides = chars.get(at + 1) == Some(&'/');
+                if previous == Some('/') || (stands_alone && divides) {
+                    return true;
+                }
+            }
+            _ if is_korean_char(c) => {
+                if let Some(group) = open_stack.last_mut() {
+                    group.1 = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 /// 수식은 괄호가 맞물린다. 한쪽만 남은 괄호는 앞뒤 어절로 이어지는 산문의 조각
 /// 이므로(`LTE),`, `S(PLAN`) 제11항의 경계를 두지 않는다.
 pub(super) fn has_balanced_brackets(chars: &[char]) -> bool {
@@ -330,7 +372,7 @@ pub(super) fn try_encode_math_slice(chars: &[char], math_context: MathContext) -
     math::encoder::encode_math_expression_with_context(&text, math_context).ok()
 }
 
-pub(super) fn is_mixed_math_expression(chars: &[char], text: &str) -> bool {
+pub(super) fn is_mixed_math_expression(chars: &[char]) -> bool {
     let has_korean = chars.iter().any(|c| is_korean_char(*c));
     let has_root = chars.contains(&'√');
     let has_parens = chars.iter().any(|c| matches!(*c, '(' | ')'));
@@ -345,20 +387,7 @@ pub(super) fn is_mixed_math_expression(chars: &[char], text: &str) -> bool {
     // (3) 한글 명사구 + 수식 연산: `원의 둘레 = 반지름 × ...` (라인 12).
     //     — 한글 명사구는 공백으로 구분된 한글 단어. 일반 산식 `5개−3개=2개`은 공백 없음.
     let fraction_with_korean =
-        has_parens && has_math_op && (text.contains("/(") || text.contains(")/")) && {
-            // 괄호 안 한글 여부 확인 — `(`와 매칭되는 `)` 사이 한글 있어야
-            let mut depth = 0i32;
-            let mut korean_in_parens = false;
-            for c in chars {
-                match *c {
-                    '(' => depth += 1,
-                    ')' => depth -= 1,
-                    _ if depth > 0 && is_korean_char(*c) => korean_in_parens = true,
-                    _ => {}
-                }
-            }
-            korean_in_parens
-        };
+        has_parens && has_math_op && korean_group_is_a_fraction_operand(chars);
 
     let root_with_korean = has_root
         && chars
@@ -388,7 +417,7 @@ pub(super) fn try_encode_mixed_math_slice(
     }
 
     let text: String = chars.iter().collect();
-    if !is_mixed_math_expression(chars, &text) {
+    if !is_mixed_math_expression(chars) {
         return None;
     }
 
@@ -863,7 +892,7 @@ pub(super) fn split_mixed_math_word(
             return None;
         }
         let suffix_text: String = suffix_chars.iter().collect();
-        let suffix_is_math = is_mixed_math_expression(suffix_chars, &suffix_text)
+        let suffix_is_math = is_mixed_math_expression(suffix_chars)
             || is_math_expression(suffix_chars, &suffix_text);
         if !suffix_is_math {
             return None;
@@ -1005,12 +1034,25 @@ mod tests {
         assert!(result.is_some());
     }
 
-    #[test]
-    fn mixed_fraction_detects_korean_inside_the_parenthesized_operand() {
-        let text = "2/(삼+오)";
+    /// 수학 제7항 2: 한글이 든 묶음이 빗금의 한 항일 때만 분수다. 낱말을 풀이하는
+    /// 괄호 뒤의 빗금은 산문의 빗금이다.
+    #[rstest::rstest]
+    #[case::denominator_group("2/(삼+오)", true)]
+    #[case::numerator_group("(자연수)/2", true)]
+    #[case::group_after_operator("1+(자연수)/2", true)]
+    #[case::unmatched_closer_is_skipped("가)2/(삼)", true)]
+    #[case::roman_word_gloss("ICT(정보통신기술)/SW", false)]
+    #[case::name_gloss("Phoebe(임성한)/연출", false)]
+    #[case::unit_gloss("340Gcal(기가칼로리)/h", false)]
+    #[case::korean_gloss("전화(승용)/기아", false)]
+    #[case::group_without_korean("(2)/가", false)]
+    fn mixed_fraction_needs_a_korean_group_as_an_operand(
+        #[case] text: &str,
+        #[case] expected: bool,
+    ) {
         let chars = text.chars().collect::<Vec<_>>();
 
-        assert!(is_mixed_math_expression(&chars, text));
+        assert_eq!(is_mixed_math_expression(&chars), expected);
     }
 
     #[test]

@@ -584,11 +584,17 @@ pub(crate) fn should_render_symbol_as_english(
             // 제33항 [다만] — 앞에 로마자가 없이 숫자만 온 빗금은 단위를 가르는
             // 기호이지 제74항 디지털 표기의 일부가 아니다(`17.1/km`). 구간을 열지
             // 않으므로 로마자표가 붙지 않고, 뒤의 로마자가 제 구간을 연다.
-            if symbol == '/'
-                && !is_english
-                && !word_chars[..index].iter().any(char::is_ascii_alphabetic)
-            {
-                return false;
+            // 한글에 붙은 수 뒤의 온점과 빗금(`정산CC(파72. 7,159야드)`)도 같다. 그 수는
+            // 한글 어절의 것이므로, 한글보다 앞에 있는 로마자는 근거가 되지 않는다.
+            if matches!(symbol, '/' | '.') && !is_english {
+                let korean = word_chars[..index]
+                    .iter()
+                    .rposition(|ch| utils::is_korean_char(*ch));
+                let run = &word_chars[korean.map_or(0, |at| at + 1)..index];
+                if (symbol == '/' || korean.is_some()) && !run.iter().any(char::is_ascii_alphabetic)
+                {
+                    return false;
+                }
             }
 
             (prev_ascii && next_ascii)
@@ -744,6 +750,9 @@ mod tests {
         false,
         false
     )]
+    #[case::stop_after_korean_number("CC(파72.", 6, &["7,159야드)"], true, false, false, false)]
+    #[case::slash_after_korean_number("CC(파72/7,159야드)", 6, &[], true, false, false, false)]
+    #[case::stop_after_roman_number("파CC72.5", 5, &[], true, false, false, true)]
     #[case::rule_39_english_majority("(Korean:", 0, &["반찬)"], true, true, true, true)]
     // 닫는 따옴표 뒤는 제56항의 한국어 괄호, 제39항 문서에서만 UEB 괄호.
     #[case::after_closing_quote("’(Motor", 1, &[], true, true, false, false)]

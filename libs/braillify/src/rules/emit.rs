@@ -390,6 +390,11 @@ fn enter_roman_before_ueb_prefix(
     }
 }
 
+/// 수학 점자의 관계 기호 점형: = ⠒⠒, ≠ ⠨⠒⠒, ≤ ⠐⠐, < ⠐⠒, > ⠒⠐.
+/// 점형이 짧고 다른 뜻과 겹칠 가능성이 낮은 것만 든다.
+const RELATION_OPERATOR_CELLS: &[&[u8]] =
+    &[&[18, 18], &[40, 18, 18], &[16, 16], &[16, 18], &[18, 16]];
+
 /// PDF 수학 — `Word(math)+Space+Word(=/==/관계)+Space+Word(math)` 패턴에서
 /// 등호 양옆 Space 토큰을 묵음 처리한다. 점역 결과는 `expr⠒⠒expr`로 인접한다.
 fn is_math_operator_space_suppression<'a>(tokens: &'a [Token<'a>], space_idx: usize) -> bool {
@@ -402,18 +407,8 @@ fn is_math_operator_space_suppression<'a>(tokens: &'a [Token<'a>], space_idx: us
                     })
             }
             // PDF — MathExpressionTokenRule이 관계연산자 Word를 PreEncoded로 변환한 결과.
-            // 등호/부등호/관계기호의 점역 결과는 다음과 같다 (소스: rule_3, rule_4, math_symbol_shortcut).
             // 셀 시퀀스가 정확히 일치하면 관계연산자로 본다.
-            // 향후 Token 메타데이터로 의미를 보존하는 방향이 더 안전하지만, 현 구조에서는
-            // 점형이 짧고 충돌 가능성이 낮은 셀들만 골라 매칭한다.
-            Some(Token::PreEncoded(bytes)) => matches!(
-                bytes.as_slice(),
-                [18, 18]                  // ⠒⠒ : =
-                | [40, 18, 18]            // ⠨⠒⠒ : ≠
-                | [16, 16]                // ⠐⠐ : ≤  
-                | [16, 18]                // ⠐⠒ : <
-                | [18, 16] // ⠒⠐ : >
-            ),
+            Some(Token::PreEncoded(bytes)) => RELATION_OPERATOR_CELLS.contains(&bytes.as_slice()),
             _ => false,
         }
     }

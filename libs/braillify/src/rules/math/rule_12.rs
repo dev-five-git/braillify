@@ -57,21 +57,6 @@ fn next_is_membership_symbol(tokens: &[MathToken], i: usize) -> bool {
     )
 }
 
-/// 현재 위치에서 시작해 좌측을 스캔, 적분(∫/∬/∮) 기호를 만나면 true 반환.
-/// 단, 다른 연산자/`=`를 만나면 새로운 적분 블록이 아니므로 false.
-fn integral_context_for_differential(tokens: &[MathToken], idx: usize) -> bool {
-    let mut i = idx;
-    while i > 0 {
-        i -= 1;
-        match tokens.get(i) {
-            Some(MathToken::MathSymbol('\u{222B}' | '\u{222C}' | '\u{222E}')) => return true,
-            Some(MathToken::Operator('=')) => return false,
-            _ => continue,
-        }
-    }
-    false
-}
-
 pub fn prev_non_space(tokens: &[MathToken], mut idx: usize) -> Option<&MathToken> {
     while idx > 0 {
         idx -= 1;
@@ -154,17 +139,9 @@ pub fn encode_variable(
         return Ok(true);
     }
 
-    // PDF 수학 — 숫자 직후 변수의 ⠐ 연결 표지.
-    //  - 식 시작부의 `Number Variable` (i==1)
-    //  - 적분 안 `Number d Variable` (미분소): `∫3dx` → ⠮⠼⠉⠐⠙⠭
-    let needs_number_variable_link = *prev_was_number
-        && *i >= 1
-        && matches!(
-            tokens.get(*i + 1),
-            Some(MathToken::Variable(_) | MathToken::UpperVariable(_))
-        )
-        && (*i == 1 || (c == 'd' && integral_context_for_differential(tokens, *i)));
-    if needs_number_variable_link {
+    // PDF 수학 제12항 [다만]·[붙임] — 곱셈 기호가 생략된 수와 로마자 사이에는 ⠐을
+    // 적는다. a~j 는 숫자와 점형이 같아 ⠐이 없으면 `3a` 가 31로 읽힌다.
+    if *prev_was_number && matches!(c, 'a'..='j') {
         result.push(16);
     }
     // PDF 제60항 2-나 — set-builder notation `{x|x는 ...}` 내부에서 math letter가
@@ -650,28 +627,20 @@ mod tests {
         assert!(prev_non_space(&toks, 0).is_none());
     }
 
-    /// integral_context_for_differential — true when ∫ found scanning backwards.
-    /// Drives line 19-22 (match arms for integral symbols and `=`).
-    #[test]
-    fn integral_context_for_differential_paths() {
-        // ∫...d → true
-        let toks = vec![
-            MathToken::MathSymbol('\u{222B}'),
-            MathToken::Number("3".into()),
-            MathToken::Variable('d'),
-        ];
-        assert!(integral_context_for_differential(&toks, 2));
-        // ...=...d → false (operator stops scan, drives line 20)
-        let toks = vec![
-            MathToken::MathSymbol('\u{222B}'),
-            MathToken::Number("3".into()),
-            MathToken::Operator('='),
-            MathToken::Variable('d'),
-        ];
-        assert!(!integral_context_for_differential(&toks, 3));
-        // no ∫ → false (drives line 24)
-        let toks = vec![MathToken::Variable('d')];
-        assert!(!integral_context_for_differential(&toks, 0));
+    /// PDF 수학 제12항 [다만]·[붙임] — 곱셈 기호가 생략된 수와 a~j 사이에는 ⠐을 적는다.
+    /// 식 안의 자리나 뒤따르는 토큰과는 상관없고, k~z 앞에는 적지 않는다.
+    #[rstest::rstest]
+    #[case::alone("$3a$", "⠼⠉⠐⠁")]
+    #[case::last_listed_letter("$3j$", "⠼⠉⠐⠚")]
+    #[case::before_operator("$3a+1$", "⠼⠉⠐⠁⠢⠼⠁")]
+    #[case::after_operator("$x+3a$", "⠭⠢⠼⠉⠐⠁")]
+    #[case::discriminant("$b^2-4ac$", "⠃⠘⠼⠃⠔⠼⠙⠐⠁⠉")]
+    #[case::in_root("$\\sqrt{3a}$", "⠜⠷⠼⠉⠐⠁⠾")]
+    #[case::multi_digit("$12a$", "⠼⠁⠃⠐⠁")]
+    #[case::first_unlisted_letter("$3k$", "⠼⠉⠅")]
+    #[case::unlisted_before_letter("$3xy$", "⠼⠉⠭⠽")]
+    fn number_letter_separator(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).unwrap(), expected);
     }
 
     /// y^{(n)} derivative: content already wrapped path drives line 54-69.

@@ -643,6 +643,16 @@ pub(crate) fn should_keep_english_mode_for_symbol(
     {
         return true;
     }
+    // 제74항·제34항: 묶음표 안 주소의 끝 빗금(`(http://a.kr/)`)도 주소의 일부다.
+    // 닫는 묶음표가 로마자 구간을 끝내므로 빗금 앞에 종료표를 적지 않는다.
+    // 제33항 [다만]의 빗금은 로마자와 한글 사이의 것(`KTX/새마을호`)이다.
+    if symbol == '/'
+        && index > 0
+        && word_chars[index - 1].is_ascii_alphanumeric()
+        && matches!(word_chars.get(index + 1), Some(')' | ']' | '}'))
+    {
+        return true;
+    }
 
     should_render_symbol_as_english(
         true,
@@ -1252,6 +1262,8 @@ mod roman_word_enclosure_coverage {
     #[rstest::rstest]
     #[case::address_continues(&['h','t','t','p','s',':','/','/','a','.','b'], 6, true)]
     #[case::separator_ends_the_word(&['h','t','t','p','s',':','/','/'], 7, false)]
+    #[case::trailing_slash_before_closing_bracket(&['(','h',':','/','/','a','/',')','에'], 6, true)]
+    #[case::trailing_slash_before_hangul(&['h',':','/','/','a','/','에'], 5, false)]
     #[case::not_a_notation_symbol(&['a','b','c'], 1, false)]
     fn a_digital_address_separator_keeps_english_mode(
         #[case] word: &[char],

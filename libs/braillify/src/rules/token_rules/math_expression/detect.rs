@@ -92,6 +92,29 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
         return false;
     }
 
+    // 제43항 [다만]·제51항 [다만 2]: 숫자 사이의 쌍점은 시각이나 점수를 나누고
+    // (`19:55-20:30`, `4-2(4:11,`), 숫자 사이의 가운뎃점은 날짜나 차례를 나눈다
+    // (`3·15(3·15`, `1·5·8)`). 가운뎃점은 괄호가 붙은 나열일 때만 여기서 가른다 —
+    // 수만 이은 `6·9`는 수학 제2항의 곱셈이고, 뺄셈표가 함께 있어도(`2·3-1`) 곱셈식이다.
+    let joins_digits = |at: usize| {
+        at.checked_sub(1)
+            .and_then(|before| chars.get(before))
+            .is_some_and(char::is_ascii_digit)
+            && chars.get(at + 1).is_some_and(char::is_ascii_digit)
+    };
+    let all_numeral_list_chars = chars.iter().enumerate().all(|(at, c)| {
+        c.is_ascii_digit()
+            || matches!(c, '-' | '~' | '(' | ')' | '[' | ']' | ',')
+            || (matches!(c, ':' | '\u{00B7}') && joins_digits(at))
+    });
+    if all_numeral_list_chars
+        && !starts_with_signed_minus
+        && (!chars.contains(&'\u{00B7}')
+            || !chars.contains(&'-') && chars.iter().any(|c| matches!(c, '(' | ')')))
+    {
+        return false;
+    }
+
     // PDF 제43항: 숫자 사이에 마침표(소수점)는 일반 수표(⠼)로 처리.
     // 첫 글자가 숫자인 순수 소수(96.7, 3.14 등)는 한글 점자 number rule로 처리.
     // ".47"처럼 점으로 시작하는 형태는 math expression으로 처리.
@@ -343,6 +366,14 @@ mod tests {
     #[case::bracketed_reference_number("[3]", false)]
     #[case::closing_a_bracket_opened_before("2]", false)]
     #[case::score_before_set_scores("3-2[6-4,", false)]
+    #[case::time_range("19:55-20:30,", false)]
+    #[case::set_score_before_points("4-2(4:11,", false)]
+    #[case::date_before_parenthesis("10·26(1979)", false)]
+    #[case::list_closing_an_earlier_bracket("1·5·8)", false)]
+    #[case::product("6·9", true)]
+    #[case::product_and_difference("2·3-1", true)]
+    #[case::product_of_a_group("3·(4+2)", true)]
+    #[case::proportion("2:3=4:6", true)]
     fn prose_punctuation_after_roman_words_is_not_math(
         #[case] input: &str,
         #[case] expected: bool,

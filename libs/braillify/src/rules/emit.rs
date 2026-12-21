@@ -1280,6 +1280,11 @@ fn emit_word(
                                 && english_logic::is_attached_ascii_roman_asterisk(
                                     word_chars, i,
                                 ))
+                            || crate::rules::korean::rule_69::percent_is_inside_roman_section(
+                                word_chars,
+                                i,
+                                remaining_words,
+                            )
                             || rule_33_punctuation_continues_roman_chain(
                                 *symbol,
                                 word_chars,

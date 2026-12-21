@@ -703,6 +703,20 @@ fn roman_unit_continues_into_next_word(ctx: &RuleContext, boundary_index: usize)
             .is_some_and(|ch| ch.is_ascii_alphanumeric())
 }
 
+/// `%`로 끝나거나 쉼표만 더 붙은 어절 다음에 로마자 어절이 오는지 본다.
+pub(crate) fn percent_is_inside_roman_section(
+    word_chars: &[char],
+    index: usize,
+    remaining_words: &[&str],
+) -> bool {
+    word_chars.get(index) == Some(&'%')
+        && matches!(word_chars.get(index + 1..), Some([] | [',']))
+        && remaining_words
+            .first()
+            .and_then(|word| word.chars().next())
+            .is_some_and(|ch| ch.is_ascii_alphabetic())
+}
+
 /// 제35항 `D-100` 은 붙임표로 이어지는 숫자를 같은 로마자 구간에 둔다. 단위 뒤도
 /// 같은 자리여서(`799cc-7`, `25kg-3`) 구간이 닫히지 않는다.
 fn unit_continues_into_number(word: &[char], boundary_index: usize) -> bool {
@@ -822,6 +836,15 @@ impl BrailleRule for Rule69 {
             ctx.emit_slice(&encoded);
             crate::rules::roman_mode::resolve_section_after_unit(ctx.state, continues);
             *ctx.skip_count = consumed.saturating_sub(1);
+            return Ok(RuleResult::Consumed);
+        }
+
+        // 제32항·제35항: 로마자와 숫자가 이어지는 구간은 종료표 없이 로마자 구간으로
+        // 남으므로, 뒤에 로마자가 이어지면 그 안의 `%`는 통일영어점자(3.21)로 적는다.
+        if ctx.state.roman_number_chain
+            && percent_is_inside_roman_section(ctx.word_chars, ctx.index, ctx.remaining_words)
+        {
+            ctx.emit_slice(&encode_unicode_cells("⠨⠴"));
             return Ok(RuleResult::Consumed);
         }
 

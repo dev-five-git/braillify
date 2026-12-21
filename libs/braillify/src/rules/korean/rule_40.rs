@@ -71,10 +71,7 @@ impl BrailleRule for Rule40 {
             if needs_prefix {
                 ctx.emit(NUMBER_INDICATOR);
                 // 제61항: apostrophe/right single quote before number emits ⠄ after 수표
-                if ctx
-                    .prev_char()
-                    .is_some_and(|prev| prev == '\'' || prev == '\u{2019}')
-                {
+                if std::mem::take(&mut ctx.state.apostrophe_before_number) {
                     ctx.emit(4);
                 }
                 // 제48항: a number opening with its decimal point (`.846`) takes
@@ -97,14 +94,14 @@ impl BrailleRule for Rule40 {
 
 /// Whether the `.` at `index` opens a number (`.846`, `(.5)`): a digit follows
 /// it and nothing alphanumeric precedes it, so it is a decimal point rather
-/// than a sentence-final period or an abbreviation dot (`No.1`).
+/// than a sentence-final period or an abbreviation dot (`No.1`, `#.1`).
 pub fn is_leading_decimal_point(word_chars: &[char], index: usize) -> bool {
     word_chars.get(index) == Some(&'.')
         && word_chars.get(index + 1).is_some_and(char::is_ascii_digit)
         && !index
             .checked_sub(1)
             .and_then(|before| word_chars.get(before))
-            .is_some_and(|prev| prev.is_alphanumeric() || *prev == '.')
+            .is_some_and(|prev| prev.is_alphanumeric() || matches!(prev, '.' | '#'))
 }
 
 /// Return whether the digit at `index` follows `digit + (. or ,)`.
@@ -143,6 +140,15 @@ mod tests {
     #[case::nine('9', '⠊')]
     fn encodes_digits(#[case] ch: char, #[case] expected: char) {
         assert_eq!(encode_digit(ch).unwrap(), decode_unicode(expected));
+    }
+
+    /// 제48항 — 소수점으로 시작하는 수만 수표 뒤에 `⠲`를 적는다. 앞에 붙은 숫자
+    /// 기호 뒤의 마침표는 `No.1`처럼 약어의 점이므로 한 번만 적는다.
+    #[rstest::rstest]
+    #[case::leading_decimal_point(".5", "⠼⠲⠑")]
+    #[case::after_number_sign("#.5 정원", "⠸⠹⠲⠼⠑⠀⠨⠻⠏⠒")]
+    fn a_point_is_written_once(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 
     #[test]

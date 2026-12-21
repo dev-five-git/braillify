@@ -141,6 +141,10 @@ pub struct EncoderState {
     /// 0보다 크면 현재 위치는 paired closing 위치이므로 `’`를 `⠴⠄`로 emit.
     /// 0이면 standalone apostrophe로 `⠄` 한 셀만 emit. (PDF 제61항)
     pub unmatched_open_single_quotes: i32,
+    /// 제61항: 직전 `’`가 뒤 숫자의 아포스트로피(`’22`)여서 아직 적지 않았다.
+    /// 숫자 규칙이 수표 뒤에 `⠄`를 적고 끈다. 닫는 따옴표(`‘차트’1위`)는 이미
+    /// `⠴⠄`로 적었으므로 켜지 않는다.
+    pub apostrophe_before_number: bool,
     /// Per-article spans the last Korean syllable produced, handed from
     /// `RuleKorean` to the trace recorder in [`super::engine`].
     ///
@@ -177,6 +181,7 @@ impl EncoderState {
             korean_context_active: false,
             science_context_active: false,
             unmatched_open_single_quotes: 0,
+            apostrophe_before_number: false,
             jamo_spans: None,
         }
     }

@@ -507,8 +507,16 @@ pub(crate) fn should_render_symbol_as_english(
                 && (next_ascii_letter_or_digit(word_chars, index, remaining_words)
                     || matches!(next_char, Some(')' | ']' | '}' | '”' | '’' | '」' | '』')))
         }
-        ',' => {
-            if !is_english {
+        // 제33항이 드는 쉼표와 쌍반점은 로마자 항목 사이에서 로마자 구간 안에 있다
+        // (`VPA, Vector`, `DIMF; Daegu`). 글자 사이에 바로 낀 쌍반점(`a;b`)은 UEB 의
+        // ⠆ 이 묶음 약자 bb 로 읽히므로 여기서 다루지 않는다.
+        ',' | ';' => {
+            if !is_english
+                || (symbol == ';'
+                    && word_chars
+                        .get(index + 1)
+                        .is_some_and(char::is_ascii_alphanumeric))
+            {
                 return false;
             }
 
@@ -1261,6 +1269,19 @@ mod roman_word_enclosure_coverage {
             closed_parenthesis_encloses_roman_word(word, 0, &[]),
             expected
         );
+    }
+
+    /// 제32항·제33항: 로마자 항목 사이의 쌍반점은 UEB 점형이고 구간을 끊지 않는다.
+    /// 로마자와 한글 사이에서는 한글 쌍반점이다.
+    #[rstest::rstest]
+    #[case::between_roman_items("축제(DIMF; Daegu)는", "⠰⠍⠁⠨⠝⠦⠄⠴⠠⠠⠙⠊⠍⠋⠆⠀⠠⠙⠁⠑⠛⠥⠠⠴⠉⠵")]
+    #[case::before_hangul("KT&G;는", "⠴⠠⠠⠅⠞⠈⠯⠠⠛⠰⠆⠉⠵")]
+    #[case::between_letters("곡 HOME;RUN은", "⠈⠭⠀⠴⠠⠠⠓⠕⠍⠑⠰⠆⠰⠠⠠⠗⠥⠝⠲⠵")]
+    fn a_semicolon_between_roman_items_stays_in_the_section(
+        #[case] input: &str,
+        #[case] expected: &str,
+    ) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 
     /// 제74항: 주소 표기의 구분 기호는 주소가 이어지는 동안 구간을 닫지 않는다.

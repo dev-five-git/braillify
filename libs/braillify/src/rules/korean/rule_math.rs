@@ -175,6 +175,17 @@ fn rule_46_padding(ctx: &RuleContext) -> (bool, bool) {
         .is_some_and(|run| !NON_OPERAND_KOREAN_SUFFIXES.contains(&run.as_str()));
     // 한글이 하나도 없는 피연산자는 조사를 달 수 없으므로 그대로 항이다.
     let right_is_bare_operand = right_korean_run.is_none() && !right.is_empty();
+    // 국립국어원 점자 상담 회신(2024-12-04, `1kb=10%`): 로마자 단위가 붙은 양 사이의
+    // 등호도 제46항에 따라 양옆을 띄어 적는다.
+    let left_is_roman_quantity = !left_is_korean_term
+        && ctx.current_char() == '='
+        && left_operand(ctx.word_chars, ctx.index)
+            .iter()
+            .any(char::is_ascii_alphabetic)
+        && !right.is_empty();
+    if left_is_roman_quantity {
+        return (true, true);
+    }
     let pad_left = left_is_korean_term && (right_is_korean_term || right_is_bare_operand);
     (pad_left, left_is_korean_term && right_is_korean_term)
 }
@@ -689,5 +700,21 @@ mod grade_minus_branch_coverage {
             assert!(matches!(outcome, RuleResult::Consumed));
             assert!(!owned.result.is_empty(), "no cells emitted for {text}");
         }
+    }
+}
+
+#[cfg(test)]
+mod roman_quantity_equation {
+    /// 제46항(국립국어원 점자 상담 회신, `1kb=10%`): 로마자 단위가 붙은 양 사이의
+    /// 등호는 양옆을 띄어 적는다. 수만 있는 식은 제45항대로 붙인다.
+    #[rstest::rstest]
+    #[case::unit_equals_percent(
+        "75bp(1bp=0.01%포인트) 인상",
+        "⠼⠛⠑⠴⠃⠏⠦⠄⠼⠁⠴⠃⠏⠲⠀⠒⠒⠀⠼⠚⠲⠚⠁⠴⠏⠀⠙⠥⠟⠓⠪⠠⠴⠀⠟⠇⠶"
+    )]
+    #[case::letter_equals_length("9홀(L=569m) 규모", "⠼⠊⠀⠚⠥⠂⠦⠄⠴⠠⠇⠲⠀⠒⠒⠀⠼⠑⠋⠊⠴⠍⠠⠴⠀⠈⠩⠑⠥")]
+    #[case::numbers_only("5+7=12", "⠼⠑⠢⠼⠛⠒⠒⠼⠁⠃")]
+    fn an_equation_of_roman_quantities_is_spaced(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 }

@@ -784,6 +784,15 @@ pub(crate) fn adjust_roman_unit_boundary(
         || unit_continues_into_number(ctx.word_chars, boundary_index)
 }
 
+/// 로마자 단위 뒤 빗금에 로마자 글자가 이어지면(`mAh/g`, `L/C`) 구간은 빗금을 지나
+/// 계속된다. 종료표만 빼고 구간을 닫아 두면 빗금이 로마자표를 다시 부른다.
+fn slash_joins_roman_letters(word: &[char], boundary_index: usize) -> bool {
+    word.get(boundary_index) == Some(&'/')
+        && word
+            .get(boundary_index + 1)
+            .is_some_and(char::is_ascii_alphabetic)
+}
+
 fn should_insert_separator_after_symbol(symbol: char, next: Option<char>) -> bool {
     SEPARATED_SYMBOLS.contains(&symbol) && next.is_some_and(crate::utils::is_korean_char)
 }
@@ -820,6 +829,7 @@ impl BrailleRule for Rule69 {
                 parse_numeric_ascii_unit_prefix(ctx.word_chars)
         {
             let continues = adjust_roman_unit_boundary(ctx, consumed, &mut unit);
+            let continues = continues || slash_joins_roman_letters(ctx.word_chars, consumed);
             let mut encoded = crate::encode(&numeric)?;
             encoded.extend(unit);
             ctx.emit_slice(&encoded);
@@ -835,6 +845,8 @@ impl BrailleRule for Rule69 {
                 encode_complete_numeric_ascii_unit(ctx.word_chars, ctx.index)
         {
             let continues = adjust_roman_unit_boundary(ctx, ctx.index + consumed, &mut encoded);
+            let continues =
+                continues || slash_joins_roman_letters(ctx.word_chars, ctx.index + consumed);
             // 제35항 `MP4 Player`: 앞 어절에서 이어진 로마자 구간(`FM 98.1 MHz`)의 단위는
             // 새 로마자표 없이 잇는다.
             // 같은 어절 안에서 이미 열린 로마자 구간(`BOD(5.0mg)` — 제35항으로 수까지
@@ -1697,6 +1709,8 @@ mod unit_inside_roman_section {
     #[case::after_roman_word("BOD(5.0mg)와", "⠴⠠⠠⠃⠕⠙⠐⠣⠼⠑⠲⠚⠍⠛⠐⠜⠲⠧")]
     #[case::per_litre("BOD(5.0mg/L)와", "⠴⠠⠠⠃⠕⠙⠐⠣⠼⠑⠲⠚⠍⠛⠸⠌⠠⠇⠐⠜⠲⠧")]
     #[case::after_hangul("가(5.0mg)와", "⠫⠦⠄⠼⠑⠲⠚⠴⠍⠛⠠⠴⠧")]
+    #[case::unit_then_slash_then_letters("전하량 372mAh/g에", "⠨⠾⠚⠐⠜⠶⠀⠼⠉⠛⠃⠴⠍⠠⠁⠓⠸⠌⠛⠲⠝")]
+    #[case::letter_slash_letter("그 L/C는", "⠈⠪⠀⠴⠠⠇⠸⠌⠠⠉⠲⠉⠵")]
     #[case::closing_marks_after_unit("도로 13.6km/l), 그", "⠊⠥⠐⠥⠀⠼⠁⠉⠲⠋⠴⠅⠍⠸⠌⠇⠠⠴⠐⠀⠈⠪")]
     fn a_unit_continues_the_open_section(#[case] input: &str, #[case] expected: &str) {
         assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));

@@ -147,11 +147,9 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
     };
     if let Some(consumed) =
         crate::rules::korean::rule_69::parse_numeric_ascii_unit_expression(unsigned)
-        && (consumed == unsigned.len()
-            || (consumed + 1 == unsigned.len()
-                && unsigned.get(consumed).is_some_and(|symbol| {
-                    crate::english_logic::should_skip_terminator_for_symbol(*symbol)
-                })))
+        && unsigned[consumed..]
+            .iter()
+            .all(|symbol| crate::english_logic::should_skip_terminator_for_symbol(*symbol))
     {
         return false;
     }

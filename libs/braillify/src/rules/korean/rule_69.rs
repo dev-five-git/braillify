@@ -837,14 +837,25 @@ impl BrailleRule for Rule69 {
             let continues = adjust_roman_unit_boundary(ctx, ctx.index + consumed, &mut encoded);
             // 제35항 `MP4 Player`: 앞 어절에서 이어진 로마자 구간(`FM 98.1 MHz`)의 단위는
             // 새 로마자표 없이 잇는다.
-            let continues_section = roman_unit_chain_continues_before(ctx)
+            // 같은 어절 안에서 이미 열린 로마자 구간(`BOD(5.0mg)` — 제35항으로 수까지
+            // 이어진 구간)의 단위도 그 구간의 글자다. 구간을 닫지 않아야 뒤의 닫는
+            // 괄호가 로마자표를 다시 부르지 않는다.
+            let inside_open_section = ctx.index > 0 && ctx.state.is_english;
+            let continues_section = inside_open_section
+                || roman_unit_chain_continues_before(ctx)
                 || (ctx.index == 0 && ctx.roman_section_continues_from_previous_word);
             if continues_section && encoded.first() == Some(&ROMAN_INDICATOR) {
                 encoded.remove(0);
             }
             trim_recent_english_indicator(ctx.result);
             ctx.emit_slice(&encoded);
-            crate::rules::roman_mode::resolve_section_after_unit(ctx.state, continues);
+            crate::rules::roman_mode::resolve_section_after_unit(
+                ctx.state,
+                continues
+                    || (inside_open_section
+                        && encoded.last()
+                            != Some(&crate::rules::korean::rule_29::ROMAN_TERMINATOR)),
+            );
             *ctx.skip_count = consumed.saturating_sub(1);
             return Ok(RuleResult::Consumed);
         }
@@ -1674,6 +1685,20 @@ mod micro_prefix {
     #[case::word_final_micrometre("2.5μm 이하", "⠼⠃⠲⠑⠴⠨⠍⠍⠲⠀⠕⠚")]
     #[case::micro_sign_microampere("0.1\u{00B5}A는", "⠼⠚⠲⠁⠴⠨⠍⠠⠁⠲⠉⠵")]
     fn unit_letters_follow_the_prefix(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+}
+
+#[cfg(test)]
+mod unit_inside_roman_section {
+    /// 제35항·제69항: 로마자와 수가 이어진 구간 안의 단위는 그 구간의 글자다. 로마자표를
+    /// 다시 적지 않고, 닫는 괄호 뒤에서 한 번 닫는다. 한글 뒤 괄호에서는 단위가 제 구간을 연다.
+    #[rstest::rstest]
+    #[case::after_roman_word("BOD(5.0mg)와", "⠴⠠⠠⠃⠕⠙⠐⠣⠼⠑⠲⠚⠍⠛⠐⠜⠲⠧")]
+    #[case::per_litre("BOD(5.0mg/L)와", "⠴⠠⠠⠃⠕⠙⠐⠣⠼⠑⠲⠚⠍⠛⠸⠌⠠⠇⠐⠜⠲⠧")]
+    #[case::after_hangul("가(5.0mg)와", "⠫⠦⠄⠼⠑⠲⠚⠴⠍⠛⠠⠴⠧")]
+    #[case::closing_marks_after_unit("도로 13.6km/l), 그", "⠊⠥⠐⠥⠀⠼⠁⠉⠲⠋⠴⠅⠍⠸⠌⠇⠠⠴⠐⠀⠈⠪")]
+    fn a_unit_continues_the_open_section(#[case] input: &str, #[case] expected: &str) {
         assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 }

@@ -372,39 +372,33 @@ pub(super) fn try_encode_math_slice(chars: &[char], math_context: MathContext) -
     math::encoder::encode_math_expression_with_context(&text, math_context).ok()
 }
 
+/// 한글이 섞인 낱말이 수식인 경우는 셋이다.
+/// (1) 한글이 든 묶음이 빗금 분수의 분자·분모일 때(수학 제7항 2, `2/(삼+오)`).
+/// (2) 근호 바로 뒤에 한글이 올 때(`√분산`).
+/// (3) 로마자 없이 띄어 쓴 한글 명사구 사이에 연산 기호가 있을 때.
 pub(super) fn is_mixed_math_expression(chars: &[char]) -> bool {
-    let has_korean = chars.iter().any(|c| is_korean_char(*c));
-    let has_root = chars.contains(&'√');
-    let has_parens = chars.iter().any(|c| matches!(*c, '(' | ')'));
-    let is_math_op = |c: &char| matches!(*c, '=' | '+' | '/' | '×' | '÷');
-    let has_math_op = chars.iter().any(is_math_op);
-
-    // 좁힌 trigger:
-    // (1) 분수 패턴: 분수 묶음 안에 한글 있을 때만 mixed math 분수 처리 (라인 17 자연수).
-    //     `tan의 값은 2/(3+√5)`처럼 괄호 안 숫자만 있는 분수는 baseline 일반 path가 더 정답.
-    // (2) √ 한글 직접 인접 패턴 (라인 18 `√분산`).
-    // (3) 한글 명사구 + 수식 연산: `원의 둘레 = 반지름 × ...` (라인 12).
-    //     — 한글 명사구는 공백으로 구분된 한글 단어. 일반 산식 `5개−3개=2개`은 공백 없음.
-    let fraction_with_korean =
-        has_parens && has_math_op && korean_group_is_a_fraction_operand(chars);
-
-    let root_with_korean = has_root
-        && chars
-            .windows(2)
-            .any(|w| w[0] == '√' && is_korean_char(w[1]));
-
-    let multi_word_korean_phrase = chars
+    if !chars.iter().any(|c| is_korean_char(*c)) {
+        return false;
+    }
+    if chars
+        .windows(2)
+        .any(|w| w[0] == '√' && is_korean_char(w[1]))
+    {
+        return true;
+    }
+    if !chars
+        .iter()
+        .any(|c| matches!(*c, '=' | '+' | '/' | '×' | '÷'))
+    {
+        return false;
+    }
+    if korean_group_is_a_fraction_operand(chars) {
+        return true;
+    }
+    let has_korean_phrase = chars
         .windows(3)
         .any(|w| is_korean_char(w[0]) && w[1] == ' ' && is_korean_char(w[2]));
-
-    // BMI 같은 영문자 + 한글 mixed 입력은 baseline의 일반 한국어 점역이 옳다.
-    // multi-word Korean 분기는 한글 명사구만 있는 입력으로 제한.
-    let has_english_letter = chars.iter().any(|c| c.is_ascii_alphabetic());
-
-    has_korean
-        && (fraction_with_korean
-            || root_with_korean
-            || (multi_word_korean_phrase && has_math_op && !has_english_letter))
+    has_korean_phrase && !chars.iter().any(|c| c.is_ascii_alphabetic())
 }
 
 pub(super) fn try_encode_mixed_math_slice(
@@ -880,6 +874,12 @@ mod tests {
     #[case::unit_gloss("340Gcal(기가칼로리)/h", false)]
     #[case::korean_gloss("전화(승용)/기아", false)]
     #[case::group_without_korean("(2)/가", false)]
+    #[case::no_korean("2/(3+5)", false)]
+    #[case::root_of_a_korean_word("√분산", true)]
+    #[case::korean_without_an_operator("가(나)", false)]
+    #[case::spaced_korean_phrase("원의 둘레=지름", true)]
+    #[case::spaced_phrase_with_roman("체질량 지수=BMI", false)]
+    #[case::operator_without_a_phrase("가=나", false)]
     fn mixed_fraction_needs_a_korean_group_as_an_operand(
         #[case] text: &str,
         #[case] expected: bool,

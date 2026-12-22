@@ -546,50 +546,10 @@ fn anonymized_person_label_span(chars: &[char]) -> Option<(usize, usize)> {
     None
 }
 
-pub(super) fn encode_anonymized_person_label(chars: &[char]) -> Option<Vec<u8>> {
-    let (&letter, _) = chars.split_first()?;
-    if anonymized_person_label_end(chars, 0) != Some(chars.len()) {
-        return None;
-    }
-
-    let mut encoded = vec![
-        crate::rules::korean::rule_29::ROMAN_INDICATOR,
-        crate::rules::korean::rule_28::UPPERCASE_SINGLE,
-        crate::english::encode_english(letter).ok()?,
-    ];
-    let parenthetical = chars[1..].iter().collect::<String>();
-    encoded.extend(crate::encode(&parenthetical).ok()?);
-    Some(encoded)
-}
-
-pub(super) fn split_anonymized_person_label(chars: &[char]) -> Option<Vec<Token<'static>>> {
-    let mut replacement = Vec::new();
-    let mut cursor = 0usize;
-    let mut found = false;
-
-    while cursor < chars.len() {
-        let Some((relative_start, relative_end)) = anonymized_person_label_span(&chars[cursor..])
-        else {
-            break;
-        };
-        let start = cursor + relative_start;
-        let end = cursor + relative_end;
-        let encoded = encode_anonymized_person_label(&chars[start..end])?;
-        if start > cursor {
-            replacement.push(build_word_token(chars[cursor..start].iter().collect()));
-        }
-        replacement.push(Token::PreEncoded(encoded));
-        cursor = end;
-        found = true;
-    }
-
-    if !found {
-        return None;
-    }
-    if cursor < chars.len() {
-        replacement.push(build_word_token(chars[cursor..].iter().collect()));
-    }
-    Some(replacement)
+/// 낱말 안에 익명 표지가 있으면 그 낱말은 수식이 아니다. 글자는 로마자 규칙이,
+/// 괄호와 나이는 한글 규칙이 적으므로 앞뒤 로마자 구간과도 그대로 이어진다(제29항).
+pub(super) fn has_anonymized_person_label(chars: &[char]) -> bool {
+    anonymized_person_label_span(chars).is_some()
 }
 
 /// Recognize only the suffix shape used after an already-confirmed Korean
@@ -700,8 +660,8 @@ pub(super) fn split_mixed_math_word(
         return None;
     }
 
-    if let Some(replacement) = split_anonymized_person_label(&word.chars) {
-        return Some(replacement);
+    if has_anonymized_person_label(&word.chars) {
+        return None;
     }
 
     let chars = &word.chars;
@@ -846,18 +806,17 @@ mod tests {
     #[case::missing_digits("A()씨", false)]
     fn recognizes_only_anonymized_person_labels(#[case] input: &str, #[case] expected: bool) {
         assert_eq!(
-            anonymized_person_label_span(&input.chars().collect::<Vec<_>>()).is_some(),
+            has_anonymized_person_label(&input.chars().collect::<Vec<_>>()),
             expected
         );
     }
 
+    /// 익명 표지가 든 낱말은 수식으로 쪼개지 않는다.
     #[rstest::rstest]
     #[case::adult("A(54)씨는")]
-    #[case::minor_male("B(17)군에게")]
-    #[case::minor_female("C(16)양은")]
-    #[case::gender_annotation("A(41·여)씨는")]
-    #[case::age_decade("B(30대)씨는")]
-    fn anonymized_person_labels_use_korean_prose_cells(#[case] input: &str) {
+    #[case::listed("B(60)·C(41)씨")]
+    #[case::korean_name_prefix("김모A(41)씨")]
+    fn a_word_with_a_person_label_is_not_split_as_math(#[case] input: &str) {
         let chars = input.chars().collect::<Vec<_>>();
         let word = WordToken {
             text: Cow::Borrowed(input),
@@ -865,38 +824,7 @@ mod tests {
             meta: WordMeta::from_chars(&chars),
         };
 
-        let replacement = split_mixed_math_word(&word, 0, MathContext::default())
-            .expect("honorific resolves the function/prose ambiguity");
-        assert!(matches!(
-            replacement.as_slice(),
-            [Token::PreEncoded(_), Token::Word(_)]
-        ));
-        let Token::PreEncoded(label) = &replacement[0] else {
-            unreachable!();
-        };
-        let (start, end) = anonymized_person_label_span(&chars).expect("label span");
-        let expected = encode_anonymized_person_label(&chars[start..end]).expect("label cells");
-        assert_eq!(label, &expected);
-    }
-
-    #[rstest::rstest]
-    #[case::deferred_marker("B(60)·C(41)씨", 2)]
-    #[case::child_markers("B(6)군·C(3)양이", 2)]
-    #[case::three_people("A(41)씨·B(28)씨와C(27)씨가", 3)]
-    fn splits_every_anonymized_person_label_in_one_token(
-        #[case] input: &str,
-        #[case] expected_labels: usize,
-    ) {
-        let chars = input.chars().collect::<Vec<_>>();
-        let replacement = split_anonymized_person_label(&chars).expect("person-label list");
-
-        assert_eq!(
-            replacement
-                .iter()
-                .filter(|token| matches!(token, Token::PreEncoded(_)))
-                .count(),
-            expected_labels
-        );
+        assert!(split_mixed_math_word(&word, 0, MathContext::default()).is_none());
     }
 
     /// helpers:235 — `try_encode_math_slice` fallback to `crate::encode` when

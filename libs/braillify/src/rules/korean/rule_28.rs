@@ -317,6 +317,11 @@ impl BrailleRule for Rule28 {
                 && ctx.index == 0
                 && ctx.state.english_indicator
                 && ctx.roman_section_continues_from_previous_word
+                // UEB 2.6.3: 뒤에 여는 묶음표가 바로 붙은 글자(`B(36)`)는 홀로 선
+                // 글자가 아니므로 낱말 약자로 읽히지 않는다.
+                && !ctx.word_chars.get(run_end).is_some_and(|next| {
+                    matches!(next, '(' | '[' | '{' | '〈' | '《' | '「' | '『' | '【' | '〔')
+                })
                 && !entire_isolated_rule_28_specimen;
             let shortform_collision = if letter_initialism {
                 requires_grade1_before_spelled_letters(&uppercase_run)
@@ -979,6 +984,16 @@ mod bracket_consistency {
     #[case::inside_corner_brackets("「CD」는", "⠐⠦⠴⠰⠠⠠⠉⠙⠴⠂⠉⠵")]
     #[case::inside_angle_brackets("〈CD〉는", "⠐⠶⠴⠰⠠⠠⠉⠙⠶⠂⠉⠵")]
     fn shortform_collision_ignores_the_bracket_kind(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+
+    /// 제29항: 이어 나오는 로마자는 한 구간이다. 익명 표지의 글자도 앞 로마자 구간을
+    /// 잇고, 여는 괄호가 붙은 글자는 홀로 선 글자가 아니라 1급 기호표가 없다(UEB 2.6.3).
+    #[rstest::rstest]
+    #[case::label_after_roman_word("만난 BJ B(36)씨", "⠑⠒⠉⠒⠀⠴⠠⠠⠃⠚⠀⠠⠃⠦⠄⠼⠉⠋⠠⠴⠠⠠⠕")]
+    #[case::label_alone("만난 B(36)씨", "⠑⠒⠉⠒⠀⠴⠠⠃⠦⠄⠼⠉⠋⠠⠴⠠⠠⠕")]
+    #[case::standing_alone_letter_keeps_grade1("George V였다", "⠴⠠⠛⠑⠕⠗⠛⠑⠀⠰⠠⠧⠲⠱⠌⠊")]
+    fn a_label_continues_the_roman_section(#[case] input: &str, #[case] expected: &str) {
         assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 

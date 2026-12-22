@@ -769,33 +769,6 @@ pub(super) fn has_korean_prefix_roman_hyphen_suffix(chars: &[char]) -> bool {
     })
 }
 
-/// Whether a spaced `A(31)`-shaped label is followed by ordinary Korean prose.
-///
-/// A print-space plus a Korean person role (`도의원`, `교수`, `부장판사`)
-/// resolves the same function-notation ambiguity as an honorific does.  The
-/// explicit mathematical value/product cues remain on the math route.  This
-/// predicate deliberately requires a real source space and an all-Korean next
-/// word; attached particles are handled by the narrower label splitter.
-pub(super) fn next_word_begins_korean_prose_label_context(
-    tokens: &[Token<'_>],
-    index: usize,
-) -> bool {
-    if !matches!(tokens.get(index + 1), Some(Token::Space(_)))
-        || next_word_starts_with_math_value_cue(tokens, index)
-    {
-        return false;
-    }
-
-    next_indexed_word_skip_space(tokens, index + 1).is_some_and(|(next_index, word)| {
-        next_index > index + 1
-            && word.chars.iter().any(|ch| is_korean_char(*ch))
-            && word
-                .chars
-                .iter()
-                .all(|ch| is_korean_char(*ch) || matches!(*ch, ',' | '.' | '!' | '?'))
-    })
-}
-
 /// Rule 34 parenthetical Roman prose headed by a multi-character acronym.
 /// Requiring at least two alphanumeric head characters and rejecting math
 /// operators keeps `f(x)` / `A(x+1)` in the math engine.
@@ -1441,15 +1414,13 @@ pub(super) fn run<'a>(
 
     let text = word.text.as_ref();
 
-    // Preserve the more specific anonymized-person grammar before the general
-    // rule-34 prose-parenthetical guard below.  A Korean name fragment may be
-    // attached before the Roman initial (`모A(61)씨`), so this must split and
-    // retain that prefix rather than merely declining whole-token math.
+    // 익명 표지(`A(61)씨`, `모A(61)씨`, `A(38)`)가 든 낱말은 수식이 아니다. 글자와
+    // 괄호를 로마자·한글 규칙에 그대로 맡긴다.
     if state.english_indicator
         && !state.math_mode_active
-        && let Some(replacement) = split_anonymized_person_label(&word.chars)
+        && has_anonymized_person_label(&word.chars)
     {
-        return Ok(TokenAction::ReplaceMany(replacement));
+        return Ok(TokenAction::Noop);
     }
 
     if is_multiword_closed_roman_parenthetical_head(tokens, index, word)
@@ -1457,19 +1428,6 @@ pub(super) fn run<'a>(
         || is_within_attached_korean_prose_parenthetical(tokens, index)
     {
         return Ok(TokenAction::Noop);
-    }
-
-    // Korean rules 29, 35, 54: in anonymized-person prose, encode the Roman
-    // initial, Korean parentheses and age compositionally even when the
-    // following Korean honorific/role is separated by a print-space.  The
-    // following word is deliberately left as its own token so source spacing
-    // is preserved.
-    if state.english_indicator
-        && !state.math_mode_active
-        && next_word_begins_korean_prose_label_context(tokens, index)
-        && let Some(encoded) = encode_anonymized_person_label(&word.chars)
-    {
-        return Ok(TokenAction::Replace(Token::PreEncoded(encoded)));
     }
 
     // In ordinary Korean prose, rules 28-35 own structurally Roman identifiers.
@@ -2263,7 +2221,7 @@ mod tests {
 
         assert!(matches!(
             run(&ir.tokens, index, &mut state).unwrap(),
-            TokenAction::ReplaceMany(_)
+            TokenAction::Noop
         ));
         assert!(
             crate::encode_to_unicode("모A(61)씨")

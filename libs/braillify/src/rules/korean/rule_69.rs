@@ -582,6 +582,16 @@ pub(crate) fn parse_numeric_ascii_unit_expression(word: &[char]) -> Option<usize
                 .count();
             saw_unit = true;
             component_has_unit = true;
+        } else if matches!(word.get(cursor), Some('μ' | '\u{00B5}'))
+            && word.get(cursor + 1).is_some_and(char::is_ascii_alphabetic)
+        {
+            // 접두어 μ 가 붙은 단위(`2.5μm`, `0.1μA`)도 수에 붙은 제69항 단위다.
+            cursor += 1 + word[cursor + 1..]
+                .iter()
+                .take_while(|ch| ch.is_ascii_alphabetic())
+                .count();
+            saw_unit = true;
+            component_has_unit = true;
         }
 
         while component_has_unit && word.get(cursor) == Some(&'/') {
@@ -878,7 +888,26 @@ impl BrailleRule for Rule69 {
                 encoded.extend(unit_without_prefix);
                 consumed += unit_len;
             } else {
-                encoded.extend(encode_unicode_cells("⠍"));
+                // 접두어 μ 뒤의 단위 글자(`μA`, `μg`, `μSv`)는 같은 로마자 구간의
+                // 글자다. 글자가 없으면 μ 홀로 마이크로미터를 뜻한다.
+                let letters: Vec<char> = ctx.word_chars[ctx.index + 1..]
+                    .iter()
+                    .copied()
+                    .take_while(char::is_ascii_alphabetic)
+                    .collect();
+                if letters.is_empty() {
+                    encoded.extend(encode_unicode_cells("⠍"));
+                }
+                for letter in &letters {
+                    if letter.is_ascii_uppercase() {
+                        encoded.push(crate::unicode::decode_unicode('⠠'));
+                    }
+                    encoded.push(crate::english::encode_english(letter.to_ascii_lowercase())?);
+                }
+                if !letters.is_empty() {
+                    encoded.extend(encode_unicode_cells("⠲"));
+                }
+                consumed += letters.len();
             }
 
             omit_roman_terminator_before_boundary(
@@ -1631,5 +1660,20 @@ mod tests {
         // μ at end with no following text.
         let result = crate::encode_to_unicode("3μ");
         assert!(result.is_ok());
+    }
+}
+
+#[cfg(test)]
+mod micro_prefix {
+    /// 제69항·제31항: 접두어 μ 와 뒤따르는 단위 글자는 한 로마자 구간이다.
+    #[rstest::rstest]
+    #[case::micrometre("1 μm는", "⠼⠁⠀⠴⠨⠍⠍⠲⠉⠵")]
+    #[case::microampere("0.1μA는", "⠼⠚⠲⠁⠴⠨⠍⠠⠁⠲⠉⠵")]
+    #[case::microgram("100μg을", "⠼⠁⠚⠚⠴⠨⠍⠛⠲⠮")]
+    #[case::microsievert("500μSv로", "⠼⠑⠚⠚⠴⠨⠍⠠⠎⠧⠲⠐⠥")]
+    #[case::word_final_micrometre("2.5μm 이하", "⠼⠃⠲⠑⠴⠨⠍⠍⠲⠀⠕⠚")]
+    #[case::micro_sign_microampere("0.1\u{00B5}A는", "⠼⠚⠲⠁⠴⠨⠍⠠⠁⠲⠉⠵")]
+    fn unit_letters_follow_the_prefix(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 }

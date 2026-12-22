@@ -7,8 +7,11 @@ on:
   pull_request:
     branches:
       - main
+    # Skipped only when every changed file matches. A change under test_cases/ alone is
+    # checked by the Testcase Report workflow (integrity + test_by_testcase).
     paths-ignore:
       - 'README.md'
+      - 'test_cases/**'
 permissions: write-all
 
 jobs:

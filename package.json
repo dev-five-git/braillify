@@ -30,7 +30,7 @@
     "@types/node": "^26.6.12",
     "braillify": "workspace:*",
     "eslint-plugin-devup": "^2.1.0",
-    "oxlint": "^1.98.0"
+    "oxlint": "^1.99.0"
   },
   "author": "devfive"
 }

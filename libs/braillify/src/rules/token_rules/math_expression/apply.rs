@@ -296,6 +296,9 @@ pub(super) fn is_korean_prose_roman_hyphen_identifier(chars: &[char]) -> bool {
     let mut first_segment_letter_count = 0usize;
     let mut first_segment_is_single_letter = false;
     let mut has_later_lowercase_lexical_segment = false;
+    let mut shortest_segment = usize::MAX;
+    let mut longest_segment = 0usize;
+    let mut has_function_segment = false;
     for (segment_index, raw_segment) in segments.enumerate() {
         let segment = raw_segment
             .iter()
@@ -309,6 +312,11 @@ pub(super) fn is_korean_prose_roman_hyphen_identifier(chars: &[char]) -> bool {
         first_ascii_letter =
             first_ascii_letter.or_else(|| segment.iter().copied().find(char::is_ascii_alphabetic));
         let letter_count = segment.iter().filter(|ch| ch.is_ascii_alphabetic()).count();
+        shortest_segment = shortest_segment.min(letter_count);
+        longest_segment = longest_segment.max(letter_count);
+        has_function_segment |=
+            math::function::match_function_prefix(&segment.iter().collect::<String>())
+                .is_some_and(|(name, _)| name.len() == segment.len());
         has_capitalised_word_segment |= letter_count >= 2
             && segment
                 .iter()
@@ -329,6 +337,10 @@ pub(super) fn is_korean_prose_roman_hyphen_identifier(chars: &[char]) -> bool {
     } else {
         has_capitalised_word_segment
             || (first_segment_is_single_letter && has_later_lowercase_lexical_segment)
+            // 두 글자 이상의 낱말끼리 붙임표로 잇고 그 가운데 세 글자 이상인 낱말이 있으면
+            // (`non-stop`, `on-off`) 제49항의 붙임표로 이은 낱말이다. 변수의 곱은 한두
+            // 글자이고(`ab-cd`), 함수 이름(`sin-cos`)은 수식에 남긴다.
+            || (shortest_segment >= 2 && longest_segment >= 3 && !has_function_segment)
     }
 }
 
@@ -428,6 +440,11 @@ pub(super) fn is_korean_prose_single_letter_slash_phrase(
     let Some(first) = next_roman.next() else {
         return next_word.chars.iter().any(|ch| is_korean_char(*ch));
     };
+    // 뒤 어절이 수로 시작하면(`B/C 1.0`, `C/H 1기`) 그 수는 약어에 딸린 값이지
+    // 나눗셈의 항이 아니다.
+    if first.is_ascii_digit() {
+        return true;
+    }
     first.is_ascii_uppercase()
         && next_roman.filter(char::is_ascii_alphabetic).count()
             + usize::from(first.is_ascii_alphabetic())

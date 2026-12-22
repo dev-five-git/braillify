@@ -118,6 +118,10 @@ mod tests {
     #[case::single_lowercase_brand_prefix("k-water", true)]
     #[case::mixed_case_digit_code("pH-1", true)]
     #[case::decimal_model_code("GPT-3.5", true)]
+    #[case::lowercase_lexical_compound("non-stop", true)]
+    #[case::short_lexical_compound("on-off", true)]
+    #[case::two_letter_products("ab-cd", false)]
+    #[case::function_names("sin-cos", false)]
     #[case::lowercase_algebra("x-1", false)]
     #[case::uppercase_subtraction("A-B", false)]
     #[case::function_expression("F(x-1)", false)]
@@ -198,6 +202,7 @@ mod tests {
     #[case::explicit_equation("X≈F/N Result", false)]
     #[case::isolated_contrast_pair("F/N", true)]
     #[case::korean_continuation("A/S 센터", true)]
+    #[case::value_follows("B/C 1.0", true)]
     fn single_letter_slash_phrase_is_a_contrast_pair_unless_math_follows(
         #[case] input: &str,
         #[case] expected: bool,

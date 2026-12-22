@@ -92,6 +92,13 @@ pub fn is_no_abbrev_target(ch: char) -> bool {
     false
 }
 
+/// 첫소리가 'ㅇ' 이고 모음이 'ㅖ' 인 글자(예·옌·옐·옛 …)인가.
+fn begins_with_ye(ch: char) -> bool {
+    let code = ch as u32;
+    // 한글 음절 = 0xAC00 + (첫소리 × 21 + 모음) × 28 + 받침. 첫소리 ㅇ = 11, 모음 ㅖ = 7.
+    (0xAC00..=0xD7A3).contains(&code) && (code - 0xAC00) / 28 == 11 * 21 + 7
+}
+
 /// Plugin struct for the rule engine.
 ///
 /// Suppresses abbreviation for 나,다,마,바,자,카,타,파,하 when followed
@@ -122,10 +129,11 @@ impl BrailleRule for Rule14 {
         }
         // Check if next character starts with ㅇ (vowel-initial). A following
         // '예' is governed by 제11항 instead: its 구분표 ⠤ already keeps the
-        // 약자 from being misread, so the 약자 stays (자예 → ⠨⠤⠌).
+        // 약자 from being misread, so the 약자 stays (자예 → ⠨⠤⠌). 받침이 있는
+        // '옌·옐·옛' 도 같은 모음 'ㅖ' 로 시작하므로 제11항이 구분표를 넣는다.
         ctx.index < ctx.word_chars.len() - 1
             && has_choseong_o(ctx.word_chars[ctx.index + 1])
-            && ctx.word_chars[ctx.index + 1] != '예'
+            && !begins_with_ye(ctx.word_chars[ctx.index + 1])
     }
 
     fn apply(&self, ctx: &mut RuleContext) -> Result<RuleResult, String> {
@@ -220,6 +228,8 @@ mod tests {
     #[rstest]
     #[case::ja_ye("자예", "⠨⠤⠌")]
     #[case::na_ye("나예", "⠉⠤⠌")]
+    #[case::ba_yen("바옌", "⠘⠤⠌⠒")]
+    #[case::da_yel("다옐", "⠊⠤⠌⠂")]
     #[case::ja_a_stays_expanded("자아", "⠨⠣⠣")]
     fn abbreviated_syllable_before_ye_keeps_abbreviation(
         #[case] input: &str,

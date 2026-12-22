@@ -92,9 +92,6 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
     let has_brackets = chars
         .iter()
         .any(|c| matches!(c, '(' | ')' | '[' | ']' | '{' | '}'));
-    let starts_with_math_symbol = chars
-        .first()
-        .is_some_and(|c| math_symbol_shortcut::is_math_symbol_char(*c));
 
     // Number-base notation like 1010₂ is a math expression and should use the math engine.
     if chars.first().is_some_and(|c| c.is_ascii_digit())
@@ -299,12 +296,6 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
     if has_strong_math_symbol && has_letters {
         return true;
     }
-    if has_strong_math_symbol && has_digits {
-        return true;
-    }
-    if starts_with_math_symbol && has_digits {
-        return true;
-    }
     // Letter-slash-letter and signed-minus branches removed: '/' and '-' are
     // in `has_math_operator` (line 58), so any input matching those patterns
     // returns earlier at lines 135-144. Probe-verified 2026-05-23: no testcase
@@ -412,6 +403,21 @@ mod tests {
         let _ = crate::encode("arcsinA");
         let _ = crate::encode("arccosX");
         let _ = crate::encode("arctany");
+    }
+
+    /// 기호와 수만으로 된 낱말, 그리고 제33항의 연도 인용(`1998a,`)을 가르는 갈래.
+    #[rstest::rstest]
+    #[case::strong_symbol_with_digits("2≠3", true)]
+    #[case::infinity_with_digits("∞2", true)]
+    #[case::leading_greek_with_digits("π2", true)]
+    #[case::leading_middle_dot_with_digits("·5", true)]
+    #[case::bracketed_letters_with_a_middle_dot("(a·b)", true)]
+    #[case::function_of_a_greek_letter("f(α)", true)]
+    #[case::year_citation_bare("1998b", false)]
+    #[case::year_citation_semicolon("1998b;", false)]
+    fn symbol_digit_and_year_suffix_branches(#[case] text: &str, #[case] expected: bool) {
+        let chars: Vec<char> = text.chars().collect();
+        assert_eq!(super::is_math_expression(&chars, text), expected, "{text}");
     }
 
     #[rstest::rstest]

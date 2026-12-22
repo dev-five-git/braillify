@@ -651,17 +651,17 @@ fn is_closed_numeric_annotation_suffix(chars: &[char]) -> bool {
 }
 
 /// 제49항 붙임표 `⠤` follows print spacing, and 제55항 [다만] keeps an affix
-/// hyphen with its word: `코로나-19`, `화성-12형` attach a 붙임표, not a
-/// spaced 제46항 minus sign.
+/// hyphen with its word: `코로나-19`, `화성-12형`, `현무-2C`, `클로로필-a` attach a
+/// 붙임표, not a spaced 제46항 minus sign. 한글 낱말은 뺄셈의 항이 아니므로, 거기에
+/// 붙임표로 이어진 수와 로마자는 그 낱말의 접미다.
 fn is_hyphenated_number_suffix(chars: &[char]) -> bool {
-    let Some(('-', digits)) = chars.split_first().map(|(head, rest)| (*head, rest)) else {
+    let Some(('-', rest)) = chars.split_first().map(|(head, rest)| (*head, rest)) else {
         return false;
     };
-    !digits.is_empty()
-        && digits.first().is_some_and(char::is_ascii_digit)
-        && digits
+    rest.first().is_some_and(char::is_ascii_alphanumeric)
+        && rest
             .iter()
-            .all(|c| c.is_ascii_digit() || matches!(*c, '.' | ','))
+            .all(|c| c.is_ascii_alphanumeric() || matches!(*c, '.' | ','))
 }
 
 pub(super) fn split_mixed_math_word(
@@ -1119,10 +1119,12 @@ mod hyphenated_number_suffix_coverage {
     #[case::plain("-19", true)]
     #[case::decimal("-1.5", true)]
     #[case::grouped("-1,000", true)]
-    #[case::letter_after_hyphen("-a19", false)]
+    #[case::letter_after_hyphen("-a19", true)]
+    #[case::number_then_letter("-2C", true)]
+    #[case::operator_follows("-2+3", false)]
     #[case::hyphen_alone("-", false)]
     #[case::no_hyphen("19", false)]
-    fn a_hyphenated_number_suffix_is_digits_only(#[case] text: &str, #[case] expected: bool) {
+    fn a_hyphenated_suffix_is_alphanumeric(#[case] text: &str, #[case] expected: bool) {
         let chars: Vec<char> = text.chars().collect();
         assert_eq!(is_hyphenated_number_suffix(&chars), expected);
     }

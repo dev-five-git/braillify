@@ -15,7 +15,7 @@ braillify = { path = "libs/braillify" }
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100"
+rust-version = "1.98"
 
 # Native release: prioritize runtime speed.
 # WASM builds override this profile in packages/node/Cargo.toml to keep size optimization.

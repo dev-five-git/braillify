@@ -169,7 +169,20 @@ fn rule_46_padding(ctx: &RuleContext) -> (bool, bool) {
         .iter()
         .any(|ch| utils::is_korean_char(*ch));
     let right = right_operand(ctx.word_chars, ctx.index);
-    let right_korean_run = first_korean_run(right);
+    // 수 뒤에 붙은 괄호 풀이(`아세안+3(한중일)`)의 한글은 항이 아니라 제34항의 주석이다.
+    let number_len = right
+        .iter()
+        .take_while(|ch| ch.is_ascii_digit() || matches!(**ch, '.' | ','))
+        .count();
+    let number_with_gloss = number_len > 0
+        && right
+            .get(number_len)
+            .is_some_and(|ch| matching_closing_delimiter(*ch).is_some());
+    let right_korean_run = if number_with_gloss {
+        None
+    } else {
+        first_korean_run(right)
+    };
     let right_is_korean_term = right_korean_run
         .as_ref()
         .is_some_and(|run| !NON_OPERAND_KOREAN_SUFFIXES.contains(&run.as_str()));
@@ -714,6 +727,8 @@ mod roman_quantity_equation {
     )]
     #[case::letter_equals_length("9홀(L=569m) 규모", "⠼⠊⠀⠚⠥⠂⠦⠄⠴⠠⠇⠲⠀⠒⠒⠀⠼⠑⠋⠊⠴⠍⠠⠴⠀⠈⠩⠑⠥")]
     #[case::numbers_only("5+7=12", "⠼⠑⠢⠼⠛⠒⠒⠼⠁⠃")]
+    #[case::number_with_a_bracketed_gloss("아세안+3(한중일) 회의", "⠣⠠⠝⠣⠒⠀⠢⠼⠉⠦⠄⠚⠒⠨⠍⠶⠕⠂⠠⠴⠀⠚⠽⠺")]
+    #[case::korean_terms("1순위+2순위", "⠼⠁⠠⠛⠍⠗⠀⠢⠀⠼⠃⠠⠛⠍⠗")]
     fn an_equation_of_roman_quantities_is_spaced(#[case] input: &str, #[case] expected: &str) {
         assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }

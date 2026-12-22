@@ -34,6 +34,11 @@ FETCH_WORLD_CORPUS=1 bun run scripts/fetch-world.ts  # 말뭉치 (FETCH_WORLD_CO
 JEOMSARANG_ARCHIVE="<절대경로>\BrailleTransLibrary-20260410.zip" bun run scripts/fetch-jeomsarang-lib.ts
 ```
 
+말뭉치를 임포트한 뒤에는 `bun scripts/add-bullet-alternatives.ts` 를 돌린다. 글머리 기호(△·▲)가
+묵자에서 뒷말에 붙은 문장에, 기호 뒤를 띈 점역과 붙인 점역을 둘 다 `alternatives` 로 적는다
+(국립국어원 376번 회신: 규정 없음, 띄어쓰기 권장 — 판본마다 갈리므로 둘 다 정답).
+원래 정답과 경쟁사 칸은 그대로 두며, 다시 돌려도 결과가 같다.
+
 두 스크립트는 `world`/`jeomsarang` 이 **비어 있는 entry 만** 채운다(LaTeX 변형 포함).
 이미 있는 값은 다시 쓰지 않는다. 경쟁사가 빈 결과를 내거나 입력을 거부하면 빈
 문자열로 남고, 다음 실행에서 다시 시도한다. fixture 를 추가하면 두 스크립트를

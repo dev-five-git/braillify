@@ -1,4 +1,4 @@
-﻿//! 제28항 — 로마자는 ｢통일영어점자 규정｣에 따라 다음과 같이 적는다.
+//! 제28항 — 로마자는 ｢통일영어점자 규정｣에 따라 다음과 같이 적는다.
 //!
 //! English letters are mapped to braille using the UEB (Unified English Braille) system.
 //! Uppercase indicators: single ⠠(32), word ⠠⠠(32,32), passage ⠠⠠⠠(32,32,32).
@@ -67,9 +67,15 @@ fn uppercase_indicators(
 /// 그대로 쓴다(국립국어원 회신 2026-09-14). 그래서 로마자 구간 안에서 빈칸 뒤에 오는
 /// 낱말이나, 로마자가 주가 되는 글에서만 쓸 수 있다.
 fn restricted_prefix_usable_in_korean_text(ctx: &RuleContext) -> bool {
+    // 국립국어원 회신(2026-09-15): 붙임표 뒤에 이어진 낱말은 독립된 낱말이다. 로마자에
+    // 붙임표로 이은 낱말(`well-being`)의 첫머리는 기호가 연이은 자리가 아니므로 쓴다.
+    let follows_hyphenated_roman_word = ctx.index >= 2
+        && matches!(ctx.word_chars[ctx.index - 1], '-' | '\u{2010}' | '\u{2011}')
+        && ctx.word_chars[ctx.index - 2].is_ascii_alphabetic();
     ctx.state.english_dominant_wrap_active
         || ctx.state.english_dominant_no_indicator
         || (ctx.index == 0 && ctx.roman_section_continues_from_previous_word)
+        || follows_hyphenated_roman_word
 }
 
 fn grade1_precedes_capitals_prefix(result: &[u8]) -> bool {
@@ -1004,6 +1010,20 @@ mod bracket_consistency {
     #[case::square("증권A[주식]와", "⠨⠪⠶⠈⠏⠒⠴⠠⠁⠦⠆⠨⠍⠠⠕⠁⠰⠴⠧")]
     #[case::corner("KBS「뉴스」를", "⠴⠠⠠⠅⠃⠎⠐⠦⠉⠩⠠⠪⠴⠂⠐⠮")]
     fn no_terminator_before_an_opening_bracket(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+
+    /// 국립국어원 회신(2026-09-14·15) — 아랫칸 약자 be·con·dis 는 로마자표나 여는 괄호
+    /// 바로 뒤에서는 풀어 적고, 로마자에 붙임표로 이은 낱말의 첫머리에서는 쓴다.
+    #[rstest::rstest]
+    #[case::be_after_a_hyphen("웰빙(well-being)을", "⠏⠗⠂⠘⠕⠶⠦⠄⠴⠺⠑⠇⠇⠤⠆⠬⠠⠴⠮")]
+    #[case::con_after_a_hyphen("가 self-control 나", "⠫⠀⠴⠎⠑⠇⠋⠤⠒⠞⠗⠕⠇⠲⠀⠉")]
+    #[case::dis_after_a_hyphen("가 non-disabled 나", "⠫⠀⠴⠝⠕⠝⠤⠲⠁⠃⠇⠫⠲⠀⠉")]
+    #[case::con_right_after_the_bracket("관리기(Console), 웹문서", "⠈⠧⠒⠐⠕⠈⠕⠦⠄⠴⠠⠉⠕⠝⠎⠕⠇⠑⠠⠴⠐⠀⠏⠗⠃⠑⠛⠠⠎")]
+    fn lower_groupsigns_follow_a_roman_hyphen_but_not_the_indicator(
+        #[case] input: &str,
+        #[case] expected: &str,
+    ) {
         assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 }

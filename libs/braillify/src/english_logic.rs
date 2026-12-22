@@ -263,7 +263,8 @@ pub(crate) fn prev_ascii_letter_or_digit(word_chars: &[char], index: usize) -> b
         if is_roman_section_letter_or_digit(ch) {
             return true;
         }
-        if symbol_shortcut::is_english_symbol_char(ch) {
+        // 로마자 낱말에 붙은 ®·™ 는 그 낱말의 일부다(UEB 3.1, `Med®-Deep`).
+        if symbol_shortcut::is_english_symbol_char(ch) || matches!(ch, '®' | '™') {
             j -= 1;
             continue;
         }

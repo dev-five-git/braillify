@@ -128,8 +128,24 @@ function bulletForms(cells: Cell[], input: string): Cell[][] {
 
 // ── 2. 로마자 괄호 뒤 로마자 ───────────────────────────────────────────────
 
-/** 닫는 괄호 뒤에 로마자가 붙어 오는지(`(CC)TV`), 띄어 오는지(`(UHD) LCD`). */
-type Tail = 'attached' | 'spaced'
+/**
+ * 닫는 괄호 뒤에 로마자가 어떻게 이어지는지: 붙어서(`(CC)TV`), 띄어서(`(UHD) LCD`),
+ * 붙임표로(`(GTX)-A`), 쉼표와 빈칸 뒤에(`(AI), ESG`).
+ */
+type Tail = 'attached' | 'spaced' | 'hyphen' | 'comma'
+
+const HYPHEN = cell('⠤')[0]
+/** 로마자 구간 안의 쉼표(통일영어점자)와 구간 밖의 쉼표(제49항). */
+const UEB_COMMA = cell('⠂')[0]
+const KOREAN_COMMA = cell('⠐')[0]
+
+/** 꼬리를 한글 괄호 꼴과 영어 괄호 꼴에서 각각 적는 점형. */
+const TAILS: Record<Tail, { korean: number[]; ueb: number[] }> = {
+  attached: { korean: [ROMAN], ueb: [] },
+  spaced: { korean: [BLANK, ROMAN], ueb: [BLANK] },
+  hyphen: { korean: [HYPHEN, ROMAN], ueb: [HYPHEN] },
+  comma: { korean: [KOREAN_COMMA, BLANK, ROMAN], ueb: [UEB_COMMA, BLANK] },
+}
 
 /** 묵자에서 로마자로 시작하고 한글이 없는 소괄호마다, 뒤에 로마자가 이어지는 꼴. */
 function romanBracketTails(input: string): (Tail | null)[] {
@@ -139,6 +155,8 @@ function romanBracketTails(input: string): (Tail | null)[] {
     const rest = input.slice(match.index + match[0].length)
     if (/^[A-Za-z]/.test(rest)) tails.push('attached')
     else if (/^ [A-Za-z]/.test(rest)) tails.push('spaced')
+    else if (/^-[A-Za-z]/.test(rest)) tails.push('hyphen')
+    else if (/^, [A-Za-z]/.test(rest)) tails.push('comma')
     else tails.push(null)
   }
   return tails
@@ -155,14 +173,7 @@ interface Site {
 
 /** 괄호 하나를 한글 괄호 꼴이나 영어 괄호 꼴로 적는다. */
 function writeSite(site: Site, korean: boolean): Cell[] {
-  const tail =
-    site.tail === 'spaced'
-      ? korean
-        ? [BLANK, ROMAN]
-        : [BLANK]
-      : korean
-        ? [ROMAN]
-        : []
+  const tail = korean ? TAILS[site.tail].korean : TAILS[site.tail].ueb
   return korean
     ? [
         ...written([...KOREAN_OPEN, ROMAN]),

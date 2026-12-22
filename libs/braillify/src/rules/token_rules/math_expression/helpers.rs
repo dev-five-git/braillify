@@ -501,6 +501,11 @@ fn anonymized_person_label_end(chars: &[char], start: usize) -> Option<usize> {
         cursor += 1;
     }
 
+    // 쉼표 뒤에서 낱말이 끝나면 주석이 다음 어절로 이어진다(`A(55, 목사)씨`).
+    let continues_in_next_word = cursor == chars.len() && chars.last() == Some(&',');
+    if continues_in_next_word {
+        return Some(cursor);
+    }
     (chars.get(cursor) == Some(&')')).then_some(cursor + 1)
 }
 
@@ -800,6 +805,7 @@ mod tests {
     #[case::noun("A(48)교수에게", true)]
     #[case::listed("B(29),", true)]
     #[case::alone("A(59)", true)]
+    #[case::annotation_continues_in_next_word("A(55,", true)]
     #[case::term_of_a_sum("A(2)+1", false)]
     #[case::coefficient("2A(3)는", false)]
     #[case::applied_twice("A(2)(3)", false)]

@@ -543,6 +543,28 @@ pub(super) fn has_anonymized_person_label(chars: &[char]) -> bool {
     anonymized_person_label_span(chars).is_some()
 }
 
+/// 한글 낱말에 붙은 괄호 속 "로마자 = 수와 단위"(`보수(L=248m)`)는 한글 제46항으로 적는다.
+/// 국립국어원 점자 상담 회신(`1kb=10%`)이 로마자 단위가 든 등식을 제46항에 두었다.
+pub(super) fn has_unit_equation_annotation(chars: &[char]) -> bool {
+    let Some(open) = chars.iter().position(|c| *c == '(') else {
+        return false;
+    };
+    let Some(close) = chars[open..].iter().position(|c| *c == ')') else {
+        return false;
+    };
+    let body = &chars[open + 1..open + close];
+    let Some(equals) = body.iter().position(|c| *c == '=') else {
+        return false;
+    };
+    let (name, quantity) = (&body[..equals], &body[equals + 1..]);
+    open > 0
+        && is_korean_char(chars[open - 1])
+        && !name.is_empty()
+        && name.iter().all(char::is_ascii_alphabetic)
+        && crate::rules::korean::rule_69::parse_numeric_ascii_unit_expression(quantity)
+            == Some(quantity.len())
+}
+
 /// Recognize only the suffix shape used after an already-confirmed Korean
 /// prefix.  Korean rule 34's PDF example is `링컨(Lincoln)은`: Roman text may
 /// be enclosed in a bracket without a Roman terminator.  Rule 54 requires the
@@ -799,6 +821,22 @@ mod tests {
     fn recognizes_only_anonymized_person_labels(#[case] input: &str, #[case] expected: bool) {
         assert_eq!(
             has_anonymized_person_label(&input.chars().collect::<Vec<_>>()),
+            expected
+        );
+    }
+
+    /// 제46항: 한글 낱말에 붙은 괄호 속 로마자 = 수·단위만 산문의 등식이다.
+    #[rstest::rstest]
+    #[case::length("보수(L=248m)", true)]
+    #[case::with_particle("진입로(L=400m)를", true)]
+    #[case::no_unit("값(x=2)", false)]
+    #[case::no_equals("보수(248m)", false)]
+    #[case::unclosed("보수(L=248m", false)]
+    #[case::no_bracket("L=248m", false)]
+    #[case::roman_head("AB(L=248m)", false)]
+    fn recognizes_a_unit_equation_annotation(#[case] input: &str, #[case] expected: bool) {
+        assert_eq!(
+            has_unit_equation_annotation(&input.chars().collect::<Vec<_>>()),
             expected
         );
     }

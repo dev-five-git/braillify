@@ -1418,7 +1418,7 @@ pub(super) fn run<'a>(
     // 괄호를 로마자·한글 규칙에 그대로 맡긴다.
     if state.english_indicator
         && !state.math_mode_active
-        && has_anonymized_person_label(&word.chars)
+        && (has_anonymized_person_label(&word.chars) || has_unit_equation_annotation(&word.chars))
     {
         return Ok(TokenAction::Noop);
     }

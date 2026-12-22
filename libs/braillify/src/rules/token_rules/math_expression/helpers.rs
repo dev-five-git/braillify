@@ -859,6 +859,28 @@ mod tests {
     }
 
     /// helpers:243 — `try_encode_mixed_math_slice` returns None for empty chars.
+    /// 수학 제12항 2: 함수 표기 뒤에 조사가 붙으면(`f(x)는`) 앞부분만 수식으로 적는다.
+    /// 삼각함수가 아니므로 변수를 덧붙이지 않고 그대로 돌려준다.
+    #[test]
+    fn try_encode_mixed_math_prefix_returns_a_plain_function_prefix() {
+        let prefix: Vec<char> = "f(x)".chars().collect();
+        let suffix: Vec<char> = "는".chars().collect();
+        let direct = try_encode_math_slice(&prefix, MathContext::default());
+
+        assert!(direct.is_some());
+        assert_eq!(
+            try_encode_mixed_math_prefix(&prefix, &suffix, MathContext::default()),
+            direct
+        );
+    }
+
+    /// 한글만 있는 낱말은 섞인 수식이 아니다.
+    #[test]
+    fn try_encode_mixed_math_slice_rejects_plain_korean() {
+        let chars: Vec<char> = "가나".chars().collect();
+        assert!(try_encode_mixed_math_slice(&chars, MathContext::default()).is_none());
+    }
+
     #[test]
     fn try_encode_mixed_math_slice_empty_returns_none() {
         let result = try_encode_mixed_math_slice(&[], MathContext::default());

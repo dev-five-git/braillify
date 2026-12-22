@@ -469,12 +469,8 @@ fn build_korean_prefix_math_suffix(prefix: String, bytes: Vec<u8>) -> Vec<Token<
 /// 아니다. 글자는 수학 제12항 3(국어 문장 안의 로마자)대로 로마자표를 앞세우고,
 /// 괄호는 한글 제34항의 묶음표로 적는다. 식의 한 항으로 쓰인 경우는 호출부가
 /// `continues_as_formula` 로 가린다. 돌려주는 범위는 글자와 괄호까지다.
+/// `start` 는 대문자이고 그 뒤가 여는 소괄호인 자리다(호출부가 확인한다).
 fn anonymized_person_label_end(chars: &[char], start: usize) -> Option<usize> {
-    if !chars.get(start).is_some_and(char::is_ascii_uppercase) || chars.get(start + 1) != Some(&'(')
-    {
-        return None;
-    }
-
     let mut cursor = start + 2;
     let digit_start = cursor;
     while chars.get(cursor).is_some_and(char::is_ascii_digit) {

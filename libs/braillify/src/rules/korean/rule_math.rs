@@ -95,9 +95,19 @@ fn is_operand_separator(ch: char) -> bool {
 fn left_operand(chars: &[char], operator_index: usize) -> &[char] {
     let mut start = operator_index;
     let mut openings = Vec::new();
+    // 기호에 닿은 빈칸(`나루 + 배`)은 건너뛰되, 항은 그다음 빈칸을 넘지 않는다
+    // (`각각 4×4=16을` 의 왼쪽 항은 `4` 이지 `각각 4` 가 아니다).
+    let adjacent = chars[..operator_index]
+        .iter()
+        .rev()
+        .take_while(|ch| **ch == ' ')
+        .count();
 
-    for index in (0..operator_index).rev() {
+    for index in (0..operator_index - adjacent).rev() {
         let ch = chars[index];
+        if openings.is_empty() && ch == ' ' {
+            break;
+        }
         if let Some(opening) = matching_opening_delimiter(ch) {
             openings.push(opening);
             start = index;
@@ -727,6 +737,8 @@ mod roman_quantity_equation {
     )]
     #[case::letter_equals_length("9홀(L=569m) 규모", "⠼⠊⠀⠚⠥⠂⠦⠄⠴⠠⠇⠲⠀⠒⠒⠀⠼⠑⠋⠊⠴⠍⠠⠴⠀⠈⠩⠑⠥")]
     #[case::numbers_only("5+7=12", "⠼⠑⠢⠼⠛⠒⠒⠼⠁⠃")]
+    #[case::operand_stops_at_a_blank("각각 4×4=16을 쌓은 것이다.", "⠫⠁⠫⠁⠀⠼⠙⠡⠼⠙⠒⠒⠼⠁⠋⠮⠀⠠⠇⠴⠵⠀⠸⠎⠕⠊⠲")]
+    #[case::spaced_korean_terms("나루 + 배 = 나룻배", "⠉⠐⠍⠀⠢⠀⠘⠗⠀⠒⠒⠀⠉⠐⠍⠄⠘⠗")]
     #[case::number_with_a_bracketed_gloss("아세안+3(한중일) 회의", "⠣⠠⠝⠣⠒⠀⠢⠼⠉⠦⠄⠚⠒⠨⠍⠶⠕⠂⠠⠴⠀⠚⠽⠺")]
     #[case::korean_terms("1순위+2순위", "⠼⠁⠠⠛⠍⠗⠀⠢⠀⠼⠃⠠⠛⠍⠗")]
     fn an_equation_of_roman_quantities_is_spaced(#[case] input: &str, #[case] expected: &str) {

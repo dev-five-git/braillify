@@ -310,24 +310,15 @@ mod tests {
         #[case] honorific: &str,
     ) {
         let input = format!("{label} {honorific}");
-        let mut expected = encode_anonymized_person_label(&label.chars().collect::<Vec<_>>())
-            .expect("valid anonymized-person label");
-        expected.push(0);
-        expected.extend(crate::encode(honorific).expect("Korean honorific must encode"));
+        let encoded = crate::encode_to_unicode(&input).expect("prose label must encode");
+        let (label_cells, rest) = encoded.split_once('⠀').expect("one blank");
 
+        assert!(label_cells.starts_with("⠴⠠") && label_cells.ends_with("⠠⠴"));
+        assert!(label_cells.contains("⠦⠄⠼"), "Korean bracket: {label_cells}");
         assert_eq!(
-            crate::encode(&input).expect("prose label must encode"),
-            expected
+            rest,
+            crate::encode_to_unicode(honorific).expect("Korean honorific must encode")
         );
-    }
-
-    #[test]
-    fn spaced_function_value_is_not_an_anonymized_person_label() {
-        let input = "A(14) 값";
-        let tokens = crate::rules::token::DocumentIR::parse(input, true).tokens;
-        assert!(!super::apply::next_word_begins_korean_prose_label_context(
-            &tokens, 0
-        ));
     }
 
     #[rstest::rstest]

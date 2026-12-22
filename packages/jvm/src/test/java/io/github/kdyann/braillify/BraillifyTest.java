@@ -17,7 +17,7 @@ class BraillifyTest {
     @Test
     void encodeAndUnicodeRepresentTheSameCells() {
         byte[] cells = Braillify.encode("안녕하세요");
-        String unicode = Braillify.translateToUnicode("안녕하세요");
+        String unicode = Braillify.encodeToUnicode("안녕하세요");
 
         int[] codePoints = unicode.codePoints().toArray();
         assertEquals(cells.length, codePoints.length);
@@ -28,8 +28,8 @@ class BraillifyTest {
 
     @Test
     void brailleFontResultMatchesTheCoreUnicodeRepresentation() {
-        assertEquals(Braillify.translateToUnicode("점자"),
-                Braillify.translateToBrailleFont("점자"));
+        assertEquals(Braillify.encodeToUnicode("점자"),
+                Braillify.encodeToBrailleFont("점자"));
     }
 
     @Test
@@ -40,8 +40,8 @@ class BraillifyTest {
     @Test
     void rejectsNullBeforeEnteringNativeCode() {
         assertThrows(NullPointerException.class, () -> Braillify.encode(null));
-        assertThrows(NullPointerException.class, () -> Braillify.translateToUnicode(null));
-        assertThrows(NullPointerException.class, () -> Braillify.translateToBrailleFont(null));
+        assertThrows(NullPointerException.class, () -> Braillify.encodeToUnicode(null));
+        assertThrows(NullPointerException.class, () -> Braillify.encodeToBrailleFont(null));
     }
 
     @Test
@@ -82,21 +82,32 @@ class BraillifyTest {
 
     @Test
     void theNamedContextDecidesHowTextIsRead() {
-        assertEquals("⠴⠏⠠⠕⠠⠓", Braillify.translateToUnicode("pOH", "science"));
-        assertEquals("⠴⠏⠠⠠⠕⠓⠲", Braillify.translateToUnicode("pOH", "korean"));
-        assertEquals("⠴⠏⠠⠕⠠⠓", Braillify.translateToBrailleFont("pOH", "science"));
+        assertEquals("⠴⠏⠠⠕⠠⠓", Braillify.encodeToUnicode("pOH", "science"));
+        assertEquals("⠴⠏⠠⠠⠕⠓⠲", Braillify.encodeToUnicode("pOH", "korean"));
+        assertEquals("⠴⠏⠠⠕⠠⠓", Braillify.encodeToBrailleFont("pOH", "science"));
         assertEquals(6, Braillify.encode("pOH", "science").length);
     }
 
     @Test
     void rejectsAnUnknownOrNullContext() {
-        assertThrows(BraillifyException.class, () -> Braillify.translateToUnicode("pOH", "chemistry"));
+        assertThrows(BraillifyException.class, () -> Braillify.encodeToUnicode("pOH", "chemistry"));
         assertThrows(NullPointerException.class, () -> Braillify.encode("pOH", null));
     }
 
     @Test
+    @SuppressWarnings("deprecation")
+    void formerTranslateNamesReturnTheSameResults() {
+        assertEquals(Braillify.encodeToUnicode("점자"), Braillify.translateToUnicode("점자"));
+        assertEquals(Braillify.encodeToBrailleFont("점자"), Braillify.translateToBrailleFont("점자"));
+        assertEquals(Braillify.encodeToUnicode("pOH", "science"),
+                Braillify.translateToUnicode("pOH", "science"));
+        assertEquals(Braillify.encodeToBrailleFont("pOH", "science"),
+                Braillify.translateToBrailleFont("pOH", "science"));
+    }
+
+    @Test
     void unicodeOutputContainsOnlyBrailleCodePoints() {
-        assertTrue(Braillify.translateToUnicode("hello 안녕 123").codePoints()
+        assertTrue(Braillify.encodeToUnicode("hello 안녕 123").codePoints()
                 .allMatch(value -> value >= 0x2800 && value <= 0x28ff));
     }
 }

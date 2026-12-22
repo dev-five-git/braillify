@@ -180,6 +180,12 @@ impl BrailleRule for Rule28 {
                             previous,
                             '(' | '['
                                 | '{'
+                                | '〈'
+                                | '《'
+                                | '「'
+                                | '『'
+                                | '【'
+                                | '〔'
                                 | '\u{2018}'
                                 | '\u{201c}'
                                 | '"'
@@ -311,6 +317,11 @@ impl BrailleRule for Rule28 {
                 && ctx.index == 0
                 && ctx.state.english_indicator
                 && ctx.roman_section_continues_from_previous_word
+                // UEB 2.6.3: 뒤에 여는 묶음표가 바로 붙은 글자(`B(36)`)는 홀로 선
+                // 글자가 아니므로 낱말 약자로 읽히지 않는다.
+                && !ctx.word_chars.get(run_end).is_some_and(|next| {
+                    matches!(next, '(' | '[' | '{' | '〈' | '《' | '「' | '『' | '【' | '〔')
+                })
                 && !entire_isolated_rule_28_specimen;
             let shortform_collision = if letter_initialism {
                 requires_grade1_before_spelled_letters(&uppercase_run)
@@ -957,5 +968,42 @@ mod enclosed_wordsign_coverage {
     #[case::all_capitals_in_quotes("그는 \u{201C}WHICH\u{201D} 를")]
     fn an_enclosed_strong_wordsign_encodes(#[case] input: &str) {
         assert!(crate::encode_to_unicode(input).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod bracket_consistency {
+    /// UEB §10.9.7–10.9.8: 줄임말과 겹치는 글자열(`CD` = could, `GDP` 의 gd = good)에는
+    /// 1급 점자 기호표를 적는다(제35항 예 `CD 1장`). 글자열을 감싸거나 뒤따르는 묶음표가
+    /// 소괄호든 낫표·화살괄호든 판정은 같다.
+    #[rstest::rstest]
+    #[case::bare("CD는", "⠴⠰⠠⠠⠉⠙⠲⠉⠵")]
+    #[case::before_round_bracket("CD(음반)은", "⠴⠰⠠⠠⠉⠙⠦⠄⠪⠢⠘⠒⠠⠴⠵")]
+    #[case::before_angle_bracket("CD〈음반〉은", "⠴⠰⠠⠠⠉⠙⠐⠶⠪⠢⠘⠒⠶⠂⠵")]
+    #[case::before_corner_bracket("CD「음반」은", "⠴⠰⠠⠠⠉⠙⠐⠦⠪⠢⠘⠒⠴⠂⠵")]
+    #[case::inside_corner_brackets("「CD」는", "⠐⠦⠴⠰⠠⠠⠉⠙⠴⠂⠉⠵")]
+    #[case::inside_angle_brackets("〈CD〉는", "⠐⠶⠴⠰⠠⠠⠉⠙⠶⠂⠉⠵")]
+    fn shortform_collision_ignores_the_bracket_kind(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+
+    /// 제29항: 이어 나오는 로마자는 한 구간이다. 익명 표지의 글자도 앞 로마자 구간을
+    /// 잇고, 여는 괄호가 붙은 글자는 홀로 선 글자가 아니라 1급 기호표가 없다(UEB 2.6.3).
+    #[rstest::rstest]
+    #[case::label_after_roman_word("만난 BJ B(36)씨", "⠑⠒⠉⠒⠀⠴⠠⠠⠃⠚⠀⠠⠃⠦⠄⠼⠉⠋⠠⠴⠠⠠⠕")]
+    #[case::label_alone("만난 B(36)씨", "⠑⠒⠉⠒⠀⠴⠠⠃⠦⠄⠼⠉⠋⠠⠴⠠⠠⠕")]
+    #[case::standing_alone_letter_keeps_grade1("George V였다", "⠴⠠⠛⠑⠕⠗⠛⠑⠀⠰⠠⠧⠲⠱⠌⠊")]
+    fn a_label_continues_the_roman_section(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+
+    /// 제33항·제34항: 로마자 바로 뒤에서 열리는 묶음표 앞에는 로마자 종료표를 적지
+    /// 않는다. 대괄호·중괄호·낫표·화살괄호도 소괄호와 같다.
+    #[rstest::rstest]
+    #[case::round("증권A(주식)와", "⠨⠪⠶⠈⠏⠒⠴⠠⠁⠦⠄⠨⠍⠠⠕⠁⠠⠴⠧")]
+    #[case::square("증권A[주식]와", "⠨⠪⠶⠈⠏⠒⠴⠠⠁⠦⠆⠨⠍⠠⠕⠁⠰⠴⠧")]
+    #[case::corner("KBS「뉴스」를", "⠴⠠⠠⠅⠃⠎⠐⠦⠉⠩⠠⠪⠴⠂⠐⠮")]
+    fn no_terminator_before_an_opening_bracket(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 }

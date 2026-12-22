@@ -11,6 +11,64 @@ use super::helpers::*;
 /// Executed by `test_is_math_letter_slash_letter_fraction`; tarpaulin
 /// `.windows(2).any(|w| ...)` closure attribution limit.
 #[cfg(not(tarpaulin_include))]
+/// 수 바로 뒤의 괄호 속 로마자(`1.3(p)`, `510(k)`, `1600-1004(LH`)는 그 수를 풀이하는
+/// 제34항의 주석이다. 연산 기호가 없으므로 수학 제6항의 식이 아니고, 수를 잇는 붙임표
+/// (전화번호·범위)도 뺄셈이 아니다. 괄호가 다음 어절에서 닫히는 주석은 두 글자 이상의
+/// 로마자 낱말로 시작할 때만 받는다(`(x` 는 변수일 수 있다).
+fn is_number_with_roman_annotation(chars: &[char]) -> bool {
+    let number = chars
+        .iter()
+        .take_while(|c| c.is_ascii_digit() || matches!(**c, '.' | ',' | '-'))
+        .count();
+    let letters = chars
+        .iter()
+        .skip(number + 1)
+        .take_while(|c| c.is_ascii_alphabetic())
+        .count();
+    if number == 0
+        || letters == 0
+        || !chars[0].is_ascii_digit()
+        || !chars[number - 1].is_ascii_digit()
+        || chars.get(number) != Some(&'(')
+    {
+        return false;
+    }
+    let after = &chars[number + 1 + letters..];
+    match after.split_first() {
+        None => letters >= 2,
+        Some((')', rest)) => rest
+            .iter()
+            .all(|c| crate::english_logic::should_skip_terminator_for_symbol(*c)),
+        Some(_) => false,
+    }
+}
+
+/// 수와 소문자 낱말을 붙임표로 이은 말(`2-in-1`, `4-in-1,`)은 제49항의 붙임표로 이은
+/// 낱말이다. 두 글자 이상의 소문자 낱말은 뺄셈의 변수가 아니다.
+fn is_hyphenated_number_word(chars: &[char]) -> bool {
+    let end = chars
+        .iter()
+        .rposition(|c| c.is_ascii_alphanumeric())
+        .map_or(0, |at| at + 1);
+    let (body, trailing) = chars.split_at(end);
+    let mut words = 0usize;
+    let mut numbers = 0usize;
+    for part in body.split(|c| *c == '-') {
+        if part.len() >= 2 && part.iter().all(char::is_ascii_lowercase) {
+            words += 1;
+        } else if !part.is_empty() && part.iter().all(char::is_ascii_digit) {
+            numbers += 1;
+        } else {
+            return false;
+        }
+    }
+    words > 0
+        && numbers > 0
+        && trailing
+            .iter()
+            .all(|c| crate::english_logic::should_skip_terminator_for_symbol(*c))
+}
+
 pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
     if is_rule_68_compact_notation(chars) {
         return false;
@@ -31,6 +89,10 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
 
     if chars.len() == 2 && matches!(chars[0], '-' | '\u{2212}') && chars[1] == '\u{221E}' {
         return true;
+    }
+
+    if is_number_with_roman_annotation(chars) || is_hyphenated_number_word(chars) {
+        return false;
     }
 
     // Must NOT contain Korean characters
@@ -67,9 +129,6 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
     let has_brackets = chars
         .iter()
         .any(|c| matches!(c, '(' | ')' | '[' | ']' | '{' | '}'));
-    let starts_with_math_symbol = chars
-        .first()
-        .is_some_and(|c| math_symbol_shortcut::is_math_symbol_char(*c));
 
     // Number-base notation like 1010₂ is a math expression and should use the math engine.
     if chars.first().is_some_and(|c| c.is_ascii_digit())
@@ -89,6 +148,29 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
         .first()
         .is_some_and(|c| matches!(*c, '-' | '\u{2212}'));
     if !has_letters && all_phone_chars && !starts_with_signed_minus {
+        return false;
+    }
+
+    // 제43항 [다만]·제51항 [다만 2]: 숫자 사이의 쌍점은 시각이나 점수를 나누고
+    // (`19:55-20:30`, `4-2(4:11,`), 숫자 사이의 가운뎃점은 날짜나 차례를 나눈다
+    // (`3·15(3·15`, `1·5·8)`). 가운뎃점은 괄호가 붙은 나열일 때만 여기서 가른다 —
+    // 수만 이은 `6·9`는 수학 제2항의 곱셈이고, 뺄셈표가 함께 있어도(`2·3-1`) 곱셈식이다.
+    let joins_digits = |at: usize| {
+        at.checked_sub(1)
+            .and_then(|before| chars.get(before))
+            .is_some_and(char::is_ascii_digit)
+            && chars.get(at + 1).is_some_and(char::is_ascii_digit)
+    };
+    let all_numeral_list_chars = chars.iter().enumerate().all(|(at, c)| {
+        c.is_ascii_digit()
+            || matches!(c, '-' | '~' | '(' | ')' | '[' | ']' | ',')
+            || (matches!(c, ':' | '\u{00B7}') && joins_digits(at))
+    });
+    if all_numeral_list_chars
+        && !starts_with_signed_minus
+        && (!chars.contains(&'\u{00B7}')
+            || !chars.contains(&'-') && chars.iter().any(|c| matches!(c, '(' | ')')))
+    {
         return false;
     }
 
@@ -124,11 +206,9 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
     };
     if let Some(consumed) =
         crate::rules::korean::rule_69::parse_numeric_ascii_unit_expression(unsigned)
-        && (consumed == unsigned.len()
-            || (consumed + 1 == unsigned.len()
-                && unsigned.get(consumed).is_some_and(|symbol| {
-                    crate::english_logic::should_skip_terminator_for_symbol(*symbol)
-                })))
+        && unsigned[consumed..]
+            .iter()
+            .all(|symbol| crate::english_logic::should_skip_terminator_for_symbol(*symbol))
     {
         return false;
     }
@@ -253,12 +333,6 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
     if has_strong_math_symbol && has_letters {
         return true;
     }
-    if has_strong_math_symbol && has_digits {
-        return true;
-    }
-    if starts_with_math_symbol && has_digits {
-        return true;
-    }
     // Letter-slash-letter and signed-minus branches removed: '/' and '-' are
     // in `has_math_operator` (line 58), so any input matching those patterns
     // returns earlier at lines 135-144. Probe-verified 2026-05-23: no testcase
@@ -343,6 +417,14 @@ mod tests {
     #[case::bracketed_reference_number("[3]", false)]
     #[case::closing_a_bracket_opened_before("2]", false)]
     #[case::score_before_set_scores("3-2[6-4,", false)]
+    #[case::time_range("19:55-20:30,", false)]
+    #[case::set_score_before_points("4-2(4:11,", false)]
+    #[case::date_before_parenthesis("10·26(1979)", false)]
+    #[case::list_closing_an_earlier_bracket("1·5·8)", false)]
+    #[case::product("6·9", true)]
+    #[case::product_and_difference("2·3-1", true)]
+    #[case::product_of_a_group("3·(4+2)", true)]
+    #[case::proportion("2:3=4:6", true)]
     fn prose_punctuation_after_roman_words_is_not_math(
         #[case] input: &str,
         #[case] expected: bool,
@@ -358,6 +440,56 @@ mod tests {
         let _ = crate::encode("arcsinA");
         let _ = crate::encode("arccosX");
         let _ = crate::encode("arctany");
+    }
+
+    /// 기호와 수만으로 된 낱말, 그리고 제33항의 연도 인용(`1998a,`)을 가르는 갈래.
+    #[rstest::rstest]
+    #[case::strong_symbol_with_digits("2≠3", true)]
+    #[case::infinity_with_digits("∞2", true)]
+    #[case::leading_greek_with_digits("π2", true)]
+    #[case::leading_middle_dot_with_digits("·5", true)]
+    #[case::bracketed_letters_with_a_middle_dot("(a·b)", true)]
+    #[case::function_of_a_greek_letter("f(α)", true)]
+    #[case::year_citation_bare("1998b", false)]
+    #[case::year_citation_semicolon("1998b;", false)]
+    fn symbol_digit_and_year_suffix_branches(#[case] text: &str, #[case] expected: bool) {
+        let chars: Vec<char> = text.chars().collect();
+        assert_eq!(super::is_math_expression(&chars, text), expected, "{text}");
+    }
+
+    #[rstest::rstest]
+    fn a_number_with_a_roman_annotation_is_not_math(
+        #[values("1.3(p)", "510(k)", "0.4(p),", "1600-1004(LH")] text: &str,
+    ) {
+        let chars: Vec<char> = text.chars().collect();
+        assert!(!super::is_math_expression(&chars, text));
+    }
+
+    #[rstest::rstest]
+    #[case::two_in_one("2-in-1", true)]
+    #[case::with_comma("4-in-1,", true)]
+    #[case::number_then_word("3-way", true)]
+    #[case::single_letter_variable("2-x-1", false)]
+    #[case::capital_letter("4-H", false)]
+    #[case::numbers_only("2-1", false)]
+    #[case::words_only("know-how", false)]
+    #[case::empty_segment("2--in", false)]
+    fn recognizes_a_hyphenated_number_word(#[case] text: &str, #[case] expected: bool) {
+        let chars: Vec<char> = text.chars().collect();
+        assert_eq!(super::is_hyphenated_number_word(&chars), expected);
+    }
+
+    #[rstest::rstest]
+    #[case::product("2(a+b)")]
+    #[case::no_number("f(x)")]
+    #[case::letters_follow("3(x)y")]
+    #[case::open_single_letter("3(x")]
+    #[case::leading_sign("-3(p)")]
+    #[case::trailing_hyphen("3-(p)")]
+    #[case::operator_inside("3(a+b)")]
+    fn other_bracket_shapes_are_left_to_the_general_checks(#[case] text: &str) {
+        let chars: Vec<char> = text.chars().collect();
+        assert!(!super::is_number_with_roman_annotation(&chars));
     }
 
     /// detect.rs — `has_math_operator && has_letters` branch covers F/N, a/b

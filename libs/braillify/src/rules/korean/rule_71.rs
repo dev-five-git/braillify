@@ -160,8 +160,11 @@ impl BrailleRule for Rule71 {
             encoded.push(crate::unicode::decode_unicode('⠴'));
             encoded.extend(encode_unicode_cells(unicode));
             // 제35항 (규정 예 `헌법§1①`): a digit directly after the wrapped
-            // sign continues the section, so the terminator is omitted.
-            if !ctx.next_char().is_some_and(|ch| ch.is_ascii_digit()) {
+            // sign continues the section, so the terminator is omitted. 제33·34항:
+            // 종료표를 적지 않는 문장 부호와 묶음표 앞에서도 같다(`키트루다®(`, `엘릭서™)`).
+            if !ctx.next_char().is_some_and(|ch| {
+                ch.is_ascii_digit() || crate::english_logic::should_skip_terminator_for_symbol(ch)
+            }) {
                 encoded.push(crate::unicode::decode_unicode('⠲'));
             }
         } else {
@@ -343,5 +346,19 @@ mod tests {
             crate::encode_to_unicode("종이접기 & 클레이아트").unwrap(),
             "⠨⠿⠕⠨⠎⠃⠈⠕⠀⠴⠈⠯⠲⠀⠋⠮⠐⠝⠕⠣⠓⠪",
         );
+    }
+}
+
+#[cfg(test)]
+mod trademark_boundaries {
+    /// 제71항 [다만]·제33·34항: ®·™ 를 감싼 로마자 구간도 묶음표 앞에서는 종료표를
+    /// 적지 않고, 로마자 낱말에 붙은 것은 그 낱말과 한 구간이다.
+    #[rstest::rstest]
+    #[case::before_opening_bracket("키트루다®(약)", "⠋⠕⠓⠪⠐⠍⠊⠴⠘⠗⠦⠄⠜⠁⠠⠴")]
+    #[case::before_closing_bracket("(엘릭서™)을", "⠦⠄⠝⠂⠐⠕⠁⠠⠎⠴⠘⠞⠠⠴⠮")]
+    #[case::before_hangul("레고® 블록", "⠐⠝⠈⠥⠴⠘⠗⠲⠀⠘⠮⠐⠭")]
+    #[case::inside_a_hyphenated_roman_name("그 Med®-Deep은", "⠈⠪⠀⠴⠠⠍⠫⠘⠗⠤⠠⠙⠑⠑⠏⠲⠵")]
+    fn the_wrap_follows_the_roman_boundary_rules(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 }

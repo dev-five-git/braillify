@@ -16,7 +16,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(tarpaulin_include)"] }
 
 [dependencies]
 braillify = { path = "../../libs/braillify", default-features = false }
-jni = "=0.22.4"
+jni = "=0.22.5"
 
 [dev-dependencies]
 rstest = "0.29"

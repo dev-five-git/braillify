@@ -20,6 +20,12 @@ pub(crate) fn should_skip_terminator_for_symbol(symbol: char) -> bool {
             | '〉'
             | '》'
             | '('
+            | '['
+            | '{'
+            | '〈'
+            | '《'
+            | '「'
+            | '『'
             | ')'
             | ']'
             | '}'
@@ -257,7 +263,8 @@ pub(crate) fn prev_ascii_letter_or_digit(word_chars: &[char], index: usize) -> b
         if is_roman_section_letter_or_digit(ch) {
             return true;
         }
-        if symbol_shortcut::is_english_symbol_char(ch) {
+        // 로마자 낱말에 붙은 ®·™ 는 그 낱말의 일부다(UEB 3.1, `Med®-Deep`).
+        if symbol_shortcut::is_english_symbol_char(ch) || matches!(ch, '®' | '™') {
             j -= 1;
             continue;
         }
@@ -501,8 +508,16 @@ pub(crate) fn should_render_symbol_as_english(
                 && (next_ascii_letter_or_digit(word_chars, index, remaining_words)
                     || matches!(next_char, Some(')' | ']' | '}' | '”' | '’' | '」' | '』')))
         }
-        ',' => {
-            if !is_english {
+        // 제33항이 드는 쉼표와 쌍반점은 로마자 항목 사이에서 로마자 구간 안에 있다
+        // (`VPA, Vector`, `DIMF; Daegu`). 글자 사이에 바로 낀 쌍반점(`a;b`)은 UEB 의
+        // ⠆ 이 묶음 약자 bb 로 읽히므로 여기서 다루지 않는다.
+        ',' | ';' => {
+            if !is_english
+                || (symbol == ';'
+                    && word_chars
+                        .get(index + 1)
+                        .is_some_and(char::is_ascii_alphanumeric))
+            {
                 return false;
             }
 
@@ -567,6 +582,15 @@ pub(crate) fn should_render_symbol_as_english(
                 && prev_ascii_letter_or_digit(word_chars, index)
                 && next_ascii_letter_or_digit(word_chars, index, remaining_words)
         }
+        // 제33항 [다만]은 로마자와 **한글** 사이의 물결표 앞에 종료표를 적게 한다.
+        // 로마자끼리 잇는 물결표(`T1~T3`, `(A~E)`)는 제32항의 로마자 구간 안에 있다.
+        '~' | '∼' => {
+            is_english
+                && prev_char.is_some_and(|ch| ch.is_ascii_alphanumeric())
+                && word_chars
+                    .get(index + 1)
+                    .is_some_and(char::is_ascii_alphabetic)
+        }
         '/' | '@' | '#' | '.' | '_' | ':' => {
             let prev_ascii = prev_ascii_letter_or_digit(word_chars, index);
             let next_ascii = next_ascii_letter_or_digit(word_chars, index, remaining_words)
@@ -584,11 +608,17 @@ pub(crate) fn should_render_symbol_as_english(
             // 제33항 [다만] — 앞에 로마자가 없이 숫자만 온 빗금은 단위를 가르는
             // 기호이지 제74항 디지털 표기의 일부가 아니다(`17.1/km`). 구간을 열지
             // 않으므로 로마자표가 붙지 않고, 뒤의 로마자가 제 구간을 연다.
-            if symbol == '/'
-                && !is_english
-                && !word_chars[..index].iter().any(char::is_ascii_alphabetic)
-            {
-                return false;
+            // 한글에 붙은 수 뒤의 온점과 빗금(`정산CC(파72. 7,159야드)`)도 같다. 그 수는
+            // 한글 어절의 것이므로, 한글보다 앞에 있는 로마자는 근거가 되지 않는다.
+            if matches!(symbol, '/' | '.') && !is_english {
+                let korean = word_chars[..index]
+                    .iter()
+                    .rposition(|ch| utils::is_korean_char(*ch));
+                let run = &word_chars[korean.map_or(0, |at| at + 1)..index];
+                if (symbol == '/' || korean.is_some()) && !run.iter().any(char::is_ascii_alphabetic)
+                {
+                    return false;
+                }
             }
 
             (prev_ascii && next_ascii)
@@ -625,6 +655,16 @@ pub(crate) fn should_keep_english_mode_for_symbol(
     if word_chars[index + 1..]
         .iter()
         .any(|ch| ch.is_ascii_alphanumeric())
+    {
+        return true;
+    }
+    // 제74항·제34항: 묶음표 안 주소의 끝 빗금(`(http://a.kr/)`)도 주소의 일부다.
+    // 닫는 묶음표가 로마자 구간을 끝내므로 빗금 앞에 종료표를 적지 않는다.
+    // 제33항 [다만]의 빗금은 로마자와 한글 사이의 것(`KTX/새마을호`)이다.
+    if symbol == '/'
+        && index > 0
+        && word_chars[index - 1].is_ascii_alphanumeric()
+        && matches!(word_chars.get(index + 1), Some(')' | ']' | '}'))
     {
         return true;
     }
@@ -744,6 +784,11 @@ mod tests {
         false,
         false
     )]
+    #[case::stop_after_korean_number("CC(파72.", 6, &["7,159야드)"], true, false, false, false)]
+    #[case::slash_after_korean_number("CC(파72/7,159야드)", 6, &[], true, false, false, false)]
+    #[case::stop_after_roman_number("파CC72.5", 5, &[], true, false, false, true)]
+    #[case::tilde_between_roman("T1~T3", 2, &[], true, true, false, true)]
+    #[case::tilde_before_korean("T1~나", 2, &[], true, true, false, false)]
     #[case::rule_39_english_majority("(Korean:", 0, &["반찬)"], true, true, true, true)]
     // 닫는 따옴표 뒤는 제56항의 한국어 괄호, 제39항 문서에서만 UEB 괄호.
     #[case::after_closing_quote("’(Motor", 1, &[], true, true, false, false)]
@@ -1227,11 +1272,26 @@ mod roman_word_enclosure_coverage {
         );
     }
 
+    /// 제32항·제33항: 로마자 항목 사이의 쌍반점은 UEB 점형이고 구간을 끊지 않는다.
+    /// 로마자와 한글 사이에서는 한글 쌍반점이다.
+    #[rstest::rstest]
+    #[case::between_roman_items("축제(DIMF; Daegu)는", "⠰⠍⠁⠨⠝⠦⠄⠴⠠⠠⠙⠊⠍⠋⠆⠀⠠⠙⠁⠑⠛⠥⠠⠴⠉⠵")]
+    #[case::before_hangul("KT&G;는", "⠴⠠⠠⠅⠞⠈⠯⠠⠛⠰⠆⠉⠵")]
+    #[case::between_letters("곡 HOME;RUN은", "⠈⠭⠀⠴⠠⠠⠓⠕⠍⠑⠰⠆⠰⠠⠠⠗⠥⠝⠲⠵")]
+    fn a_semicolon_between_roman_items_stays_in_the_section(
+        #[case] input: &str,
+        #[case] expected: &str,
+    ) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+
     /// 제74항: 주소 표기의 구분 기호는 주소가 이어지는 동안 구간을 닫지 않는다.
     /// 더 이어질 글자가 없으면 일반 기호 판정으로 내려간다.
     #[rstest::rstest]
     #[case::address_continues(&['h','t','t','p','s',':','/','/','a','.','b'], 6, true)]
     #[case::separator_ends_the_word(&['h','t','t','p','s',':','/','/'], 7, false)]
+    #[case::trailing_slash_before_closing_bracket(&['(','h',':','/','/','a','/',')','에'], 6, true)]
+    #[case::trailing_slash_before_hangul(&['h',':','/','/','a','/','에'], 5, false)]
     #[case::not_a_notation_symbol(&['a','b','c'], 1, false)]
     fn a_digital_address_separator_keeps_english_mode(
         #[case] word: &[char],

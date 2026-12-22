@@ -237,6 +237,48 @@ pub(super) fn is_strong_mixed_math_candidate(chars: &[char], text: &str) -> bool
         || has_function_call
 }
 
+/// 수학 제7항 2 — 빗금으로 적은 분수에서 한글이 든 묶음이 분자나 분모인지 본다
+/// (`2/(삼+오)`, `(자연수)/2`). 묶음이 빗금에 닿아 있고, 스스로 한 항이어야 한다.
+/// 낱말에 붙어 그 낱말을 풀이하는 괄호(`ICT(정보통신기술)/SW`, `Phoebe(임성한)/연출`)는
+/// 분수의 항이 아니라 제34항의 묶음표이고, 빗금도 한글 제49항의 빗금이다.
+fn korean_group_is_a_fraction_operand(chars: &[char]) -> bool {
+    let mut open_stack: Vec<(usize, bool)> = Vec::new();
+    for (at, &c) in chars.iter().enumerate() {
+        match c {
+            '(' => open_stack.push((at, false)),
+            ')' => {
+                let Some((open, has_korean)) = open_stack.pop() else {
+                    continue;
+                };
+                if let Some(parent) = open_stack.last_mut() {
+                    parent.1 |= has_korean;
+                }
+                if !has_korean {
+                    continue;
+                }
+                let previous = open.checked_sub(1).map(|before| chars[before]);
+                let stands_alone = previous.is_none_or(|before| {
+                    matches!(
+                        before,
+                        '=' | '+' | '-' | '\u{2212}' | '×' | '÷' | '/' | '(' | ' '
+                    )
+                });
+                let divides = chars.get(at + 1) == Some(&'/');
+                if previous == Some('/') || (stands_alone && divides) {
+                    return true;
+                }
+            }
+            _ if is_korean_char(c) => {
+                if let Some(group) = open_stack.last_mut() {
+                    group.1 = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 /// 수식은 괄호가 맞물린다. 한쪽만 남은 괄호는 앞뒤 어절로 이어지는 산문의 조각
 /// 이므로(`LTE),`, `S(PLAN`) 제11항의 경계를 두지 않는다.
 pub(super) fn has_balanced_brackets(chars: &[char]) -> bool {
@@ -330,53 +372,33 @@ pub(super) fn try_encode_math_slice(chars: &[char], math_context: MathContext) -
     math::encoder::encode_math_expression_with_context(&text, math_context).ok()
 }
 
-pub(super) fn is_mixed_math_expression(chars: &[char], text: &str) -> bool {
-    let has_korean = chars.iter().any(|c| is_korean_char(*c));
-    let has_root = chars.contains(&'√');
-    let has_parens = chars.iter().any(|c| matches!(*c, '(' | ')'));
-    let has_math_op = chars
+/// 한글이 섞인 낱말이 수식인 경우는 셋이다.
+/// (1) 한글이 든 묶음이 빗금 분수의 분자·분모일 때(수학 제7항 2, `2/(삼+오)`).
+/// (2) 근호 바로 뒤에 한글이 올 때(`√분산`).
+/// (3) 로마자 없이 띄어 쓴 한글 명사구 사이에 연산 기호가 있을 때.
+pub(super) fn is_mixed_math_expression(chars: &[char]) -> bool {
+    if !chars.iter().any(|c| is_korean_char(*c)) {
+        return false;
+    }
+    if chars
+        .windows(2)
+        .any(|w| w[0] == '√' && is_korean_char(w[1]))
+    {
+        return true;
+    }
+    if !chars
         .iter()
-        .any(|c| matches!(*c, '=' | '+' | '/' | '×' | '÷'));
-
-    // 좁힌 trigger:
-    // (1) 분수 패턴: 분수 묶음 안에 한글 있을 때만 mixed math 분수 처리 (라인 17 자연수).
-    //     `tan의 값은 2/(3+√5)`처럼 괄호 안 숫자만 있는 분수는 baseline 일반 path가 더 정답.
-    // (2) √ 한글 직접 인접 패턴 (라인 18 `√분산`).
-    // (3) 한글 명사구 + 수식 연산: `원의 둘레 = 반지름 × ...` (라인 12).
-    //     — 한글 명사구는 공백으로 구분된 한글 단어. 일반 산식 `5개−3개=2개`은 공백 없음.
-    let fraction_with_korean =
-        has_parens && has_math_op && (text.contains("/(") || text.contains(")/")) && {
-            // 괄호 안 한글 여부 확인 — `(`와 매칭되는 `)` 사이 한글 있어야
-            let mut depth = 0i32;
-            let mut korean_in_parens = false;
-            for c in chars {
-                match *c {
-                    '(' => depth += 1,
-                    ')' => depth -= 1,
-                    _ if depth > 0 && is_korean_char(*c) => korean_in_parens = true,
-                    _ => {}
-                }
-            }
-            korean_in_parens
-        };
-
-    let root_with_korean = has_root
-        && chars
-            .windows(2)
-            .any(|w| w[0] == '√' && is_korean_char(w[1]));
-
-    let multi_word_korean_phrase = chars
+        .any(|c| matches!(*c, '=' | '+' | '/' | '×' | '÷'))
+    {
+        return false;
+    }
+    if korean_group_is_a_fraction_operand(chars) {
+        return true;
+    }
+    let has_korean_phrase = chars
         .windows(3)
         .any(|w| is_korean_char(w[0]) && w[1] == ' ' && is_korean_char(w[2]));
-
-    // BMI 같은 영문자 + 한글 mixed 입력은 baseline의 일반 한국어 점역이 옳다.
-    // multi-word Korean 분기는 한글 명사구만 있는 입력으로 제한.
-    let has_english_letter = chars.iter().any(|c| c.is_ascii_alphabetic());
-
-    has_korean
-        && (fraction_with_korean
-            || root_with_korean
-            || (multi_word_korean_phrase && has_math_op && !has_english_letter))
+    has_korean_phrase && !chars.iter().any(|c| c.is_ascii_alphabetic())
 }
 
 pub(super) fn try_encode_mixed_math_slice(
@@ -388,7 +410,7 @@ pub(super) fn try_encode_mixed_math_slice(
     }
 
     let text: String = chars.iter().collect();
-    if !is_mixed_math_expression(chars, &text) {
+    if !is_mixed_math_expression(chars) {
         return None;
     }
 
@@ -441,22 +463,14 @@ fn build_korean_prefix_math_suffix(prefix: String, bytes: Vec<u8>) -> Vec<Token<
     vec![head, sep, math]
 }
 
-/// Locate an anonymized-person label used in Korean prose, such as
-/// `A(54)씨`, `B(17)군`, or `C(16)양`.
+/// 한글 문장 속 익명 표지의 끝을 찾는다: `A(54)씨`, `B(29),`, `A(48)교수에게`.
 ///
-/// The leading surface also looks like mathematical function notation, but
-/// the Korean honorific immediately after the numeric parenthesis resolves the
-/// ambiguity. Hangeul rules 29 and 35 therefore own the Roman letter and age,
-/// while ordinary Korean punctuation rules own the parentheses. A real
-/// function followed by another Korean particle (`A(14)는`) deliberately does
-/// not match this predicate and remains on the math path. The returned range
-/// contains the Roman letter and age parenthetical, but not the honorific.
+/// 대문자 하나와 수로 시작하는 괄호뿐이고 연산 기호가 없으므로 수학 제6항의 식이
+/// 아니다. 글자는 수학 제12항 3(국어 문장 안의 로마자)대로 로마자표를 앞세우고,
+/// 괄호는 한글 제34항의 묶음표로 적는다. 식의 한 항으로 쓰인 경우는 호출부가
+/// `continues_as_formula` 로 가린다. 돌려주는 범위는 글자와 괄호까지다.
+/// `start` 는 대문자이고 그 뒤가 여는 소괄호인 자리다(호출부가 확인한다).
 fn anonymized_person_label_end(chars: &[char], start: usize) -> Option<usize> {
-    if !chars.get(start).is_some_and(char::is_ascii_uppercase) || chars.get(start + 1) != Some(&'(')
-    {
-        return None;
-    }
-
     let mut cursor = start + 2;
     let digit_start = cursor;
     while chars.get(cursor).is_some_and(char::is_ascii_digit) {
@@ -469,127 +483,34 @@ fn anonymized_person_label_end(chars: &[char], start: usize) -> Option<usize> {
     // 제34항: 괄호 안의 나머지는 그 사람을 가리키는 한글 주석이다. 나이의 단위
     // (`37세`, `50대`), 국적이나 신분(`27·스리랑카`, `42·구속`), 자리를 나눈 수
     // (`18,000원`)가 모두 여기 온다. 닫는 괄호까지 한글과 자리 구분 기호만 오는
-    // 동안 이어 읽고, 그것이 사람 표지인지는 호출부가 뒤따르는 `씨`·`군` 으로
-    // 가린다. 그래서 함수 표기 `A(14)는` 은 여기에 걸리지 않는다.
+    // 동안 이어 읽는다.
     while chars.get(cursor).is_some_and(|ch| {
         is_korean_char(*ch) || ch.is_ascii_digit() || matches!(*ch, '·' | 'ㆍ' | ',' | '.' | ' ')
     }) {
         cursor += 1;
     }
 
+    // 쉼표 뒤에서 낱말이 끝나면 주석이 다음 어절로 이어진다(`A(55, 목사)씨`).
+    let continues_in_next_word = cursor == chars.len() && chars.last() == Some(&',');
+    if continues_in_next_word {
+        return Some(cursor);
+    }
     (chars.get(cursor) == Some(&')')).then_some(cursor + 1)
 }
 
-fn starts_anonymized_person_marker(chars: &[char], index: usize) -> bool {
-    chars
-        .get(index)
-        .is_some_and(|marker| matches!(*marker, '씨' | '군' | '양'))
-}
+/// 표지를 식의 한 항으로 잇는 기호: 연산·비교 기호와 겹친 괄호.
+const FORMULA_JOINERS: &[char] = &['=', '+', '-', '\u{2212}', '×', '÷', '/', '^', '<', '>', '('];
 
-/// Whether the label is immediately followed by a Korean human-role noun.
-///
-/// The role stem is separated from an attached case particle and classified
-/// by its productive title/rank ending (`-사`, `-병`, `-감`, `-관`, `-장`,
-/// `-원`).  This covers ranks and occupations without enumerating corpus
-/// phrases.  Mathematical nouns such as `함수`, `변수`, and `값` do not have
-/// one of these endings, so `A(14)함수는` remains on the math path.
-fn starts_attached_korean_person_role(chars: &[char], index: usize) -> bool {
-    let suffix = chars[index..]
-        .iter()
-        .take_while(|ch| is_korean_char(**ch))
-        .collect::<String>();
-    if suffix.is_empty() {
-        return false;
-    }
-
-    const PARTICLES: &[&str] = &[
-        "에게서",
-        "으로",
-        "에게",
-        "께서",
-        "에서",
-        "까지",
-        "부터",
-        "처럼",
-        "보다",
-        "라고",
-        "이라",
-        "이랑",
-        "하고",
-        "께",
-        "의",
-        "이",
-        "가",
-        "은",
-        "는",
-        "을",
-        "를",
-        "와",
-        "과",
-        "에",
-        "도",
-        "로",
-    ];
-    let stem = PARTICLES
-        .iter()
-        .find_map(|particle| suffix.strip_suffix(particle))
-        .unwrap_or(&suffix);
-
-    stem.chars().count() >= 2
-        && stem
-            .chars()
-            .last()
-            .is_some_and(|ending| matches!(ending, '사' | '병' | '감' | '관' | '장' | '원'))
-}
-
-fn attached_korean_suffix_text(chars: &[char], index: usize) -> String {
-    chars[index..]
-        .iter()
-        .take_while(|ch| is_korean_char(**ch))
-        .collect()
-}
-
-fn starts_animate_dative_particle(chars: &[char], index: usize) -> bool {
-    attached_korean_suffix_text(chars, index).starts_with("에게")
-}
-
-/// A Korean personal name can be printed directly before an anonymizing Roman
-/// label, for example `조너선M(41)이`.  In that structure a following case
-/// particle resolves the `M(41)` function-notation ambiguity.  Require a
-/// three-syllable-or-longer attached Korean prefix; ordinary mathematical
-/// heads such as `함수A(14)는` therefore remain math-owned.
-fn has_attached_korean_name_and_case_particle(chars: &[char], start: usize, end: usize) -> bool {
-    let korean_prefix_len = chars[..start]
-        .iter()
-        .rev()
-        .take_while(|ch| is_korean_char(**ch))
-        .count();
-    if korean_prefix_len < 3 {
-        return false;
-    }
-
-    matches!(
-        attached_korean_suffix_text(chars, end).as_str(),
-        "이" | "가" | "은" | "는" | "을" | "를" | "와" | "과" | "의" | "에"
-    )
-}
-
-/// A list can defer its person marker to the final member, as in
-/// `B(60)·C(41)씨`.  Every preceding age label is still Roman prose.  Only a
-/// middle-dot chain whose eventual member has an explicit person marker is
-/// accepted, so an algebraic `A(1)·B(2)` remains mathematical.
-fn anonymized_person_chain_has_marker(chars: &[char], mut cursor: usize) -> bool {
-    while chars.get(cursor) == Some(&'·') {
-        let next_start = cursor + 1;
-        let Some(next_end) = anonymized_person_label_end(chars, next_start) else {
-            return false;
-        };
-        if starts_anonymized_person_marker(chars, next_end) {
-            return true;
-        }
-        cursor = next_end;
-    }
-    false
+/// 수학 제6항의 식은 연산 기호·비교 기호·화살표를 품는다. 표지 앞뒤에 그런 기호나
+/// 로마자·숫자가 이어지면(`A(2)+1`, `A(2)x`) 식의 한 항이고, 그렇지 않으면 한글
+/// 문장 속 로마자(수학 제12항 3)에 제34항 묶음표가 붙은 것이다.
+fn continues_as_formula(chars: &[char], start: usize, end: usize) -> bool {
+    let joins = |c: &char| c.is_ascii_alphanumeric() || FORMULA_JOINERS.contains(c);
+    start
+        .checked_sub(1)
+        .and_then(|at| chars.get(at))
+        .is_some_and(joins)
+        || chars.get(end).is_some_and(joins)
 }
 
 fn anonymized_person_label_span(chars: &[char]) -> Option<(usize, usize)> {
@@ -607,11 +528,7 @@ fn anonymized_person_label_span(chars: &[char]) -> Option<(usize, usize)> {
         }
 
         if let Some(end) = anonymized_person_label_end(chars, index)
-            && (starts_anonymized_person_marker(chars, end)
-                || starts_attached_korean_person_role(chars, end)
-                || starts_animate_dative_particle(chars, end)
-                || has_attached_korean_name_and_case_particle(chars, index, end)
-                || anonymized_person_chain_has_marker(chars, end))
+            && !continues_as_formula(chars, index, end)
         {
             return Some((index, end));
         }
@@ -620,50 +537,32 @@ fn anonymized_person_label_span(chars: &[char]) -> Option<(usize, usize)> {
     None
 }
 
-pub(super) fn encode_anonymized_person_label(chars: &[char]) -> Option<Vec<u8>> {
-    let (&letter, _) = chars.split_first()?;
-    if anonymized_person_label_end(chars, 0) != Some(chars.len()) {
-        return None;
-    }
-
-    let mut encoded = vec![
-        crate::rules::korean::rule_29::ROMAN_INDICATOR,
-        crate::rules::korean::rule_28::UPPERCASE_SINGLE,
-        crate::english::encode_english(letter).ok()?,
-    ];
-    let parenthetical = chars[1..].iter().collect::<String>();
-    encoded.extend(crate::encode(&parenthetical).ok()?);
-    Some(encoded)
+/// 낱말 안에 익명 표지가 있으면 그 낱말은 수식이 아니다. 글자는 로마자 규칙이,
+/// 괄호와 나이는 한글 규칙이 적으므로 앞뒤 로마자 구간과도 그대로 이어진다(제29항).
+pub(super) fn has_anonymized_person_label(chars: &[char]) -> bool {
+    anonymized_person_label_span(chars).is_some()
 }
 
-pub(super) fn split_anonymized_person_label(chars: &[char]) -> Option<Vec<Token<'static>>> {
-    let mut replacement = Vec::new();
-    let mut cursor = 0usize;
-    let mut found = false;
-
-    while cursor < chars.len() {
-        let Some((relative_start, relative_end)) = anonymized_person_label_span(&chars[cursor..])
-        else {
-            break;
-        };
-        let start = cursor + relative_start;
-        let end = cursor + relative_end;
-        let encoded = encode_anonymized_person_label(&chars[start..end])?;
-        if start > cursor {
-            replacement.push(build_word_token(chars[cursor..start].iter().collect()));
-        }
-        replacement.push(Token::PreEncoded(encoded));
-        cursor = end;
-        found = true;
-    }
-
-    if !found {
-        return None;
-    }
-    if cursor < chars.len() {
-        replacement.push(build_word_token(chars[cursor..].iter().collect()));
-    }
-    Some(replacement)
+/// 한글 낱말에 붙은 괄호 속 "로마자 = 수와 단위"(`보수(L=248m)`)는 한글 제46항으로 적는다.
+/// 국립국어원 점자 상담 회신(`1kb=10%`)이 로마자 단위가 든 등식을 제46항에 두었다.
+pub(super) fn has_unit_equation_annotation(chars: &[char]) -> bool {
+    let Some(open) = chars.iter().position(|c| *c == '(') else {
+        return false;
+    };
+    let Some(close) = chars[open..].iter().position(|c| *c == ')') else {
+        return false;
+    };
+    let body = &chars[open + 1..open + close];
+    let Some(equals) = body.iter().position(|c| *c == '=') else {
+        return false;
+    };
+    let (name, quantity) = (&body[..equals], &body[equals + 1..]);
+    open > 0
+        && is_korean_char(chars[open - 1])
+        && !name.is_empty()
+        && name.iter().all(char::is_ascii_alphabetic)
+        && crate::rules::korean::rule_69::parse_numeric_ascii_unit_expression(quantity)
+            == Some(quantity.len())
 }
 
 /// Recognize only the suffix shape used after an already-confirmed Korean
@@ -752,17 +651,17 @@ fn is_closed_numeric_annotation_suffix(chars: &[char]) -> bool {
 }
 
 /// 제49항 붙임표 `⠤` follows print spacing, and 제55항 [다만] keeps an affix
-/// hyphen with its word: `코로나-19`, `화성-12형` attach a 붙임표, not a
-/// spaced 제46항 minus sign.
+/// hyphen with its word: `코로나-19`, `화성-12형`, `현무-2C`, `클로로필-a` attach a
+/// 붙임표, not a spaced 제46항 minus sign. 한글 낱말은 뺄셈의 항이 아니므로, 거기에
+/// 붙임표로 이어진 수와 로마자는 그 낱말의 접미다.
 fn is_hyphenated_number_suffix(chars: &[char]) -> bool {
-    let Some(('-', digits)) = chars.split_first().map(|(head, rest)| (*head, rest)) else {
+    let Some(('-', rest)) = chars.split_first().map(|(head, rest)| (*head, rest)) else {
         return false;
     };
-    !digits.is_empty()
-        && digits.first().is_some_and(char::is_ascii_digit)
-        && digits
+    rest.first().is_some_and(char::is_ascii_alphanumeric)
+        && rest
             .iter()
-            .all(|c| c.is_ascii_digit() || matches!(*c, '.' | ','))
+            .all(|c| c.is_ascii_alphanumeric() || matches!(*c, '.' | ','))
 }
 
 pub(super) fn split_mixed_math_word(
@@ -774,8 +673,8 @@ pub(super) fn split_mixed_math_word(
         return None;
     }
 
-    if let Some(replacement) = split_anonymized_person_label(&word.chars) {
-        return Some(replacement);
+    if has_anonymized_person_label(&word.chars) {
+        return None;
     }
 
     let chars = &word.chars;
@@ -863,7 +762,7 @@ pub(super) fn split_mixed_math_word(
             return None;
         }
         let suffix_text: String = suffix_chars.iter().collect();
-        let suffix_is_math = is_mixed_math_expression(suffix_chars, &suffix_text)
+        let suffix_is_math = is_mixed_math_expression(suffix_chars)
             || is_math_expression(suffix_chars, &suffix_text);
         if !suffix_is_math {
             return None;
@@ -910,25 +809,44 @@ mod tests {
     #[case::occupation("C(47)원사에게", true)]
     #[case::animate_dative("A(30)에게", true)]
     #[case::attached_korean_name("조너선M(41)이", true)]
-    #[case::math_function_particle("A(14)는", false)]
-    #[case::attached_math_function("함수A(14)는", false)]
-    #[case::math_function_noun("A(14)함수는", false)]
-    #[case::non_honorific_syllable("A(14)시는", false)]
+    #[case::particle("A(14)는", true)]
+    #[case::noun("A(48)교수에게", true)]
+    #[case::listed("B(29),", true)]
+    #[case::alone("A(59)", true)]
+    #[case::annotation_continues_in_next_word("A(55,", true)]
+    #[case::term_of_a_sum("A(2)+1", false)]
+    #[case::coefficient("2A(3)는", false)]
+    #[case::applied_twice("A(2)(3)", false)]
     #[case::missing_digits("A()씨", false)]
     fn recognizes_only_anonymized_person_labels(#[case] input: &str, #[case] expected: bool) {
         assert_eq!(
-            anonymized_person_label_span(&input.chars().collect::<Vec<_>>()).is_some(),
+            has_anonymized_person_label(&input.chars().collect::<Vec<_>>()),
             expected
         );
     }
 
+    /// 제46항: 한글 낱말에 붙은 괄호 속 로마자 = 수·단위만 산문의 등식이다.
+    #[rstest::rstest]
+    #[case::length("보수(L=248m)", true)]
+    #[case::with_particle("진입로(L=400m)를", true)]
+    #[case::no_unit("값(x=2)", false)]
+    #[case::no_equals("보수(248m)", false)]
+    #[case::unclosed("보수(L=248m", false)]
+    #[case::no_bracket("L=248m", false)]
+    #[case::roman_head("AB(L=248m)", false)]
+    fn recognizes_a_unit_equation_annotation(#[case] input: &str, #[case] expected: bool) {
+        assert_eq!(
+            has_unit_equation_annotation(&input.chars().collect::<Vec<_>>()),
+            expected
+        );
+    }
+
+    /// 익명 표지가 든 낱말은 수식으로 쪼개지 않는다.
     #[rstest::rstest]
     #[case::adult("A(54)씨는")]
-    #[case::minor_male("B(17)군에게")]
-    #[case::minor_female("C(16)양은")]
-    #[case::gender_annotation("A(41·여)씨는")]
-    #[case::age_decade("B(30대)씨는")]
-    fn anonymized_person_labels_use_korean_prose_cells(#[case] input: &str) {
+    #[case::listed("B(60)·C(41)씨")]
+    #[case::korean_name_prefix("김모A(41)씨")]
+    fn a_word_with_a_person_label_is_not_split_as_math(#[case] input: &str) {
         let chars = input.chars().collect::<Vec<_>>();
         let word = WordToken {
             text: Cow::Borrowed(input),
@@ -936,38 +854,7 @@ mod tests {
             meta: WordMeta::from_chars(&chars),
         };
 
-        let replacement = split_mixed_math_word(&word, 0, MathContext::default())
-            .expect("honorific resolves the function/prose ambiguity");
-        assert!(matches!(
-            replacement.as_slice(),
-            [Token::PreEncoded(_), Token::Word(_)]
-        ));
-        let Token::PreEncoded(label) = &replacement[0] else {
-            unreachable!();
-        };
-        let (start, end) = anonymized_person_label_span(&chars).expect("label span");
-        let expected = encode_anonymized_person_label(&chars[start..end]).expect("label cells");
-        assert_eq!(label, &expected);
-    }
-
-    #[rstest::rstest]
-    #[case::deferred_marker("B(60)·C(41)씨", 2)]
-    #[case::child_markers("B(6)군·C(3)양이", 2)]
-    #[case::three_people("A(41)씨·B(28)씨와C(27)씨가", 3)]
-    fn splits_every_anonymized_person_label_in_one_token(
-        #[case] input: &str,
-        #[case] expected_labels: usize,
-    ) {
-        let chars = input.chars().collect::<Vec<_>>();
-        let replacement = split_anonymized_person_label(&chars).expect("person-label list");
-
-        assert_eq!(
-            replacement
-                .iter()
-                .filter(|token| matches!(token, Token::PreEncoded(_)))
-                .count(),
-            expected_labels
-        );
+        assert!(split_mixed_math_word(&word, 0, MathContext::default()).is_none());
     }
 
     /// helpers:235 — `try_encode_math_slice` fallback to `crate::encode` when
@@ -982,6 +869,23 @@ mod tests {
         let _ = try_encode_math_slice(&chars, MathContext::default());
     }
 
+    /// 수학 제12항 2: 함수 표기 `f(x)` 는 수식 엔진이 적는다.
+    #[rstest::rstest]
+    #[case::function_of_a_variable("f(x)", "⠋⠦⠭⠴")]
+    fn try_encode_math_slice_encodes_function_notation(
+        #[case] input: &str,
+        #[case] expected: &str,
+    ) {
+        let chars = input.chars().collect::<Vec<_>>();
+        let cells =
+            try_encode_math_slice(&chars, MathContext::default()).expect("function notation");
+        let unicode: String = cells
+            .iter()
+            .map(|c| crate::unicode::encode_unicode(*c))
+            .collect();
+        assert_eq!(unicode, expected);
+    }
+
     #[test]
     fn try_encode_math_slice_leaves_compact_notation_to_rule_68() {
         let chars: Vec<char> = "O\u{2082}".chars().collect();
@@ -989,6 +893,28 @@ mod tests {
     }
 
     /// helpers:243 — `try_encode_mixed_math_slice` returns None for empty chars.
+    /// 수학 제12항 2: 함수 표기 뒤에 조사가 붙으면(`f(x)는`) 앞부분만 수식으로 적는다.
+    /// 삼각함수가 아니므로 변수를 덧붙이지 않고 그대로 돌려준다.
+    #[test]
+    fn try_encode_mixed_math_prefix_returns_a_plain_function_prefix() {
+        let prefix: Vec<char> = "f(x)".chars().collect();
+        let suffix: Vec<char> = "는".chars().collect();
+        let direct = try_encode_math_slice(&prefix, MathContext::default());
+
+        assert!(direct.is_some());
+        assert_eq!(
+            try_encode_mixed_math_prefix(&prefix, &suffix, MathContext::default()),
+            direct
+        );
+    }
+
+    /// 한글만 있는 낱말은 섞인 수식이 아니다.
+    #[test]
+    fn try_encode_mixed_math_slice_rejects_plain_korean() {
+        let chars: Vec<char> = "가나".chars().collect();
+        assert!(try_encode_mixed_math_slice(&chars, MathContext::default()).is_none());
+    }
+
     #[test]
     fn try_encode_mixed_math_slice_empty_returns_none() {
         let result = try_encode_mixed_math_slice(&[], MathContext::default());
@@ -1005,21 +931,32 @@ mod tests {
         assert!(result.is_some());
     }
 
-    #[test]
-    fn mixed_fraction_detects_korean_inside_the_parenthesized_operand() {
-        let text = "2/(삼+오)";
+    /// 수학 제7항 2: 한글이 든 묶음이 빗금의 한 항일 때만 분수다. 낱말을 풀이하는
+    /// 괄호 뒤의 빗금은 산문의 빗금이다.
+    #[rstest::rstest]
+    #[case::denominator_group("2/(삼+오)", true)]
+    #[case::numerator_group("(자연수)/2", true)]
+    #[case::group_after_operator("1+(자연수)/2", true)]
+    #[case::nested_group("((삼)+1)/2", true)]
+    #[case::unmatched_closer_is_skipped("가)2/(삼)", true)]
+    #[case::roman_word_gloss("ICT(정보통신기술)/SW", false)]
+    #[case::name_gloss("Phoebe(임성한)/연출", false)]
+    #[case::unit_gloss("340Gcal(기가칼로리)/h", false)]
+    #[case::korean_gloss("전화(승용)/기아", false)]
+    #[case::group_without_korean("(2)/가", false)]
+    #[case::no_korean("2/(3+5)", false)]
+    #[case::root_of_a_korean_word("√분산", true)]
+    #[case::korean_without_an_operator("가(나)", false)]
+    #[case::spaced_korean_phrase("원의 둘레=지름", true)]
+    #[case::spaced_phrase_with_roman("체질량 지수=BMI", false)]
+    #[case::operator_without_a_phrase("가=나", false)]
+    fn mixed_fraction_needs_a_korean_group_as_an_operand(
+        #[case] text: &str,
+        #[case] expected: bool,
+    ) {
         let chars = text.chars().collect::<Vec<_>>();
 
-        assert!(is_mixed_math_expression(&chars, text));
-    }
-
-    #[test]
-    fn anonymized_person_chain_rejects_invalid_or_unmarked_following_labels() {
-        let invalid = "A(1)·not".chars().collect::<Vec<_>>();
-        assert!(!anonymized_person_chain_has_marker(&invalid, 4));
-
-        let unmarked = "A(1)·B(2)·C(3)".chars().collect::<Vec<_>>();
-        assert!(!anonymized_person_chain_has_marker(&unmarked, 4));
+        assert_eq!(is_mixed_math_expression(&chars), expected);
     }
 
     #[test]
@@ -1130,51 +1067,6 @@ mod tests {
 }
 
 #[cfg(test)]
-mod attached_korean_name_coverage {
-    use super::*;
-
-    /// 제34항: only a Korean run of three or more syllables reads as a name
-    /// that owns the following parenthetical.
-    #[rstest::rstest]
-    #[case::two_syllables("김씨(30)이", 2, 6, false)]
-    #[case::three_syllables("홍길동(30)이", 3, 7, true)]
-    fn a_name_needs_three_korean_syllables(
-        #[case] text: &str,
-        #[case] start: usize,
-        #[case] end: usize,
-        #[case] expected: bool,
-    ) {
-        let chars: Vec<char> = text.chars().collect();
-        assert_eq!(
-            has_attached_korean_name_and_case_particle(&chars, start, end),
-            expected
-        );
-    }
-}
-
-#[cfg(test)]
-mod numeric_annotation_coverage {
-    use super::*;
-
-    /// 제34항: 한글 세 음절 이상이라야 뒤 괄호를 거느리는 이름으로 본다.
-    #[rstest::rstest]
-    #[case::two_syllables("김씨(30)이", 2, 6, false)]
-    #[case::three_syllables("홍길동(30)이", 3, 7, true)]
-    fn a_name_needs_three_korean_syllables(
-        #[case] text: &str,
-        #[case] start: usize,
-        #[case] end: usize,
-        #[case] expected: bool,
-    ) {
-        let chars: Vec<char> = text.chars().collect();
-        assert_eq!(
-            has_attached_korean_name_and_case_particle(&chars, start, end),
-            expected
-        );
-    }
-}
-
-#[cfg(test)]
 mod figure_annotation_coverage {
     /// 제34항·한글 제70항(국립국어원 회신 8): 한글 낱말에 붙은 괄호 속 수의 변화나
     /// 나열은 그 낱말의 주석이지 제11항의 수식이 아니다.
@@ -1227,10 +1119,12 @@ mod hyphenated_number_suffix_coverage {
     #[case::plain("-19", true)]
     #[case::decimal("-1.5", true)]
     #[case::grouped("-1,000", true)]
-    #[case::letter_after_hyphen("-a19", false)]
+    #[case::letter_after_hyphen("-a19", true)]
+    #[case::number_then_letter("-2C", true)]
+    #[case::operator_follows("-2+3", false)]
     #[case::hyphen_alone("-", false)]
     #[case::no_hyphen("19", false)]
-    fn a_hyphenated_number_suffix_is_digits_only(#[case] text: &str, #[case] expected: bool) {
+    fn a_hyphenated_suffix_is_alphanumeric(#[case] text: &str, #[case] expected: bool) {
         let chars: Vec<char> = text.chars().collect();
         assert_eq!(is_hyphenated_number_suffix(&chars), expected);
     }

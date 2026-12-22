@@ -30,6 +30,23 @@ pub fn is_arrow_symbol(c: char) -> bool {
     MAPPINGS.iter().any(|(candidate, _)| *candidate == c)
 }
 
+/// 제54항 — 닫는 괄호와 닫는 따옴표는 앞말에 붙여 쓴다. 국립국어원 점자 상담
+/// 192번 회신(2025-04-10 수정)은 이 묶음표 규칙이 제70항의 띄어쓰기보다 먼저
+/// 적용된다고 밝혔다: `(거래량 ↓)` 의 닫는 괄호는 화살표 뒤에 붙인다.
+///
+/// 곧은 따옴표(`"`, `'`)는 여닫는 꼴이 같으므로, 그 뒤에 글자가 더 없을 때만
+/// 닫는 따옴표로 본다.
+fn closes_enclosure_after_arrow(rest: &[char]) -> bool {
+    match rest.first() {
+        Some(
+            ')' | ']' | '}' | '〉' | '》' | '」' | '』' | '】' | '〕' | '〗' | '〙' | '〛' | '’'
+            | '”',
+        ) => true,
+        Some('"' | '\'') => !rest[1..].iter().any(|c| c.is_alphanumeric()),
+        _ => false,
+    }
+}
+
 pub struct Rule70;
 
 impl BrailleRule for Rule70 {
@@ -64,7 +81,8 @@ impl BrailleRule for Rule70 {
         }
         let encoded = encode_unicode_cells(unicode);
         ctx.emit_slice(&encoded);
-        if ctx.index + 1 < ctx.word_len() {
+        let rest = &ctx.word_chars[ctx.index + 1..];
+        if !rest.is_empty() && !closes_enclosure_after_arrow(rest) {
             ctx.emit(0);
         }
         Ok(RuleResult::Consumed)
@@ -94,6 +112,32 @@ mod tests {
     #[case::already_spaced("부산 → 서울", "⠘⠍⠇⠒⠀⠒⠕⠀⠠⠎⠯")]
     fn enforces_one_blank_around_arrow(#[case] input: &str, #[case] expected: &str) {
         assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+
+    /// 제54항이 제70항보다 먼저다(국립국어원 점자 상담 192번 회신): 화살표 바로
+    /// 뒤의 닫는 괄호·닫는 따옴표는 붙이고, 여는 부호와 그 밖의 부호 앞은 띄운다.
+    #[rstest::rstest]
+    #[case::round_bracket("(거래량↓)", "⠦⠄⠈⠎⠐⠗⠐⠜⠶⠀⠘⠒⠕⠠⠴")]
+    #[case::spaced_arrow_in_bracket("(거래량 ↓)", "⠦⠄⠈⠎⠐⠗⠐⠜⠶⠀⠘⠒⠕⠠⠴")]
+    #[case::angle_bracket("〈거래량↓〉", "⠐⠶⠈⠎⠐⠗⠐⠜⠶⠀⠘⠒⠕⠶⠂")]
+    #[case::double_quote("“부산→”", "⠦⠘⠍⠇⠒⠀⠒⠕⠴")]
+    #[case::straight_double_quote("\"부산→\"", "⠦⠘⠍⠇⠒⠀⠒⠕⠴")]
+    #[case::single_quote_then_particle("‘상승↑’이다", "⠠⠦⠇⠶⠠⠪⠶⠀⠰⠒⠕⠴⠄⠕⠊")]
+    #[case::comma_stays_spaced("지수↑, 금리", "⠨⠕⠠⠍⠀⠰⠒⠕⠀⠐⠀⠈⠪⠢⠐⠕")]
+    fn closing_enclosure_joins_the_arrow(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+
+    #[rstest::rstest]
+    #[case::closing_round(&[')'], true)]
+    #[case::closing_corner(&['」', '이'], true)]
+    #[case::straight_quote_at_end(&['"', '.'], true)]
+    #[case::straight_quote_opening(&['"', '서', '울', '"'], false)]
+    #[case::opening_round(&['(', '가', ')'], false)]
+    #[case::letter(&['서'], false)]
+    #[case::end_of_word(&[], false)]
+    fn recognises_a_closing_enclosure(#[case] rest: &[char], #[case] expected: bool) {
+        assert_eq!(closes_enclosure_after_arrow(rest), expected);
     }
 
     #[test]

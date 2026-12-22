@@ -5,8 +5,11 @@ The braillify wheel exposes, each with an optional `context` such as "science",
 `korean_contractions` (False for Korean without 약자·약어, an option outside the
 Korean braille regulation):
   - encode(text, context=None, english_contractions=True, korean_contractions=True) -> bytes
-  - translate_to_unicode(text, context=None, english_contractions=True, korean_contractions=True) -> str
-  - translate_to_braille_font(text, context=None, english_contractions=True, korean_contractions=True) -> str
+  - encode_to_unicode(text, context=None, english_contractions=True, korean_contractions=True) -> str
+  - encode_to_braille_font(text, context=None, english_contractions=True, korean_contractions=True) -> str
+
+`translate_to_unicode` and `translate_to_braille_font` are the former names of
+the last two and stay available.
 
 Tests live in `test_*.py` (pytest default discovery pattern) so that pytest 9+
 collects them; an `__init__.py` here would mark this directory as a Python
@@ -123,3 +126,11 @@ def test_korean_contractions_can_be_turned_off(
 
 def test_korean_is_contracted_by_default() -> None:
     assert braillify.translate_to_unicode("그래서 사람") == "⠁⠎⠀⠇⠐⠣⠢"
+
+
+def test_encode_to_names_are_the_former_translate_functions():
+    assert braillify.encode_to_unicode is braillify.translate_to_unicode
+    assert braillify.encode_to_braille_font is braillify.translate_to_braille_font
+    assert braillify.encode_to_unicode("안녕하세요") == "⠣⠒⠉⠻⠚⠠⠝⠬"
+    assert braillify.encode_to_unicode("pOH", context="science") == "⠴⠏⠠⠕⠠⠓"
+    assert braillify.encode_to_braille_font("hello") == braillify.translate_to_braille_font("hello")

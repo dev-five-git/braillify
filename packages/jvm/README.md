@@ -30,11 +30,11 @@ Java:
 import io.github.kdyann.braillify.Braillify;
 
 byte[] cells = Braillify.encode("안녕하세요");
-String unicode = Braillify.translateToUnicode("안녕하세요");
-String font = Braillify.translateToBrailleFont("안녕하세요");
+String unicode = Braillify.encodeToUnicode("안녕하세요");
+String font = Braillify.encodeToBrailleFont("안녕하세요");
 
 // 묵자 모양만으로 규정을 정할 수 없는 글은 문맥("science", "math", "korean" 등)을 밝힌다
-String science = Braillify.translateToUnicode("pOH", "science"); // "⠴⠏⠠⠕⠠⠓"
+String science = Braillify.encodeToUnicode("pOH", "science"); // "⠴⠏⠠⠕⠠⠓"
 ```
 
 Kotlin:
@@ -43,8 +43,8 @@ Kotlin:
 import io.github.kdyann.braillify.Braillify
 
 val cells: ByteArray = Braillify.encode("안녕하세요")
-val unicode: String = Braillify.translateToUnicode("안녕하세요")
-val font: String = Braillify.translateToBrailleFont("안녕하세요")
+val unicode: String = Braillify.encodeToUnicode("안녕하세요")
+val font: String = Braillify.encodeToBrailleFont("안녕하세요")
 ```
 
 `null`은 `NullPointerException`으로 거부합니다. 규정상 변환할 수 없는 문자, NUL 문자, 올바르지 않은 UTF-16 surrogate는 `BraillifyException`을 발생시킵니다. Rust panic이나 JNI/네이티브 로딩 실패는 `BraillifyInternalException`으로 구분합니다.

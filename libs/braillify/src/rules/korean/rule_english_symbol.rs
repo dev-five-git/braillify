@@ -187,7 +187,9 @@ impl BrailleRule for RuleEnglishSymbol {
         }
 
         let has_ascii_alphabetic = ctx.word_chars.iter().any(|ch| ch.is_ascii_alphabetic());
-        let can_use_english_symbol = ctx.state.is_english || has_ascii_alphabetic;
+        // 제35항 숫자 다리(`USB 3.0, H.265`)에서는 어절에 로마자가 없어도 구간이 열려 있다.
+        let can_use_english_symbol =
+            ctx.state.is_english || has_ascii_alphabetic || ctx.state.roman_number_chain;
 
         if ctx.state.english_indicator && can_use_english_symbol && use_english_symbol {
             if !ctx.state.is_english
@@ -286,6 +288,27 @@ fn is_number_adjacent_punctuation(ch: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 제32항·제33항 [다만] — 로마자끼리 잇는 물결표는 구간을 끊지 않는다.
+    #[rstest::rstest]
+    #[case::between_roman_numbers("정원(T1~T3)는", "⠨⠻⠏⠒⠦⠄⠴⠠⠞⠼⠁⠈⠔⠠⠞⠼⠉⠠⠴⠉⠵")]
+    #[case::between_letters("정원(A~E)는", "⠨⠻⠏⠒⠦⠄⠴⠠⠁⠈⠔⠠⠑⠠⠴⠉⠵")]
+    fn tilde_between_roman_items_stays_in_the_section(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+
+    /// 제32항·제35항 — 로마자와 숫자가 이어지는 구간 안의 쉼표와 `%`는 통일영어점자로
+    /// 적고, 한글이 이어지면 한글 점자로 적는다.
+    #[rstest::rstest]
+    #[case::comma_before_roman("정원 USB 3, LAN", "⠼⠉⠂⠀⠠⠠⠇⠁⠝⠲")]
+    #[case::comma_before_korean("정원 USB 3, 마당", "⠼⠉⠐⠀⠑⠊⠶")]
+    #[case::percent_before_roman("정원 USB 3% LAN", "⠼⠉⠨⠴⠀⠠⠠⠇⠁⠝⠲")]
+    #[case::percent_and_comma_before_roman("정원 USB 3%, LAN", "⠼⠉⠨⠴⠂⠀⠠⠠⠇⠁⠝⠲")]
+    #[case::percent_before_korean("정원 USB 3%, 마당", "⠼⠉⠴⠏⠐⠀⠑⠊⠶")]
+    fn punctuation_inside_a_roman_number_chain_is_ueb(#[case] input: &str, #[case] tail: &str) {
+        let actual = crate::encode_to_unicode(input).unwrap();
+        assert!(actual.ends_with(tail), "{input}: {actual}");
+    }
 
     #[rstest::rstest]
     #[case::rule_36_single_x("v-x", true)]

@@ -9,9 +9,11 @@ export const metadata = {
 
 <br />
 
-Braillify 는 Node.js(Wasm for Web) 와 Python 그리고 Rust, .NET을 지원합니다.
+Braillify 는 Node.js(Wasm for Web), Python, Rust, .NET 과 Java·Kotlin, Go, Ruby, C 를 지원합니다.
 
 모든 함수는 표현 방식만 다를 뿐 사용법과 함수명은 같습니다.
+
+Node.js·Python·JVM·Ruby 의 예전 이름 `translateToUnicode`(`translate_to_unicode`), `translateToBrailleFont`(`translate_to_braille_font`) 도 그대로 쓸 수 있습니다.
 
 <table
   style={{
@@ -129,7 +131,7 @@ Braillify 는 Node.js(Wasm for Web) 와 Python 그리고 Rust, .NET을 지원합
           borderBottom: '1px solid #ddd',
         }}
       >
-        translateToUnicode
+        encodeToUnicode
       </td>
       <td
         style={{
@@ -137,7 +139,7 @@ Braillify 는 Node.js(Wasm for Web) 와 Python 그리고 Rust, .NET을 지원합
           borderBottom: '1px solid #ddd',
         }}
       >
-        translate_to_unicode
+        encode_to_unicode
       </td>
       <td
         style={{
@@ -171,7 +173,7 @@ Braillify 는 Node.js(Wasm for Web) 와 Python 그리고 Rust, .NET을 지원합
           borderBottom: '1px solid #ddd',
         }}
       >
-        translateToBrailleFont
+        encodeToBrailleFont
       </td>
       <td
         style={{
@@ -179,7 +181,7 @@ Braillify 는 Node.js(Wasm for Web) 와 Python 그리고 Rust, .NET을 지원합
           borderBottom: '1px solid #ddd',
         }}
       >
-        translate_to_braille_font
+        encode_to_braille_font
       </td>
       <td
         style={{
@@ -208,6 +210,86 @@ Braillify 는 Node.js(Wasm for Web) 와 Python 그리고 Rust, .NET을 지원합
     </tr>
   </tbody>
 </table>
+
+<br />
+
+## 사용 예제
+
+<br />
+
+세 함수는 모두 같은 글을 받아 표현만 다르게 돌려줍니다. `안녕하세요` 의 결과는 다음과 같습니다.
+
+- `encode` — 점자 칸 번호 배열 `[35, 18, 9, 59, 26, 32, 29, 44]`
+- 유니코드 점자 — `⠣⠒⠉⠻⠚⠠⠝⠬`
+
+묵자 모양만으로 규정을 정할 수 없는 글은 문맥(`science`, `math`, `korean`, `english` 등)을 함께 넘깁니다.
+예를 들어 `pOH` 를 과학 문맥으로 점역하면 `⠴⠏⠠⠕⠠⠓` 가 됩니다.
+
+<br />
+
+### Node.js
+
+```ts
+import { encode, encodeToBrailleFont, encodeToUnicode } from 'braillify'
+
+encode('안녕하세요') // Uint8Array [35, 18, 9, 59, 26, 32, 29, 44]
+encodeToUnicode('안녕하세요') // '⠣⠒⠉⠻⠚⠠⠝⠬'
+encodeToBrailleFont('안녕하세요') // 점자 폰트용 문자열
+
+// 둘째 인자는 문맥, 셋째 인자는 영어 약자 사용 여부(기본 true)
+encodeToUnicode('pOH', 'science') // '⠴⠏⠠⠕⠠⠓'
+encodeToUnicode('the chat', undefined, false) // '⠞⠓⠑⠀⠉⠓⠁⠞'
+```
+
+### Python
+
+```python
+from braillify import encode, encode_to_braille_font, encode_to_unicode
+
+encode("안녕하세요")  # [35, 18, 9, 59, 26, 32, 29, 44]
+encode_to_unicode("안녕하세요")  # '⠣⠒⠉⠻⠚⠠⠝⠬'
+encode_to_braille_font("안녕하세요")  # 점자 폰트용 문자열
+
+encode_to_unicode("pOH", context="science")  # '⠴⠏⠠⠕⠠⠓'
+encode_to_unicode("the chat", english_contractions=False)  # '⠞⠓⠑⠀⠉⠓⠁⠞'
+```
+
+### Rust
+
+```rust
+use braillify::{encode, encode_to_braille_font, encode_to_unicode, encode_to_unicode_in_context};
+
+fn main() -> Result<(), String> {
+    let cells: Vec<u8> = encode("안녕하세요")?; // [35, 18, 9, 59, 26, 32, 29, 44]
+    let unicode: String = encode_to_unicode("안녕하세요")?; // "⠣⠒⠉⠻⠚⠠⠝⠬"
+    let font: String = encode_to_braille_font("안녕하세요")?;
+
+    let science = encode_to_unicode_in_context("pOH", "science")?; // "⠴⠏⠠⠕⠠⠓"
+    println!("{cells:?} {unicode} {font} {science}");
+    Ok(())
+}
+```
+
+### C#
+
+```csharp
+using Braillify;
+
+byte[] cells = Braillify.Encode("안녕하세요");
+string unicode = Braillify.EncodeToUnicode("안녕하세요"); // "⠣⠒⠉⠻⠚⠠⠝⠬"
+string font = Braillify.EncodeToBrailleFont("안녕하세요");
+
+string science = Braillify.EncodeToUnicode("pOH", "science"); // "⠴⠏⠠⠕⠠⠓"
+```
+
+### 그 밖의 언어
+
+Java·Kotlin, Go, Ruby, C 바인딩도 같은 세 가지 변환을 제공합니다. 설치 방법과 예제는 각 패키지의 README 에 있습니다.
+
+- [Java · Kotlin (JVM)](https://github.com/dev-five-git/braillify/tree/main/packages/jvm)
+- [Go](https://github.com/dev-five-git/braillify/tree/main/packages/go)
+- [Ruby](https://github.com/dev-five-git/braillify/tree/main/packages/ruby)
+- [C](https://github.com/dev-five-git/braillify/tree/main/packages/c)
 
 <br />
 

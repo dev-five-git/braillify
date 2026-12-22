@@ -1,4 +1,13 @@
-import { translateToUnicode } from 'braillify'
+import {
+  encodeToBrailleFont,
+  encodeToUnicode,
+  encodeToUnicodeWithTrace,
+  encodeToUnicodeWithWordSpans,
+  translateToBrailleFont,
+  translateToUnicode,
+  translateToUnicodeWithTrace,
+  translateToUnicodeWithWordSpans,
+} from 'braillify'
 
 describe('index', () => {
   it('should translate to unicode', () => {
@@ -25,6 +34,19 @@ describe('index', () => {
     expect(translateToUnicode('사람', 'korean', true, false)).toBe('⠠⠣⠐⠣⠢')
     expect(translateToUnicode('the chat', undefined, undefined, false)).toBe(
       '⠮⠀⠡⠁⠞',
+    )
+  })
+  it('exposes encodeTo… names that match the former translateTo… names', () => {
+    expect(encodeToUnicode('안녕하세요.')).toBe(
+      translateToUnicode('안녕하세요.'),
+    )
+    expect(encodeToUnicode('pOH', 'science')).toBe('⠴⠏⠠⠕⠠⠓')
+    expect(encodeToBrailleFont('안녕')).toBe(translateToBrailleFont('안녕'))
+    expect(encodeToUnicodeWithTrace('안녕')).toBe(
+      translateToUnicodeWithTrace('안녕'),
+    )
+    expect(encodeToUnicodeWithWordSpans('안녕 하세요').braille).toBe(
+      translateToUnicodeWithWordSpans('안녕 하세요').braille,
     )
   })
 })

@@ -35,7 +35,10 @@ pub fn requires_grade1_indicator(uppercase_word: &str) -> bool {
 /// `LLM(...)` satisfies, and its official example `LLC ⠰⠠⠠⠇⠇⠉` is exactly this
 /// shape.
 pub fn permits_grade1_boundary_after_run(suffix: &[char]) -> bool {
-    if matches!(suffix.first(), Some('(' | '[' | '{')) {
+    if matches!(
+        suffix.first(),
+        Some('(' | '[' | '{' | '〈' | '《' | '「' | '『' | '【' | '〔')
+    ) {
         return true;
     }
     for &ch in suffix {
@@ -68,6 +71,12 @@ pub fn permits_grade1_boundary_after_run(suffix: &[char]) -> bool {
                 | '"'
                 | '\u{2019}'
                 | '\u{201d}'
+                | '〉'
+                | '》'
+                | '」'
+                | '』'
+                | '】'
+                | '〕'
         ) {
             return false;
         }
@@ -82,6 +91,8 @@ mod tests {
     #[rstest::rstest]
     #[case::empty_boundary("", true)]
     #[case::official_cd_rom_boundary("-ROM", true)]
+    #[case::korean_angle_bracket_opens("〈음반〉", true)]
+    #[case::korean_corner_bracket_closes("」", true)]
     #[case::closing_then_korean(")은", true)]
     #[case::adjacent_digit("47", false)]
     #[case::slash_continuation("/ATM", false)]

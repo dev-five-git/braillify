@@ -51,6 +51,21 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
         "translate_to_braille_font",
         function!(translate_to_braille_font, 1),
     )?;
+    // 이름을 다른 바인딩과 같은 `encode_to_…` 로 맞춘다. `translate_to_…` 는 예전
+    // 이름으로 남겨 둔다.
+    module.define_module_function("encode_to_unicode", function!(translate_to_unicode, 1))?;
+    module.define_module_function(
+        "encode_to_braille_font",
+        function!(translate_to_braille_font, 1),
+    )?;
+    module.define_module_function(
+        "encode_to_unicode_in_context",
+        function!(translate_to_unicode_in_context, 2),
+    )?;
+    module.define_module_function(
+        "encode_to_braille_font_in_context",
+        function!(translate_to_braille_font_in_context, 2),
+    )?;
     module.define_module_function("encode_in_context", function!(encode_in_context, 2))?;
     module.define_module_function(
         "translate_to_unicode_in_context",
@@ -159,6 +174,19 @@ mod tests {
         assert!(!font.is_empty());
         let bytes: RString = module.funcall("encode", ("안녕",)).unwrap();
         assert!(!bytes.is_empty());
+        // `encode_to_…` 이름도 같은 함수를 가리킨다.
+        let renamed: String = module.funcall("encode_to_unicode", ("안녕",)).unwrap();
+        assert_eq!(renamed, unicode);
+        let renamed_font: String = module.funcall("encode_to_braille_font", ("안녕",)).unwrap();
+        assert_eq!(renamed_font, font);
+        let renamed_science: String = module
+            .funcall("encode_to_unicode_in_context", ("pOH", "science"))
+            .unwrap();
+        assert_eq!(renamed_science, "⠴⠏⠠⠕⠠⠓");
+        let renamed_science_font: String = module
+            .funcall("encode_to_braille_font_in_context", ("pOH", "science"))
+            .unwrap();
+        assert_eq!(renamed_science_font, renamed_science);
         let science: String = module
             .funcall("translate_to_unicode_in_context", ("pOH", "science"))
             .unwrap();

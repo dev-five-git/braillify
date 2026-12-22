@@ -40,8 +40,8 @@ pub fn encode(
     )
 }
 
-#[wasm_bindgen(js_name = "translateToUnicode")]
-pub fn translate_to_unicode(
+#[wasm_bindgen(js_name = "encodeToUnicode")]
+pub fn encode_to_unicode(
     text: &str,
     context: Option<String>,
     english_contractions: Option<bool>,
@@ -53,8 +53,19 @@ pub fn translate_to_unicode(
     )
 }
 
-#[wasm_bindgen(js_name = "translateToBrailleFont")]
-pub fn translate_to_braille_font(
+/// Former name of `encodeToUnicode`.
+#[wasm_bindgen(js_name = "translateToUnicode")]
+pub fn translate_to_unicode(
+    text: &str,
+    context: Option<String>,
+    english_contractions: Option<bool>,
+    korean_contractions: Option<bool>,
+) -> Result<String, String> {
+    encode_to_unicode(text, context, english_contractions, korean_contractions)
+}
+
+#[wasm_bindgen(js_name = "encodeToBrailleFont")]
+pub fn encode_to_braille_font(
     text: &str,
     context: Option<String>,
     english_contractions: Option<bool>,
@@ -64,6 +75,17 @@ pub fn translate_to_braille_font(
         text,
         &options(context, english_contractions, korean_contractions)?,
     )
+}
+
+/// Former name of `encodeToBrailleFont`.
+#[wasm_bindgen(js_name = "translateToBrailleFont")]
+pub fn translate_to_braille_font(
+    text: &str,
+    context: Option<String>,
+    english_contractions: Option<bool>,
+    korean_contractions: Option<bool>,
+) -> Result<String, String> {
+    encode_to_braille_font(text, context, english_contractions, korean_contractions)
 }
 
 /// One rule that produced part of the braille output.
@@ -113,10 +135,16 @@ pub struct TraceResult {
     pub path: String,
 }
 
-#[wasm_bindgen(js_name = "translateToUnicodeWithTrace")]
-pub fn translate_to_unicode_with_trace(text: &str) -> Result<String, String> {
+#[wasm_bindgen(js_name = "encodeToUnicodeWithTrace")]
+pub fn encode_to_unicode_with_trace(text: &str) -> Result<String, String> {
     let result = trace_result(text)?;
     serde_json::to_string(&result).map_err(|error| error.to_string())
+}
+
+/// Former name of `encodeToUnicodeWithTrace`.
+#[wasm_bindgen(js_name = "translateToUnicodeWithTrace")]
+pub fn translate_to_unicode_with_trace(text: &str) -> Result<String, String> {
+    encode_to_unicode_with_trace(text)
 }
 
 fn trace_result(text: &str) -> Result<TraceResult, String> {
@@ -212,8 +240,14 @@ impl WordSpans {
     }
 }
 
+/// Former name of `encodeToUnicodeWithWordSpans`.
 #[wasm_bindgen(js_name = "translateToUnicodeWithWordSpans")]
 pub fn translate_to_unicode_with_word_spans(text: &str) -> Result<WordSpans, String> {
+    encode_to_unicode_with_word_spans(text)
+}
+
+#[wasm_bindgen(js_name = "encodeToUnicodeWithWordSpans")]
+pub fn encode_to_unicode_with_word_spans(text: &str) -> Result<WordSpans, String> {
     let (braille, spans) = braillify::encode_to_unicode_with_word_spans(text)?;
     let spans = spans.map(|spans| {
         // Byte offsets become UTF-16 indexes, which is how JavaScript indexes strings.

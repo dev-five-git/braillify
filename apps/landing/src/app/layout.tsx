@@ -11,6 +11,17 @@ const middleKoreanFont = localFont({
   display: 'swap',
 })
 
+// 점자 칸(U+2800–U+28FF)은 운영체제마다 글꼴이 달라 Windows 에서는 점이 작고 흐리게
+// 보인다. 점자 구간만 담은 웹 글꼴을 모든 글꼴 목록의 대체 글꼴로 둔다.
+// 글꼴 파일은 Noto Sans Symbols 2(SIL OFL 1.1)의 점자 구간 부분집합이다.
+const brailleFont = localFont({
+  src: './fonts/NotoSansSymbols2-Braille.woff2',
+  variable: '--font-braille',
+  display: 'swap',
+  preload: false,
+  declarations: [{ prop: 'unicode-range', value: 'U+2800-28FF' }],
+})
+
 const SITE_URL = 'https://braillify.kr'
 const SITE_NAME = 'Braillify'
 const SITE_TITLE = 'Braillify · 2024 개정 한국 점자 변환 오픈소스 라이브러리'
@@ -320,7 +331,8 @@ globalCss({
     background: '#373634',
     // WebkitFontSmoothing: 'antialiased',
     // MozOsxFontSmoothing: 'grayscale',
-    fontFamily: 'Spoqa Han Sans Neo, Arial, Helvetica, sans-serif',
+    fontFamily:
+      'Spoqa Han Sans Neo, var(--font-braille), Arial, Helvetica, sans-serif',
     wordBreak: 'keep-all',
   },
   '*': {
@@ -333,7 +345,8 @@ globalCss({
     textDecoration: 'none',
   },
   '::placeholder': {
-    fontFamily: 'Spoqa Han Sans Neo, Arial, Helvetica, sans-serif',
+    fontFamily:
+      'Spoqa Han Sans Neo, var(--font-braille), Arial, Helvetica, sans-serif',
   },
 })
 
@@ -363,7 +376,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
           type="application/ld+json"
         />
       </head>
-      <body className={middleKoreanFont.variable}>
+      <body className={`${middleKoreanFont.variable} ${brailleFont.variable}`}>
         <noscript>
           <iframe
             height="0"

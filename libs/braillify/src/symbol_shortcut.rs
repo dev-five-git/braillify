@@ -96,7 +96,7 @@ static SHORTCUT_MAP: phf::Map<char, &'static [u8]> = phf_map! {
 /// gates *which* symbols are English-eligible and does NOT duplicate the point
 /// shapes. (Whether a given `:`/`,` is actually rendered English in 제39항 영-한
 /// wrap context is decided by `english_logic::should_render_symbol_as_english`.)
-const ENGLISH_SYMBOL_CHARS: [char; 6] = ['(', ')', ',', '-', ':', '…'];
+const ENGLISH_SYMBOL_CHARS: [char; 7] = ['(', ')', ',', '-', ':', ';', '…'];
 
 pub fn encode_char_symbol_shortcut(text: char) -> Result<&'static [u8], String> {
     if let Some(code) = SHORTCUT_MAP.get(&text) {

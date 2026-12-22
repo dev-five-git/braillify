@@ -75,10 +75,14 @@ impl BrailleRule for Rule61 {
         }
 
         // 짝맞춤이 닫혀 있는 상태:
-        let next_is_digit = ctx.next_char().is_some_and(|next| next.is_ascii_digit());
+        // 글자 바로 뒤의 부호는 앞말을 닫는 따옴표이지 수를 여는 아포스트로피가 아니다
+        // (`이병석’3강`).
+        let opens_number = ctx.next_char().is_some_and(|next| next.is_ascii_digit())
+            && !ctx.prev_char().is_some_and(char::is_alphabetic);
 
         // 숫자 앞 연도 약자: 부호 자체는 소비하고 rule_40이 수표 직후 `⠄`를 emit.
-        if next_is_digit {
+        if opens_number {
+            ctx.state.apostrophe_before_number = true;
             return Ok(RuleResult::Consumed);
         }
 
@@ -112,6 +116,20 @@ mod tests {
         // This test verifies via the full pipeline that the combination works.
         // Note: this is tested indirectly — rule_61 skips the apostrophe,
         // rule_40 emits 수표 + ⠄ + digit.
+    }
+
+    /// 제61항 — 수 앞의 아포스트로피만 수표 뒤 `⠄`로 적는다. 닫는 작은따옴표는
+    /// 제49항대로 `⠴⠄`이고, 뒤에 수가 붙어도 `⠄`를 거듭 적지 않는다.
+    #[rstest::rstest]
+    #[case::year("’22", "⠼⠄⠃⠃")]
+    #[case::closing_quote("‘정원’1위", "⠠⠦⠨⠻⠏⠒⠴⠄⠼⠁⠍⠗")]
+    #[case::closing_quote_after_number("‘제2’1위", "⠠⠦⠨⠝⠼⠃⠴⠄⠼⠁⠍⠗")]
+    #[case::closing_quote_without_opener("정원’1위", "⠨⠻⠏⠒⠴⠄⠼⠁⠍⠗")]
+    fn only_a_number_opening_apostrophe_follows_the_number_sign(
+        #[case] input: &str,
+        #[case] expected: &str,
+    ) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 
     #[test]

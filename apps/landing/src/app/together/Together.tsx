@@ -36,7 +36,7 @@ export default function Together() {
           (mod) =>
             !cancelled &&
             setBraille(
-              mod.translateToUnicode(name || '이름을 입력하면 여기에 표시돼요'),
+              mod.encodeToUnicode(name || '이름을 입력하면 여기에 표시돼요'),
             ),
         )
         .catch(() => {

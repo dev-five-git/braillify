@@ -216,11 +216,13 @@ fn merge_math_span(raw_words: &[&str], start: usize) -> Option<(String, usize)> 
     let mut saw_close_curly = false;
     let mut saw_times_or_root = false;
     let mut saw_ascii_letter = false;
+    let mut saw_spaced_operator = false;
     let mut best_len: Option<usize> = None;
 
     for (offset, word) in run_words.iter().enumerate() {
         // Words are joined by single spaces, so `...` never spans two words.
         saw_ellipsis |= word.contains("...");
+        saw_spaced_operator |= matches!(*word, "=" | "×" | "÷" | "+" | "-" | "\u{2212}");
         for ch in word.chars() {
             saw_korean |= is_korean_char(ch);
             saw_ascii_letter |= ch.is_ascii_alphabetic();
@@ -253,8 +255,13 @@ fn merge_math_span(raw_words: &[&str], start: usize) -> Option<(String, usize)> 
         let is_brace_math = saw_equals && saw_open_curly && saw_close_curly;
         // BMI 같은 영문자 + 한글 mixed (`BMI(체질량 지수) = ...`)는 일반 한국어 path가
         // 더 잘 처리. mixed_korean_math 분기는 순수 한글 명사구 + 수식 입력만 대상으로.
-        let is_mixed_korean_math =
-            saw_korean && saw_equals && saw_times_or_root && !saw_ascii_letter;
+        // 띄어 쓴 연산 기호가 있어야 낱말들이 한 식의 항이다(`넓이 = 가로 × 세로`). 수식
+        // 낱말 하나가 한글 낱말 옆에 있을 뿐인 문장(`값은 4×4=16`)은 묶지 않는다.
+        let is_mixed_korean_math = saw_korean
+            && saw_equals
+            && saw_times_or_root
+            && saw_spaced_operator
+            && !saw_ascii_letter;
 
         if multi_word && balanced && looks_like_span && (is_brace_math || is_mixed_korean_math) {
             best_len = Some(offset + 1);
@@ -267,6 +274,34 @@ fn merge_math_span(raw_words: &[&str], start: usize) -> Option<(String, usize)> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 띄어 쓴 연산 기호가 있어야 한글 낱말들이 한 식으로 묶인다. 수식 낱말 하나가 한글
+    /// 낱말 옆에 있을 뿐이면 따로 둔다.
+    #[rstest::rstest]
+    #[case::spaced_korean_terms(&["넓이", "=", "가로", "×", "세로"], Some(5))]
+    #[case::formula_word_beside_korean(&["값은", "4×4=16"], None)]
+    #[case::formula_word_with_particle(&["각각", "4×4=16을", "쌓은"], None)]
+    #[case::set_braces(&["x", "=", "{1,", "2}"], Some(4))]
+    fn merges_a_korean_span_only_around_spaced_operators(
+        #[case] words: &[&str],
+        #[case] merged_words: Option<usize>,
+    ) {
+        assert_eq!(
+            merge_math_span(words, 0).map(|(_, count)| count),
+            merged_words
+        );
+    }
+
+    /// 문장이 수식 낱말로 끝나도 제11항의 두 칸만 띈다.
+    #[rstest::rstest]
+    #[case::sentence_final_formula("값은 4×4=16", "⠫⠃⠄⠵⠀⠀⠼⠙⠡⠼⠙⠒⠒⠼⠁⠋")]
+    #[case::fragment_with_particle("각각 4×4=16을 쌓은", "⠫⠁⠫⠁⠀⠼⠙⠡⠼⠙⠒⠒⠼⠁⠋⠮⠀⠠⠇⠴⠵")]
+    fn a_formula_word_is_not_merged_with_its_neighbours(
+        #[case] input: &str,
+        #[case] expected: &str,
+    ) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
 
     #[test]
     fn word_meta_korean_only() {

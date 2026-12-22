@@ -582,6 +582,16 @@ pub(crate) fn parse_numeric_ascii_unit_expression(word: &[char]) -> Option<usize
                 .count();
             saw_unit = true;
             component_has_unit = true;
+        } else if matches!(word.get(cursor), Some('μ' | '\u{00B5}'))
+            && word.get(cursor + 1).is_some_and(char::is_ascii_alphabetic)
+        {
+            // 접두어 μ 가 붙은 단위(`2.5μm`, `0.1μA`)도 수에 붙은 제69항 단위다.
+            cursor += 1 + word[cursor + 1..]
+                .iter()
+                .take_while(|ch| ch.is_ascii_alphabetic())
+                .count();
+            saw_unit = true;
+            component_has_unit = true;
         }
 
         while component_has_unit && word.get(cursor) == Some(&'/') {
@@ -703,6 +713,20 @@ fn roman_unit_continues_into_next_word(ctx: &RuleContext, boundary_index: usize)
             .is_some_and(|ch| ch.is_ascii_alphanumeric())
 }
 
+/// `%`로 끝나거나 쉼표만 더 붙은 어절 다음에 로마자 어절이 오는지 본다.
+pub(crate) fn percent_is_inside_roman_section(
+    word_chars: &[char],
+    index: usize,
+    remaining_words: &[&str],
+) -> bool {
+    word_chars.get(index) == Some(&'%')
+        && matches!(word_chars.get(index + 1..), Some([] | [',']))
+        && remaining_words
+            .first()
+            .and_then(|word| word.chars().next())
+            .is_some_and(|ch| ch.is_ascii_alphabetic())
+}
+
 /// 제35항 `D-100` 은 붙임표로 이어지는 숫자를 같은 로마자 구간에 둔다. 단위 뒤도
 /// 같은 자리여서(`799cc-7`, `25kg-3`) 구간이 닫히지 않는다.
 fn unit_continues_into_number(word: &[char], boundary_index: usize) -> bool {
@@ -760,6 +784,15 @@ pub(crate) fn adjust_roman_unit_boundary(
         || unit_continues_into_number(ctx.word_chars, boundary_index)
 }
 
+/// 로마자 단위 뒤 빗금에 로마자 글자가 이어지면(`mAh/g`, `L/C`) 구간은 빗금을 지나
+/// 계속된다. 종료표만 빼고 구간을 닫아 두면 빗금이 로마자표를 다시 부른다.
+fn slash_joins_roman_letters(word: &[char], boundary_index: usize) -> bool {
+    word.get(boundary_index) == Some(&'/')
+        && word
+            .get(boundary_index + 1)
+            .is_some_and(char::is_ascii_alphabetic)
+}
+
 fn should_insert_separator_after_symbol(symbol: char, next: Option<char>) -> bool {
     SEPARATED_SYMBOLS.contains(&symbol) && next.is_some_and(crate::utils::is_korean_char)
 }
@@ -796,6 +829,7 @@ impl BrailleRule for Rule69 {
                 parse_numeric_ascii_unit_prefix(ctx.word_chars)
         {
             let continues = adjust_roman_unit_boundary(ctx, consumed, &mut unit);
+            let continues = continues || slash_joins_roman_letters(ctx.word_chars, consumed);
             let mut encoded = crate::encode(&numeric)?;
             encoded.extend(unit);
             ctx.emit_slice(&encoded);
@@ -811,17 +845,39 @@ impl BrailleRule for Rule69 {
                 encode_complete_numeric_ascii_unit(ctx.word_chars, ctx.index)
         {
             let continues = adjust_roman_unit_boundary(ctx, ctx.index + consumed, &mut encoded);
+            let continues =
+                continues || slash_joins_roman_letters(ctx.word_chars, ctx.index + consumed);
             // 제35항 `MP4 Player`: 앞 어절에서 이어진 로마자 구간(`FM 98.1 MHz`)의 단위는
             // 새 로마자표 없이 잇는다.
-            let continues_section = roman_unit_chain_continues_before(ctx)
+            // 같은 어절 안에서 이미 열린 로마자 구간(`BOD(5.0mg)` — 제35항으로 수까지
+            // 이어진 구간)의 단위도 그 구간의 글자다. 구간을 닫지 않아야 뒤의 닫는
+            // 괄호가 로마자표를 다시 부르지 않는다.
+            let inside_open_section = ctx.index > 0 && ctx.state.is_english;
+            let continues_section = inside_open_section
+                || roman_unit_chain_continues_before(ctx)
                 || (ctx.index == 0 && ctx.roman_section_continues_from_previous_word);
             if continues_section && encoded.first() == Some(&ROMAN_INDICATOR) {
                 encoded.remove(0);
             }
             trim_recent_english_indicator(ctx.result);
             ctx.emit_slice(&encoded);
-            crate::rules::roman_mode::resolve_section_after_unit(ctx.state, continues);
+            crate::rules::roman_mode::resolve_section_after_unit(
+                ctx.state,
+                continues
+                    || (inside_open_section
+                        && encoded.last()
+                            != Some(&crate::rules::korean::rule_29::ROMAN_TERMINATOR)),
+            );
             *ctx.skip_count = consumed.saturating_sub(1);
+            return Ok(RuleResult::Consumed);
+        }
+
+        // 제32항·제35항: 로마자와 숫자가 이어지는 구간은 종료표 없이 로마자 구간으로
+        // 남으므로, 뒤에 로마자가 이어지면 그 안의 `%`는 통일영어점자(3.21)로 적는다.
+        if ctx.state.roman_number_chain
+            && percent_is_inside_roman_section(ctx.word_chars, ctx.index, ctx.remaining_words)
+        {
+            ctx.emit_slice(&encode_unicode_cells("⠨⠴"));
             return Ok(RuleResult::Consumed);
         }
 
@@ -855,7 +911,26 @@ impl BrailleRule for Rule69 {
                 encoded.extend(unit_without_prefix);
                 consumed += unit_len;
             } else {
-                encoded.extend(encode_unicode_cells("⠍"));
+                // 접두어 μ 뒤의 단위 글자(`μA`, `μg`, `μSv`)는 같은 로마자 구간의
+                // 글자다. 글자가 없으면 μ 홀로 마이크로미터를 뜻한다.
+                let letters: Vec<char> = ctx.word_chars[ctx.index + 1..]
+                    .iter()
+                    .copied()
+                    .take_while(char::is_ascii_alphabetic)
+                    .collect();
+                if letters.is_empty() {
+                    encoded.extend(encode_unicode_cells("⠍"));
+                }
+                for letter in &letters {
+                    if letter.is_ascii_uppercase() {
+                        encoded.push(crate::unicode::decode_unicode('⠠'));
+                    }
+                    encoded.push(crate::english::encode_english(letter.to_ascii_lowercase())?);
+                }
+                if !letters.is_empty() {
+                    encoded.extend(encode_unicode_cells("⠲"));
+                }
+                consumed += letters.len();
             }
 
             omit_roman_terminator_before_boundary(
@@ -1608,5 +1683,36 @@ mod tests {
         // μ at end with no following text.
         let result = crate::encode_to_unicode("3μ");
         assert!(result.is_ok());
+    }
+}
+
+#[cfg(test)]
+mod micro_prefix {
+    /// 제69항·제31항: 접두어 μ 와 뒤따르는 단위 글자는 한 로마자 구간이다.
+    #[rstest::rstest]
+    #[case::micrometre("1 μm는", "⠼⠁⠀⠴⠨⠍⠍⠲⠉⠵")]
+    #[case::microampere("0.1μA는", "⠼⠚⠲⠁⠴⠨⠍⠠⠁⠲⠉⠵")]
+    #[case::microgram("100μg을", "⠼⠁⠚⠚⠴⠨⠍⠛⠲⠮")]
+    #[case::microsievert("500μSv로", "⠼⠑⠚⠚⠴⠨⠍⠠⠎⠧⠲⠐⠥")]
+    #[case::word_final_micrometre("2.5μm 이하", "⠼⠃⠲⠑⠴⠨⠍⠍⠲⠀⠕⠚")]
+    #[case::micro_sign_microampere("0.1\u{00B5}A는", "⠼⠚⠲⠁⠴⠨⠍⠠⠁⠲⠉⠵")]
+    fn unit_letters_follow_the_prefix(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+}
+
+#[cfg(test)]
+mod unit_inside_roman_section {
+    /// 제35항·제69항: 로마자와 수가 이어진 구간 안의 단위는 그 구간의 글자다. 로마자표를
+    /// 다시 적지 않고, 닫는 괄호 뒤에서 한 번 닫는다. 한글 뒤 괄호에서는 단위가 제 구간을 연다.
+    #[rstest::rstest]
+    #[case::after_roman_word("BOD(5.0mg)와", "⠴⠠⠠⠃⠕⠙⠐⠣⠼⠑⠲⠚⠍⠛⠐⠜⠲⠧")]
+    #[case::per_litre("BOD(5.0mg/L)와", "⠴⠠⠠⠃⠕⠙⠐⠣⠼⠑⠲⠚⠍⠛⠸⠌⠠⠇⠐⠜⠲⠧")]
+    #[case::after_hangul("가(5.0mg)와", "⠫⠦⠄⠼⠑⠲⠚⠴⠍⠛⠠⠴⠧")]
+    #[case::unit_then_slash_then_letters("전하량 372mAh/g에", "⠨⠾⠚⠐⠜⠶⠀⠼⠉⠛⠃⠴⠍⠠⠁⠓⠸⠌⠛⠲⠝")]
+    #[case::letter_slash_letter("그 L/C는", "⠈⠪⠀⠴⠠⠇⠸⠌⠠⠉⠲⠉⠵")]
+    #[case::closing_marks_after_unit("도로 13.6km/l), 그", "⠊⠥⠐⠥⠀⠼⠁⠉⠲⠋⠴⠅⠍⠸⠌⠇⠠⠴⠐⠀⠈⠪")]
+    fn a_unit_continues_the_open_section(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 }

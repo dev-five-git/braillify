@@ -34,10 +34,16 @@ FETCH_WORLD_CORPUS=1 bun run scripts/fetch-world.ts  # 말뭉치 (FETCH_WORLD_CO
 JEOMSARANG_ARCHIVE="<절대경로>\BrailleTransLibrary-20260410.zip" bun run scripts/fetch-jeomsarang-lib.ts
 ```
 
-말뭉치를 임포트한 뒤에는 `bun scripts/add-bullet-alternatives.ts` 를 돌린다. 글머리 기호(△·▲)가
-묵자에서 뒷말에 붙은 문장에, 기호 뒤를 띈 점역과 붙인 점역을 둘 다 `alternatives` 로 적는다
-(국립국어원 376번 회신: 규정 없음, 띄어쓰기 권장 — 판본마다 갈리므로 둘 다 정답).
-원래 정답과 경쟁사 칸은 그대로 두며, 다시 돌려도 결과가 같다.
+말뭉치를 임포트한 뒤에는 `bun scripts/add-corpus-alternatives.ts` 를 돌린다. 규정이 정하지 않아
+점역자마다 갈리는 두 가지를 말뭉치 정답에 두 꼴 모두(`alternatives`) 적는다.
+
+- 글머리 기호(△·▲)가 묵자에서 뒷말에 붙어 있을 때 기호 뒤 빈칸 (국립국어원 376번 회신: 규정 없음,
+  띄어쓰기 권장). 엔진은 묵자대로 붙인다.
+- 로마자만 든 소괄호 뒤에 로마자가 이어질 때 괄호 종류 — `⠦⠄⠴UHD⠠⠴ ⠴LCD` 와 `⠴⠐⠣UHD⠐⠜ LCD`
+  (회신: 소괄호 종류는 점역자의 선택).
+
+점역기 출력은 보지 않고 정답의 점형만 규칙으로 바꿔 쓴다. 원래 정답과 경쟁사 칸은 그대로 두며,
+다시 돌려도 결과가 같다. 같은 근거가 없는 차이에는 `alternatives` 를 달지 않는다.
 
 두 스크립트는 `world`/`jeomsarang` 이 **비어 있는 entry 만** 채운다(LaTeX 변형 포함).
 이미 있는 값은 다시 쓰지 않는다. 경쟁사가 빈 결과를 내거나 입력을 거부하면 빈

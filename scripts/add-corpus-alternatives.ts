@@ -11,6 +11,11 @@
  *    (`⠦⠄⠴UHD⠠⠴ ⠴LCD`)과, 로마자 구간을 괄호 앞에서 열어 영어 괄호로 적는 꼴
  *    (`⠴⠐⠣UHD⠐⠜ LCD`)이 판본마다, 문장마다 갈린다.
  *
+ * 3. 제14항의 글자(나·다·마·바·자·카·타·파·하) 뒤에 '예'로 시작하는 글자가 올 때 약자.
+ *    국립국어원 회신(점자 상담 1913번, 2026-09-11): 제11항의 구분표가 있어 잘못 읽힐
+ *    여지가 없으므로 약자를 쓸 수 있고, 풀어 적어도 틀린 표기가 아니다
+ *    (`나예` ⠉⠤⠌ 과 ⠉⠣⠤⠌).
+ *
  * 말뭉치의 원래 정답(`internal`/`expected`/`unicode`)과 경쟁사 칸은 건드리지 않는다.
  * 점역기 출력을 보지 않고 정답의 점형만 규칙으로 바꿔 쓴다. 다시 돌려도 결과가 같다.
  * 말뭉치를 다시 임포트한 뒤에는 이 스크립트를 다시 돌린다.
@@ -87,9 +92,6 @@ function formOf(cells: Cell[]): Form {
 
 const startsWith = (cells: Cell[], at: number, values: number[]) =>
   values.every((value, offset) => cells[at + offset]?.cell === value)
-
-const isKorean = (ch: string | undefined) =>
-  ch !== undefined && /[\uAC00-\uD7A3\u3131-\u3163]/.test(ch)
 
 // ── 1. 글머리 기호 ─────────────────────────────────────────────────────────
 
@@ -254,6 +256,47 @@ function bracketForms(cells: Cell[], input: string): Cell[][] {
   return forms
 }
 
+// ── 3. 제14항 글자 뒤의 '예' ───────────────────────────────────────────────
+
+/** 제14항 글자의 첫소리 점형: ㄴ ㄷ ㅁ ㅂ ㅈ ㅋ ㅌ ㅍ ㅎ. */
+const RULE_14_INITIALS = new Set(cell('⠉⠊⠑⠘⠨⠋⠓⠙⠚'))
+const VOWEL_A = cell('⠣')[0]
+const YE_AFTER_SEPARATOR = cell('⠤⠌')
+
+/** 첫소리가 ㅇ, 모음이 ㅖ 인 글자(예·옌·옐 …). */
+const beginsWithYe = (ch: string | undefined) => {
+  const code = ch?.codePointAt(0) ?? 0
+  return (
+    code >= 0xac00 && code <= 0xd7a3 && Math.floor((code - 0xac00) / 28) === 11 * 21 + 7
+  )
+}
+
+/** 약자를 모두 쓴 꼴과 모두 풀어 적은 꼴. 묵자의 자리 수와 맞지 않으면 빈 배열. */
+function yeForms(cells: Cell[], input: string): Cell[][] {
+  const chars = [...input]
+  const sites = chars.filter(
+    (ch, at) => '나다마바자카타파하따빠짜'.includes(ch) && beginsWithYe(chars[at + 1]),
+  ).length
+  if (sites === 0) return []
+  const forms: Cell[][] = []
+  for (const spelled of [false, true]) {
+    const out: Cell[] = []
+    let found = 0
+    for (let at = 0; at < cells.length; at++) {
+      out.push(cells[at])
+      if (!RULE_14_INITIALS.has(cells[at].cell)) continue
+      const hasVowel = cells[at + 1]?.cell === VOWEL_A
+      if (!startsWith(cells, at + (hasVowel ? 2 : 1), YE_AFTER_SEPARATOR)) continue
+      found++
+      if (spelled) out.push(...written([VOWEL_A]))
+      if (hasVowel) at++
+    }
+    if (found !== sites) return []
+    forms.push(out)
+  }
+  return forms
+}
+
 // ── 정답 묶기 ──────────────────────────────────────────────────────────────
 
 function alternativesOf(entry: Entry): Form[] | null {
@@ -265,7 +308,7 @@ function alternativesOf(entry: Entry): Form[] | null {
     return null
   }
   let variants: Cell[][] = [original]
-  for (const vary of [bulletForms, bracketForms]) {
+  for (const vary of [bulletForms, bracketForms, yeForms]) {
     variants = variants.flatMap((cells) => [cells, ...vary(cells, entry.input)])
   }
   const forms: Form[] = []

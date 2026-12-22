@@ -376,9 +376,8 @@ pub(super) fn is_mixed_math_expression(chars: &[char]) -> bool {
     let has_korean = chars.iter().any(|c| is_korean_char(*c));
     let has_root = chars.contains(&'√');
     let has_parens = chars.iter().any(|c| matches!(*c, '(' | ')'));
-    let has_math_op = chars
-        .iter()
-        .any(|c| matches!(*c, '=' | '+' | '/' | '×' | '÷'));
+    let is_math_op = |c: &char| matches!(*c, '=' | '+' | '/' | '×' | '÷');
+    let has_math_op = chars.iter().any(is_math_op);
 
     // 좁힌 trigger:
     // (1) 분수 패턴: 분수 묶음 안에 한글 있을 때만 mixed math 분수 처리 (라인 17 자연수).

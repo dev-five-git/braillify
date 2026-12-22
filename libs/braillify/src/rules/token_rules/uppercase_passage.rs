@@ -130,9 +130,12 @@ fn capitalized_group(word: &WordToken<'_>) -> Option<CapitalizedGroup> {
     let korean_headword_then_bracket = prefix
         .last()
         .is_some_and(|ch| matches!(ch, '(' | '[' | '{'))
-        && prefix[..prefix.len() - 1]
-            .iter()
-            .all(|ch| crate::utils::is_korean_char(*ch) || is_opening_passage_punctuation(*ch));
+        && prefix[..prefix.len() - 1].iter().all(|ch| {
+            crate::utils::is_korean_char(*ch)
+                || is_opening_passage_punctuation(*ch)
+                // 붙임표나 가운뎃점으로 이은 한글 표제어(`투-고(NEXT GREEN TO-GO)`).
+                || matches!(ch, '-' | '·')
+        });
     if !prefix.iter().copied().all(is_opening_passage_punctuation) && !korean_headword_then_bracket
     {
         return None;
@@ -678,6 +681,15 @@ mod tests {
 
     /// 수학 제12항 [붙임 1]: 국어 문장 안에서 콤마로 나열한 단일 대문자
     /// 변수는 UEB 대문자 구절이 아니라 각각의 로마자 항목으로 유지한다.
+    /// 붙임표로 이은 한글 표제어 뒤의 괄호 안에서도 대문자 구절이 시작된다(UEB 8.5).
+    #[test]
+    fn a_hyphenated_korean_headword_precedes_a_capitals_passage() {
+        assert_eq!(
+            crate::encode_to_unicode("투-고(NEXT GREEN TO-GO) 가").as_deref(),
+            Ok("⠓⠍⠤⠈⠥⠦⠄⠴⠠⠠⠠⠝⠑⠭⠞⠀⠛⠗⠑⠢⠀⠞⠕⠤⠛⠕⠠⠄⠠⠴⠀⠫")
+        );
+    }
+
     /// 단위 연쇄로 시작하는 낱말은 제69항이 표시를 한 번만 적는다.
     #[rstest::rstest]
     #[case::per_second("KB/초", "⠴⠠⠠⠅⠃⠲⠸⠌⠰⠥")]

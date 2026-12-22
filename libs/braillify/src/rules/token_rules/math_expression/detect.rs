@@ -43,6 +43,30 @@ fn is_number_with_roman_annotation(chars: &[char]) -> bool {
     }
 }
 
+/// 수를 곱셈표로 잇고 마지막 수에 단위가 붙은 치수(`135.5×82.3×11.9mm,`, `3×4cm`)는
+/// 제69항의 단위 표기다. 끝의 로마자는 단위이지 수에 곱해지는 변수가 아니므로, 수학
+/// 제12항의 구분표나 수식 경계 없이 로마자표를 앞세워 적는다.
+fn is_dimension_with_unit(chars: &[char]) -> bool {
+    let Some(last_times) = chars.iter().rposition(|ch| *ch == '×') else {
+        return false;
+    };
+    let is_number = |segment: &[char]| {
+        segment.first().is_some_and(char::is_ascii_digit)
+            && segment
+                .iter()
+                .all(|ch| ch.is_ascii_digit() || matches!(ch, '.' | ','))
+    };
+    let tail = &chars[last_times + 1..];
+    chars[..last_times].split(|ch| *ch == '×').all(is_number)
+        && crate::rules::korean::rule_69::parse_numeric_ascii_unit_expression(tail).is_some_and(
+            |consumed| {
+                tail[consumed..]
+                    .iter()
+                    .all(|symbol| crate::english_logic::should_skip_terminator_for_symbol(*symbol))
+            },
+        )
+}
+
 /// 수와 소문자 낱말을 붙임표로 이은 말(`2-in-1`, `4-in-1,`)은 제49항의 붙임표로 이은
 /// 낱말이다. 두 글자 이상의 소문자 낱말은 뺄셈의 변수가 아니다.
 fn is_hyphenated_number_word(chars: &[char]) -> bool {
@@ -120,11 +144,12 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
     let has_subscript = chars.iter().any(|c| is_subscript(*c));
     let has_combining_mark = chars.iter().any(|c| is_combining_math_mark(*c));
     let has_function = math::function::starts_with_function(text);
-    let has_math_operator = chars.iter().any(|c| {
-        matches!(
+    let has_math_operator = chars.iter().enumerate().any(|(at, c)| match c {
+        '!' => is_factorial_mark(chars, at),
+        _ => matches!(
             c,
-            '+' | '=' | '>' | '<' | '.' | ',' | '-' | '\u{2212}' | '/' | '!'
-        )
+            '+' | '=' | '>' | '<' | '.' | ',' | '-' | '\u{2212}' | '/'
+        ),
     });
     let has_brackets = chars
         .iter()
@@ -210,6 +235,10 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
             .iter()
             .all(|symbol| crate::english_logic::should_skip_terminator_for_symbol(*symbol))
     {
+        return false;
+    }
+
+    if is_dimension_with_unit(chars) {
         return false;
     }
 
@@ -358,7 +387,7 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
         let has_func_call = text_bytes
             .windows(2)
             .any(|w| (w[0] as char).is_ascii_alphabetic() && w[1] == b'(');
-        if has_func_call {
+        if has_func_call && !opens_a_prose_parenthetical(chars) {
             return true;
         }
     }
@@ -390,6 +419,32 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
     false
 }
 
+/// 수학 제62항의 계승표는 수, 닫는 괄호, 한 글자 변수에 붙는다(`5!`, `(n+1)!`, `n!`).
+/// 낱말 첫머리나 두 글자 이상의 로마자 낱말 뒤, 여는 괄호 앞의 `!` 는 제49항의
+/// 느낌표다(`!(Where`, `woo!ah!`). 거듭 적은 `!!` 는 앞의 `!` 를 따른다.
+fn is_factorial_mark(chars: &[char], at: usize) -> bool {
+    let operand_end = chars[..at]
+        .iter()
+        .rposition(|previous| *previous != '!')
+        .map_or(0, |last| last + 1);
+    match operand_end.checked_sub(1).map(|last| chars[last]) {
+        Some(last) if last.is_ascii_digit() || last == ')' => true,
+        Some(last) if last.is_ascii_alphabetic() => !follows_roman_word(chars, operand_end),
+        _ => false,
+    }
+}
+
+/// 닫히지 않은 괄호가 세 글자 이상의 로마자 낱말로 끝나는 어절(`Q(Fiit`, `M(Dynasty`)은
+/// 다음 어절로 이어지는 제34항 풀이 괄호의 첫머리다. 함수의 인수는 변수나 수이므로
+/// (`f(x`, `g(2`) 이런 낱말이 아니다.
+fn opens_a_prose_parenthetical(chars: &[char]) -> bool {
+    let Some(open) = chars.iter().rposition(|ch| *ch == '(') else {
+        return false;
+    };
+    let body = &chars[open + 1..];
+    body.len() >= 3 && body.iter().all(char::is_ascii_alphabetic)
+}
+
 fn follows_roman_word(chars: &[char], at: usize) -> bool {
     chars[..at]
         .iter()
@@ -401,6 +456,58 @@ fn follows_roman_word(chars: &[char], at: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
+    /// 제69항 — 수를 곱셈표로 잇고 끝 수에 단위가 붙은 치수는 수식이 아니다.
+    #[rstest::rstest]
+    #[case::three_sides("135.5×82.3×11.9mm,", true)]
+    #[case::two_sides("3×4cm", true)]
+    #[case::grouped_digits("3,840×2,160mm", true)]
+    #[case::no_times_sign("11.9mm", false)]
+    #[case::variable_factor("a×4cm", false)]
+    #[case::no_unit("3×4", false)]
+    #[case::equation("3×4=12cm", false)]
+    fn a_product_of_numbers_ending_in_a_unit_is_a_dimension(
+        #[case] text: &str,
+        #[case] expected: bool,
+    ) {
+        let chars: Vec<char> = text.chars().collect();
+        assert_eq!(super::is_dimension_with_unit(&chars), expected);
+        if expected {
+            assert!(!super::is_math_expression(&chars, text));
+        }
+    }
+
+    /// 수학 제62항 — 계승표는 수·닫는 괄호·한 글자 변수 뒤에만 붙는다.
+    #[rstest::rstest]
+    #[case::after_a_number("5!", 1, true)]
+    #[case::after_a_group("(n+1)!", 5, true)]
+    #[case::after_a_variable("n!", 1, true)]
+    #[case::double_factorial("n!!", 2, true)]
+    #[case::after_a_roman_word("woo!ah!", 3, false)]
+    #[case::before_an_opening_bracket("!(Where", 0, false)]
+    fn a_factorial_mark_follows_a_number_a_group_or_a_variable(
+        #[case] text: &str,
+        #[case] at: usize,
+        #[case] expected: bool,
+    ) {
+        let chars: Vec<char> = text.chars().collect();
+        assert_eq!(super::is_factorial_mark(&chars, at), expected);
+    }
+
+    /// 제34항 — 다음 어절로 이어지는 풀이 괄호의 첫머리는 함수 호출이 아니다.
+    #[rstest::rstest]
+    #[case::roman_word_after_the_bracket("Q(Fiit", true)]
+    #[case::variable_argument("f(x", false)]
+    #[case::numeric_argument("g(2ab", false)]
+    #[case::no_bracket("Fiit", false)]
+    fn an_open_bracket_before_a_roman_word_opens_prose(#[case] text: &str, #[case] expected: bool) {
+        let chars: Vec<char> = text.chars().collect();
+        assert_eq!(super::opens_a_prose_parenthetical(&chars), expected);
+        assert_eq!(
+            super::is_math_expression(&chars, text),
+            !expected && text.contains('(')
+        );
+    }
+
     /// 제49·50항 — 로마자 낱말 뒤 느낌표와 낱말 사이 가운뎃점, 수학 제62항 계승.
     #[rstest::rstest]
     #[case::exclaimed_word("ON!", false)]

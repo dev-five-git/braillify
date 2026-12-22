@@ -11,25 +11,36 @@ use super::helpers::*;
 /// Executed by `test_is_math_letter_slash_letter_fraction`; tarpaulin
 /// `.windows(2).any(|w| ...)` closure attribution limit.
 #[cfg(not(tarpaulin_include))]
-/// 수 바로 뒤의 괄호 속 로마자(`1.3(p)`, `510(k)`)는 그 수를 풀이하는 제34항의 주석이다.
-/// 연산 기호가 없으므로 수학 제6항의 식이 아니다.
+/// 수 바로 뒤의 괄호 속 로마자(`1.3(p)`, `510(k)`, `1600-1004(LH`)는 그 수를 풀이하는
+/// 제34항의 주석이다. 연산 기호가 없으므로 수학 제6항의 식이 아니고, 수를 잇는 붙임표
+/// (전화번호·범위)도 뺄셈이 아니다. 괄호가 다음 어절에서 닫히는 주석은 두 글자 이상의
+/// 로마자 낱말로 시작할 때만 받는다(`(x` 는 변수일 수 있다).
 fn is_number_with_roman_annotation(chars: &[char]) -> bool {
     let number = chars
         .iter()
-        .take_while(|c| c.is_ascii_digit() || matches!(**c, '.' | ','))
+        .take_while(|c| c.is_ascii_digit() || matches!(**c, '.' | ',' | '-'))
         .count();
     let letters = chars
         .iter()
         .skip(number + 1)
         .take_while(|c| c.is_ascii_alphabetic())
         .count();
-    number > 0
-        && letters > 0
-        && chars.get(number) == Some(&'(')
-        && chars.get(number + 1 + letters) == Some(&')')
-        && chars[number + letters + 2..]
+    if number == 0
+        || letters == 0
+        || !chars[0].is_ascii_digit()
+        || !chars[number - 1].is_ascii_digit()
+        || chars.get(number) != Some(&'(')
+    {
+        return false;
+    }
+    let after = &chars[number + 1 + letters..];
+    match after.split_first() {
+        None => letters >= 2,
+        Some((')', rest)) => rest
             .iter()
-            .all(|c| crate::english_logic::should_skip_terminator_for_symbol(*c))
+            .all(|c| crate::english_logic::should_skip_terminator_for_symbol(*c)),
+        Some(_) => false,
+    }
 }
 
 pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
@@ -422,7 +433,7 @@ mod tests {
 
     #[rstest::rstest]
     fn a_number_with_a_roman_annotation_is_not_math(
-        #[values("1.3(p)", "510(k)", "0.4(p),")] text: &str,
+        #[values("1.3(p)", "510(k)", "0.4(p),", "1600-1004(LH")] text: &str,
     ) {
         let chars: Vec<char> = text.chars().collect();
         assert!(!super::is_math_expression(&chars, text));
@@ -432,6 +443,10 @@ mod tests {
     #[case::product("2(a+b)")]
     #[case::no_number("f(x)")]
     #[case::letters_follow("3(x)y")]
+    #[case::open_single_letter("3(x")]
+    #[case::leading_sign("-3(p)")]
+    #[case::trailing_hyphen("3-(p)")]
+    #[case::operator_inside("3(a+b)")]
     fn other_bracket_shapes_are_left_to_the_general_checks(#[case] text: &str) {
         let chars: Vec<char> = text.chars().collect();
         assert!(!super::is_number_with_roman_annotation(&chars));

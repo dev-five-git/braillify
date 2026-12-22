@@ -838,6 +838,23 @@ mod tests {
         let _ = try_encode_math_slice(&chars, MathContext::default());
     }
 
+    /// 수학 제12항 2: 함수 표기 `f(x)` 는 수식 엔진이 적는다.
+    #[rstest::rstest]
+    #[case::function_of_a_variable("f(x)", "⠋⠦⠭⠴")]
+    fn try_encode_math_slice_encodes_function_notation(
+        #[case] input: &str,
+        #[case] expected: &str,
+    ) {
+        let chars = input.chars().collect::<Vec<_>>();
+        let cells =
+            try_encode_math_slice(&chars, MathContext::default()).expect("function notation");
+        let unicode: String = cells
+            .iter()
+            .map(|c| crate::unicode::encode_unicode(*c))
+            .collect();
+        assert_eq!(unicode, expected);
+    }
+
     #[test]
     fn try_encode_math_slice_leaves_compact_notation_to_rule_68() {
         let chars: Vec<char> = "O\u{2082}".chars().collect();

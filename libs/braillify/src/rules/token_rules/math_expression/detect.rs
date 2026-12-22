@@ -43,6 +43,32 @@ fn is_number_with_roman_annotation(chars: &[char]) -> bool {
     }
 }
 
+/// 수와 소문자 낱말을 붙임표로 이은 말(`2-in-1`, `4-in-1,`)은 제49항의 붙임표로 이은
+/// 낱말이다. 두 글자 이상의 소문자 낱말은 뺄셈의 변수가 아니다.
+fn is_hyphenated_number_word(chars: &[char]) -> bool {
+    let end = chars
+        .iter()
+        .rposition(|c| c.is_ascii_alphanumeric())
+        .map_or(0, |at| at + 1);
+    let (body, trailing) = chars.split_at(end);
+    let mut words = 0usize;
+    let mut numbers = 0usize;
+    for part in body.split(|c| *c == '-') {
+        if part.len() >= 2 && part.iter().all(char::is_ascii_lowercase) {
+            words += 1;
+        } else if !part.is_empty() && part.iter().all(char::is_ascii_digit) {
+            numbers += 1;
+        } else {
+            return false;
+        }
+    }
+    words > 0
+        && numbers > 0
+        && trailing
+            .iter()
+            .all(|c| crate::english_logic::should_skip_terminator_for_symbol(*c))
+}
+
 pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
     if is_rule_68_compact_notation(chars) {
         return false;
@@ -65,7 +91,7 @@ pub(super) fn is_math_expression(chars: &[char], text: &str) -> bool {
         return true;
     }
 
-    if is_number_with_roman_annotation(chars) {
+    if is_number_with_roman_annotation(chars) || is_hyphenated_number_word(chars) {
         return false;
     }
 
@@ -437,6 +463,20 @@ mod tests {
     ) {
         let chars: Vec<char> = text.chars().collect();
         assert!(!super::is_math_expression(&chars, text));
+    }
+
+    #[rstest::rstest]
+    #[case::two_in_one("2-in-1", true)]
+    #[case::with_comma("4-in-1,", true)]
+    #[case::number_then_word("3-way", true)]
+    #[case::single_letter_variable("2-x-1", false)]
+    #[case::capital_letter("4-H", false)]
+    #[case::numbers_only("2-1", false)]
+    #[case::words_only("know-how", false)]
+    #[case::empty_segment("2--in", false)]
+    fn recognizes_a_hyphenated_number_word(#[case] text: &str, #[case] expected: bool) {
+        let chars: Vec<char> = text.chars().collect();
+        assert_eq!(super::is_hyphenated_number_word(&chars), expected);
     }
 
     #[rstest::rstest]

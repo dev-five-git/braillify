@@ -479,6 +479,12 @@ pub(crate) fn complete_ascii_unit_len(word: &[char], index: usize) -> Option<usi
     encode_complete_numeric_ascii_unit(word, index).map(|(_, consumed)| consumed)
 }
 
+/// 낱말이 단위 연쇄(`KB/초`, `GB/월`)로 시작하는가. 이런 낱말의 첫 단위는 제69항이
+/// 로마자표와 대문자 표시까지 한꺼번에 적는다.
+pub(crate) fn leads_unit_chain(word: &[char]) -> bool {
+    word_looks_like_unit_chain(word) && complete_ascii_unit_len(word, 0).is_some()
+}
+
 pub(crate) fn is_ascii_unit_chain_slash(word: &[char], index: usize) -> bool {
     if word.get(index) != Some(&'/') || index == 0 {
         return false;

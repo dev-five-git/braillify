@@ -198,6 +198,7 @@ mod tests {
     #[case::explicit_equation("X≈F/N Result", false)]
     #[case::isolated_contrast_pair("F/N", true)]
     #[case::korean_continuation("A/S 센터", true)]
+    #[case::value_follows("B/C 1.0", true)]
     fn single_letter_slash_phrase_is_a_contrast_pair_unless_math_follows(
         #[case] input: &str,
         #[case] expected: bool,

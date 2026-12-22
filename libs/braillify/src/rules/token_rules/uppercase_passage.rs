@@ -179,6 +179,10 @@ fn owned_word<'a>(chars: &[char]) -> Token<'a> {
 /// including its Roman and capitalization indicators.  Do not pre-emit the
 /// generic UEB word prefix for the same letters.
 fn is_separated_rule_69_unit(tokens: &[Token<'_>], index: usize, word: &WordToken<'_>) -> bool {
+    // 단위 연쇄로 시작하는 낱말(`KB/초`)은 앞 낱말과 상관없이 제69항이 맡는다.
+    if crate::rules::korean::rule_69::leads_unit_chain(&word.chars) {
+        return true;
+    }
     let Some(previous) = prev_word(tokens, index) else {
         return false;
     };
@@ -674,6 +678,18 @@ mod tests {
 
     /// 수학 제12항 [붙임 1]: 국어 문장 안에서 콤마로 나열한 단일 대문자
     /// 변수는 UEB 대문자 구절이 아니라 각각의 로마자 항목으로 유지한다.
+    /// 단위 연쇄로 시작하는 낱말은 제69항이 표시를 한 번만 적는다.
+    #[rstest::rstest]
+    #[case::per_second("KB/초", "⠴⠠⠠⠅⠃⠲⠸⠌⠰⠥")]
+    #[case::per_month("GB/월 요금", "⠴⠠⠠⠛⠃⠲⠸⠌⠏⠂⠀⠬⠈⠪⠢")]
+    #[case::inside_a_sentence("가 KB/초", "⠫⠀⠴⠠⠠⠅⠃⠲⠸⠌⠰⠥")]
+    fn a_leading_unit_chain_gets_one_set_of_indicators(
+        #[case] input: &str,
+        #[case] expected: &str,
+    ) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+
     #[test]
     fn korean_math_letter_list_does_not_start_capitals_passage() {
         let ir = crate::rules::token::DocumentIR::parse("세 점 A, B, C가 있다.", true);

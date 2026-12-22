@@ -428,6 +428,11 @@ pub(super) fn is_korean_prose_single_letter_slash_phrase(
     let Some(first) = next_roman.next() else {
         return next_word.chars.iter().any(|ch| is_korean_char(*ch));
     };
+    // 뒤 어절이 수로 시작하면(`B/C 1.0`, `C/H 1기`) 그 수는 약어에 딸린 값이지
+    // 나눗셈의 항이 아니다.
+    if first.is_ascii_digit() {
+        return true;
+    }
     first.is_ascii_uppercase()
         && next_roman.filter(char::is_ascii_alphabetic).count()
             + usize::from(first.is_ascii_alphabetic())

@@ -86,6 +86,17 @@ impl BrailleRule for Rule61 {
             return Ok(RuleResult::Consumed);
         }
 
+        // 여는 따옴표는 앞말에 붙지 않는다. 열린 따옴표가 없는데 로마자·숫자 바로 뒤에
+        // 붙은 ASCII `'`(`ICHILLIN'`, `2'-FL`)는 그 말에 딸린 아포스트로피다.
+        if *c == '\''
+            && ctx
+                .prev_char()
+                .is_some_and(|prev| prev.is_ascii_alphanumeric())
+        {
+            ctx.emit(crate::unicode::decode_unicode('⠄'));
+            return Ok(RuleResult::Consumed);
+        }
+
         // ASCII `'`는 한국어 본문 안 paired opener로 동작 (`‘`와 동일).
         if *c == '\'' {
             ctx.emit(crate::unicode::decode_unicode('⠠'));
@@ -126,6 +137,19 @@ mod tests {
     #[case::closing_quote_after_number("‘제2’1위", "⠠⠦⠨⠝⠼⠃⠴⠄⠼⠁⠍⠗")]
     #[case::closing_quote_without_opener("정원’1위", "⠨⠻⠏⠒⠴⠄⠼⠁⠍⠗")]
     fn only_a_number_opening_apostrophe_follows_the_number_sign(
+        #[case] input: &str,
+        #[case] expected: &str,
+    ) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
+    }
+
+    /// 열린 따옴표 없이 로마자·숫자 바로 뒤에 붙은 `'` 는 아포스트로피 `⠄` 다. 짝이 맞는
+    /// 따옴표는 그대로 여닫는다.
+    #[rstest::rstest]
+    #[case::after_a_roman_name("ICHILLIN'(아이칠린)", "⠴⠠⠠⠊⠡⠊⠇⠇⠔⠄⠦⠄⠣⠕⠰⠕⠂⠐⠟⠠⠴")]
+    #[case::prime_after_a_digit("가(2'-FL) 나", "⠫⠦⠄⠼⠃⠄⠤⠴⠠⠠⠋⠇⠠⠴⠀⠉")]
+    #[case::paired_quotes_still_close("'ABC' 가", "⠠⠦⠴⠠⠠⠁⠃⠉⠴⠄⠀⠫")]
+    fn a_trailing_ascii_apostrophe_is_not_an_opening_quote(
         #[case] input: &str,
         #[case] expected: &str,
     ) {

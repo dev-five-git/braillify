@@ -3710,14 +3710,15 @@ mod article_11_boundary_coverage {
         assert_eq!(is_hyphenated_roman_word(&chars), expected);
     }
 
-    /// 제34항: 괄호 안의 한글 주석까지가 익명 인물 표기다. 뒤따르는 사람 표지가
-    /// 그것을 함수 표기와 가른다.
+    /// 제34항: 괄호 안의 한글 주석까지가 익명 인물 표기다. 연산 기호가 이어질 때만
+    /// 수학 제6항의 식이다.
     #[rstest::rstest]
     #[case::age_unit("가나 A(37세)씨는 다라", false)]
     #[case::rank("가나 A(4급)씨가 다라", false)]
     #[case::nationality("가나 A(27·스리랑카)씨에 다라", false)]
     #[case::plain_age("가나 A(54)씨는 다라", false)]
-    #[case::function_notation("가나 A(14)는 다라", true)]
+    #[case::bare_particle("가나 A(14)는 다라", false)]
+    #[case::term_of_a_sum("가나 A(14)+1은 다라", true)]
     fn a_person_label_is_not_a_function(#[case] input: &str, #[case] is_math: bool) {
         let encoded = crate::encode_to_unicode(input).unwrap();
         assert_eq!(

@@ -25,7 +25,7 @@ export function Trans() {
       setTranslate(() => (text: string) => {
         if (text.length === 0) return IDLE_TRACE
         try {
-          return readTrace(mod.translateToUnicodeWithTrace(text))
+          return readTrace(mod.encodeToUnicodeWithTrace(text))
         } catch (e) {
           console.error(e)
           return FAILED_TRACE

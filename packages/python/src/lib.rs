@@ -80,6 +80,13 @@ fn lib_braillify(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(encode, m)?)?;
     m.add_function(wrap_pyfunction!(translate_to_unicode, m)?)?;
     m.add_function(wrap_pyfunction!(translate_to_braille_font, m)?)?;
+    // 이름을 다른 바인딩과 같은 `encode_to_…` 로 맞춘다. `translate_to_…` 는 예전
+    // 이름으로 남겨 둔다.
+    m.add("encode_to_unicode", m.getattr("translate_to_unicode")?)?;
+    m.add(
+        "encode_to_braille_font",
+        m.getattr("translate_to_braille_font")?,
+    )?;
     m.add_function(wrap_pyfunction!(cli, m)?)?;
     Ok(())
 }
@@ -251,6 +258,8 @@ mod tests {
                 "encode",
                 "translate_to_unicode",
                 "translate_to_braille_font",
+                "encode_to_unicode",
+                "encode_to_braille_font",
                 "cli",
             ] {
                 assert!(m.getattr(name).is_ok(), "missing function {name}");

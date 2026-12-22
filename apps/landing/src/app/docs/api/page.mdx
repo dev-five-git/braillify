@@ -13,6 +13,8 @@ Braillify 는 Node.js(Wasm for Web), Python, Rust, .NET 과 Java·Kotlin, Go, Ru
 
 모든 함수는 표현 방식만 다를 뿐 사용법과 함수명은 같습니다.
 
+Node.js·Python·JVM·Ruby 의 예전 이름 `translateToUnicode`(`translate_to_unicode`), `translateToBrailleFont`(`translate_to_braille_font`) 도 그대로 쓸 수 있습니다.
+
 <table
   style={{
     width: '100%',
@@ -129,7 +131,7 @@ Braillify 는 Node.js(Wasm for Web), Python, Rust, .NET 과 Java·Kotlin, Go, Ru
           borderBottom: '1px solid #ddd',
         }}
       >
-        translateToUnicode
+        encodeToUnicode
       </td>
       <td
         style={{
@@ -137,7 +139,7 @@ Braillify 는 Node.js(Wasm for Web), Python, Rust, .NET 과 Java·Kotlin, Go, Ru
           borderBottom: '1px solid #ddd',
         }}
       >
-        translate_to_unicode
+        encode_to_unicode
       </td>
       <td
         style={{
@@ -171,7 +173,7 @@ Braillify 는 Node.js(Wasm for Web), Python, Rust, .NET 과 Java·Kotlin, Go, Ru
           borderBottom: '1px solid #ddd',
         }}
       >
-        translateToBrailleFont
+        encodeToBrailleFont
       </td>
       <td
         style={{
@@ -179,7 +181,7 @@ Braillify 는 Node.js(Wasm for Web), Python, Rust, .NET 과 Java·Kotlin, Go, Ru
           borderBottom: '1px solid #ddd',
         }}
       >
-        translate_to_braille_font
+        encode_to_braille_font
       </td>
       <td
         style={{
@@ -228,28 +230,28 @@ Braillify 는 Node.js(Wasm for Web), Python, Rust, .NET 과 Java·Kotlin, Go, Ru
 ### Node.js
 
 ```ts
-import { encode, translateToBrailleFont, translateToUnicode } from 'braillify'
+import { encode, encodeToBrailleFont, encodeToUnicode } from 'braillify'
 
 encode('안녕하세요') // Uint8Array [35, 18, 9, 59, 26, 32, 29, 44]
-translateToUnicode('안녕하세요') // '⠣⠒⠉⠻⠚⠠⠝⠬'
-translateToBrailleFont('안녕하세요') // 점자 폰트용 문자열
+encodeToUnicode('안녕하세요') // '⠣⠒⠉⠻⠚⠠⠝⠬'
+encodeToBrailleFont('안녕하세요') // 점자 폰트용 문자열
 
 // 둘째 인자는 문맥, 셋째 인자는 영어 약자 사용 여부(기본 true)
-translateToUnicode('pOH', 'science') // '⠴⠏⠠⠕⠠⠓'
-translateToUnicode('the chat', undefined, false) // '⠞⠓⠑⠀⠉⠓⠁⠞'
+encodeToUnicode('pOH', 'science') // '⠴⠏⠠⠕⠠⠓'
+encodeToUnicode('the chat', undefined, false) // '⠞⠓⠑⠀⠉⠓⠁⠞'
 ```
 
 ### Python
 
 ```python
-from braillify import encode, translate_to_braille_font, translate_to_unicode
+from braillify import encode, encode_to_braille_font, encode_to_unicode
 
 encode("안녕하세요")  # [35, 18, 9, 59, 26, 32, 29, 44]
-translate_to_unicode("안녕하세요")  # '⠣⠒⠉⠻⠚⠠⠝⠬'
-translate_to_braille_font("안녕하세요")  # 점자 폰트용 문자열
+encode_to_unicode("안녕하세요")  # '⠣⠒⠉⠻⠚⠠⠝⠬'
+encode_to_braille_font("안녕하세요")  # 점자 폰트용 문자열
 
-translate_to_unicode("pOH", context="science")  # '⠴⠏⠠⠕⠠⠓'
-translate_to_unicode("the chat", english_contractions=False)  # '⠞⠓⠑⠀⠉⠓⠁⠞'
+encode_to_unicode("pOH", context="science")  # '⠴⠏⠠⠕⠠⠓'
+encode_to_unicode("the chat", english_contractions=False)  # '⠞⠓⠑⠀⠉⠓⠁⠞'
 ```
 
 ### Rust

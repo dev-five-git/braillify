@@ -25,6 +25,13 @@ class BraillifyTest < Minitest::Test
     assert_equal unicode.chars.map { |c| c.ord - 0x2800 }, bytes.bytes
   end
 
+  def test_encode_to_names_match_the_former_names
+    assert_equal Braillify.translate_to_unicode("안녕하세요"), Braillify.encode_to_unicode("안녕하세요")
+    assert_equal Braillify.translate_to_braille_font("hi"), Braillify.encode_to_braille_font("hi")
+    assert_equal "⠴⠏⠠⠕⠠⠓", Braillify.encode_to_unicode_in_context("pOH", "science")
+    assert_equal "⠴⠏⠠⠕⠠⠓", Braillify.encode_to_braille_font_in_context("pOH", "science")
+  end
+
   def test_translate_to_braille_font
     refute_empty Braillify.translate_to_braille_font("hi")
   end

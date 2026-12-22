@@ -29,10 +29,22 @@ public final class Braillify {
      * @throws NullPointerException if {@code text} is {@code null}
      * @throws BraillifyException if the core cannot convert the input
      */
-    public static String translateToUnicode(String text) {
+    public static String encodeToUnicode(String text) {
         Objects.requireNonNull(text, "text must not be null");
         NativeLibraryLoader.ensureLoaded();
         return translateToUnicodeNative(text);
+    }
+
+    /**
+     * Former name of {@link #encodeToUnicode(String)}.
+     *
+     * @param text text to convert
+     * @return Unicode braille text
+     * @deprecated use {@link #encodeToUnicode(String)}
+     */
+    @Deprecated
+    public static String translateToUnicode(String text) {
+        return encodeToUnicode(text);
     }
 
     /**
@@ -43,10 +55,22 @@ public final class Braillify {
      * @throws NullPointerException if {@code text} is {@code null}
      * @throws BraillifyException if the core cannot convert the input
      */
-    public static String translateToBrailleFont(String text) {
+    public static String encodeToBrailleFont(String text) {
         Objects.requireNonNull(text, "text must not be null");
         NativeLibraryLoader.ensureLoaded();
         return translateToBrailleFontNative(text);
+    }
+
+    /**
+     * Former name of {@link #encodeToBrailleFont(String)}.
+     *
+     * @param text text to convert
+     * @return the core engine's braille-font representation
+     * @deprecated use {@link #encodeToBrailleFont(String)}
+     */
+    @Deprecated
+    public static String translateToBrailleFont(String text) {
+        return encodeToBrailleFont(text);
     }
 
     /**
@@ -76,11 +100,24 @@ public final class Braillify {
      * @throws NullPointerException if {@code text} or {@code context} is {@code null}
      * @throws BraillifyException if the context is unknown or the core cannot convert the input
      */
-    public static String translateToUnicode(String text, String context) {
+    public static String encodeToUnicode(String text, String context) {
         Objects.requireNonNull(text, "text must not be null");
         Objects.requireNonNull(context, "context must not be null");
         NativeLibraryLoader.ensureLoaded();
         return translateToUnicodeInContextNative(text, context);
+    }
+
+    /**
+     * Former name of {@link #encodeToUnicode(String, String)}.
+     *
+     * @param text text to convert
+     * @param context context name
+     * @return Unicode braille text
+     * @deprecated use {@link #encodeToUnicode(String, String)}
+     */
+    @Deprecated
+    public static String translateToUnicode(String text, String context) {
+        return encodeToUnicode(text, context);
     }
 
     /**
@@ -92,11 +129,24 @@ public final class Braillify {
      * @throws NullPointerException if {@code text} or {@code context} is {@code null}
      * @throws BraillifyException if the context is unknown or the core cannot convert the input
      */
-    public static String translateToBrailleFont(String text, String context) {
+    public static String encodeToBrailleFont(String text, String context) {
         Objects.requireNonNull(text, "text must not be null");
         Objects.requireNonNull(context, "context must not be null");
         NativeLibraryLoader.ensureLoaded();
         return translateToBrailleFontInContextNative(text, context);
+    }
+
+    /**
+     * Former name of {@link #encodeToBrailleFont(String, String)}.
+     *
+     * @param text text to convert
+     * @param context context name
+     * @return the core engine's braille-font representation
+     * @deprecated use {@link #encodeToBrailleFont(String, String)}
+     */
+    @Deprecated
+    public static String translateToBrailleFont(String text, String context) {
+        return encodeToBrailleFont(text, context);
     }
 
     private static native byte[] encodeNative(String text);

@@ -9,14 +9,14 @@ import { TransInput } from './TransInput'
 /** 수식 입력 → 수학 점자 출력. 상태를 쥔 부분만 클라이언트로 분리한다. */
 export function MathTransPanel() {
   const [latex, setLatex] = useState('')
-  const [translateToUnicode, setTranslateToUnicode] = useState<
+  const [encodeToUnicode, setTranslateToUnicode] = useState<
     (input: string) => string
   >(() => () => '')
   useEffect(() => {
     import('braillify').then((mod) => {
       setTranslateToUnicode(() => (input: string) => {
         try {
-          return mod.translateToUnicode(input)
+          return mod.encodeToUnicode(input)
         } catch (e) {
           console.error(e)
           return '점역할 수 없는 수식이 포함되어 있습니다.'
@@ -25,7 +25,7 @@ export function MathTransPanel() {
     })
   }, [])
 
-  const braille = latex.trim() ? translateToUnicode(`$${latex}$`) : ''
+  const braille = latex.trim() ? encodeToUnicode(`$${latex}$`) : ''
 
   return (
     <VStack

@@ -502,17 +502,14 @@ fn anonymized_person_label_end(chars: &[char], start: usize) -> Option<usize> {
     (chars.get(cursor) == Some(&')')).then_some(cursor + 1)
 }
 
+/// 표지를 식의 한 항으로 잇는 기호: 연산·비교 기호와 겹친 괄호.
+const FORMULA_JOINERS: &[char] = &['=', '+', '-', '\u{2212}', '×', '÷', '/', '^', '<', '>', '('];
+
 /// 수학 제6항의 식은 연산 기호·비교 기호·화살표를 품는다. 표지 앞뒤에 그런 기호나
 /// 로마자·숫자가 이어지면(`A(2)+1`, `A(2)x`) 식의 한 항이고, 그렇지 않으면 한글
 /// 문장 속 로마자(수학 제12항 3)에 제34항 묶음표가 붙은 것이다.
 fn continues_as_formula(chars: &[char], start: usize, end: usize) -> bool {
-    let joins = |c: &char| {
-        c.is_ascii_alphanumeric()
-            || matches!(
-                *c,
-                '=' | '+' | '-' | '\u{2212}' | '×' | '÷' | '/' | '^' | '<' | '>' | '('
-            )
-    };
+    let joins = |c: &char| c.is_ascii_alphanumeric() || FORMULA_JOINERS.contains(c);
     start
         .checked_sub(1)
         .and_then(|at| chars.get(at))

@@ -697,10 +697,12 @@ jobs:
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: "wheels-*/*"
+      # Trusted Publishing (OIDC): with no token set, maturin exchanges the job
+      # `id-token` for a short-lived PyPI credential. This requires a trusted
+      # publisher for `braillify` on pypi.org pointing at dev-five-git/braillify
+      # and publish.yml.
       - name: Publish to PyPI
         uses: PyO3/maturin-action@v1
-        env:
-          MATURIN_PYPI_TOKEN: ${{ secrets.PYPI_TOKEN }}
         with:
           command: upload
           args: --non-interactive --skip-existing wheels-*/*
@@ -806,7 +808,8 @@ jobs:
       - changepacks
     steps:
       - uses: actions/checkout@v7
-      - name: Publish to Cargo
+      - name: Check crates.io
+        id: crate
         run: |
           # 버전은 Cargo.toml 에서 읽는다. `cargo pkgid` 는 Cargo.lock 을 읽어서,
           # changepacks 가 lock 을 갱신하지 않은 2.3.0 릴리스에서 2.2.0 을 보고 건너뛰었다.
@@ -823,15 +826,25 @@ jobs:
             200)
               echo "::notice::braillify@$VERSION is already on crates.io. Nothing to publish."
               exit 0 ;;
-            404) ;;
+            404)
+              echo "publish=true" >> "$GITHUB_OUTPUT" ;;
             *)
               echo "::error::crates.io answered HTTP $STATUS for braillify@$VERSION"
               exit 1 ;;
           esac
-          # --locked 는 주지 않는다. lock 이 뒤처져 있어도 cargo 가 스스로 갱신한다.
-          cargo publish -p braillify
+      # Trusted Publishing (OIDC): crates.io exchanges the job `id-token` for a
+      # token that lives 30 minutes. This requires a trusted publisher for
+      # `braillify` on crates.io pointing at dev-five-git/braillify and publish.yml.
+      - name: Authenticate with crates.io
+        if: steps.crate.outputs.publish == 'true'
+        id: crates-auth
+        uses: rust-lang/crates-io-auth-action@v1.0.6
+      - name: Publish to Cargo
+        if: steps.crate.outputs.publish == 'true'
+        # --locked 는 주지 않는다. lock 이 뒤처져 있어도 cargo 가 스스로 갱신한다.
+        run: cargo publish -p braillify
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-auth.outputs.token }}
 
   winget-publish:
     name: Winget Publish
@@ -995,10 +1008,23 @@ jobs:
           echo "=== NuGet packages ==="
           find packages/dotnet -name "*.nupkg" -type f
 
+      # Trusted Publishing (OIDC): nuget.org exchanges the job `id-token` for an
+      # API key that lives about an hour. This requires a trusted publishing
+      # policy for the `devfive` organization on nuget.org pointing at
+      # dev-five-git/braillify and publish.yml.
+      - name: NuGet login
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          # The nuget.org profile that created the policy (not the owning organization).
+          user: ${{ secrets.NUGET_USER }}
+
       - name: Publish to NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
-          dotnet nuget push packages/dotnet/BraillifyNet/nupkg/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
-          dotnet nuget push packages/dotnet/Braillify/nupkg/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+          dotnet nuget push packages/dotnet/BraillifyNet/nupkg/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          dotnet nuget push packages/dotnet/Braillify/nupkg/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Upload NuGet packages as artifacts
         uses: actions/upload-artifact@v7
@@ -1219,9 +1245,18 @@ jobs:
           mv braillify-*.gem ../../gems/source/
         working-directory: packages/ruby
 
+      # Trusted Publishing (OIDC): rubygems.org exchanges the job `id-token` for
+      # a short-lived API key. This requires a trusted publisher for the
+      # `braillify` gem on rubygems.org (a pending one before the first push)
+      # pointing at dev-five-git/braillify and publish.yml.
+      - name: Configure RubyGems credentials
+        uses: rubygems/configure-rubygems-credentials@v2.2.0
+        with:
+          # The first push goes through a pending trusted publisher, which
+          # must name the rubygems.org account that will own the gem.
+          owner: ${{ secrets.RUBYGEMS_OWNER_ID }}
+
       - name: Publish
-        env:
-          GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_API_KEY }}
         run: |
           VERSION=$(ruby -e 'print File.read("packages/ruby/Cargo.toml")[/^version = "([^"]+)"/, 1]')
 

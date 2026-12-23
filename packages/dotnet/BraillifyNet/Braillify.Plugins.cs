@@ -35,7 +35,7 @@ public static partial class Braillify
         {
             try
             {
-                string braille = encode(PtrToStringUtf8(text));
+                string braille = encode(ReadUtf8(text));
                 if (braille == null)
                 {
                     WritePluginOutput(output, "the plugin returned null", NativeMethods.braillify_plugin_output_fail);

@@ -1,1 +1,0 @@
-{"changes":{"libs/braillify/Cargo.toml":"Minor"},"note":"Foreign passages in Korean text (appendix 1 of the standard): with a language plugin registered, Japanese kana (with the kanji beside it), Cyrillic and Arabic letters are written by the plugin and wrapped in the foreign-language indicators. Without a plugin nothing changes.","date":"2026-12-23T17:00:00.0000000Z"}

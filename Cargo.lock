@@ -220,7 +220,7 @@ dependencies = [
 
 [[package]]
 name = "braillify"
-version = "2.4.0"
+version = "2.5.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -243,14 +243,14 @@ dependencies = [
 
 [[package]]
 name = "braillify-c"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "braillify",
 ]
 
 [[package]]
 name = "braillify-go"
-version = "2.2.0"
+version = "2.2.1"
 dependencies = [
  "braillify",
 ]
@@ -266,7 +266,7 @@ dependencies = [
 
 [[package]]
 name = "braillify_rb"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "braillify",
  "magnus",

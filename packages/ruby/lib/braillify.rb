@@ -24,6 +24,14 @@ end
 #   Braillify.translate_to_unicode_in_context(text, context)
 #   Braillify.translate_to_braille_font_in_context(text, context)
 #
+# 한국어("ko")가 아닌 언어는 글을 받아 유니코드 점자(UTF-8)를 돌려주는 객체를 등록해 붙인다:
+#
+#   Braillify.register_plugin("ja", ->(text) { japanese_braille(text) })
+#   Braillify.encode_language_to_unicode("ja", text) # => 점자 유니코드 String (8점 포함)
+#   Braillify.encode_language("ja", text)            # => 6점 셀 바이트, 줄바꿈은 255
+#   Braillify.languages                              # => ["ja", "ko"]
+#   Braillify.unregister_plugin("ja")                # => true
+#
 # 변환할 수 없는 입력이나 알 수 없는 문맥은 ArgumentError를 발생시킨다.
 module Braillify
 end

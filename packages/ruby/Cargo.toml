@@ -18,7 +18,7 @@ doctest = false
 magnus = "0.9"
 # build.rs(rb-sys-env)가 DEP_RB_* 환경변수를 받으려면 rb-sys 직접 의존이 필요하다.
 rb-sys = "0.9"
-braillify = { version = "2", default-features = false }
+braillify = { version = "2.4", default-features = false }
 
 [build-dependencies]
 rb-sys-env = "0.2"

@@ -1,1 +1,0 @@
-{"changes":{"packages/ruby/Cargo.toml":"Patch"},"note":"Build the gem with the Rust toolchain the cross-compilation images ship (1.98): the workspace asked for 1.100, so no platform gem was built for 0.3.0.","date":"2026-12-23T02:10:00.0000000Z"}

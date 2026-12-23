@@ -7,7 +7,7 @@ using System.Text;
 /// <summary>
 /// 한국어 텍스트를 점자로 변환하는 라이브러리입니다.
 /// </summary>
-public static class Braillify
+public static partial class Braillify
 {
 #if NETCOREAPP3_0_OR_GREATER
     static Braillify()

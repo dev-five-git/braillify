@@ -1,5 +1,6 @@
 namespace Braillify.Tests;
 
+using System;
 using Xunit;
 
 public sealed class BraillifyTests
@@ -111,5 +112,36 @@ public sealed class BraillifyTests
 
         // Assert
         Assert.Empty(result);
+    }
+
+    [Fact]
+    public void RegisterPlugin_EncodesItsLanguage()
+    {
+        Braillify.RegisterPlugin("x-dotnet", text => new string('⠿', text.Length));
+
+        Assert.Equal("⠿⠿", Braillify.EncodeLanguageToUnicode("x-dotnet", "ab"));
+        Assert.Equal(new byte[] { 63, 63 }, Braillify.EncodeLanguage("X-DotNet", "ab"));
+        Assert.True(Braillify.UnregisterPlugin("x-dotnet"));
+        Assert.False(Braillify.UnregisterPlugin("x-dotnet"));
+        Assert.Throws<BraillifyException>(() => Braillify.EncodeLanguageToUnicode("x-dotnet", "ab"));
+    }
+
+    [Fact]
+    public void RegisterPlugin_ExceptionBecomesBraillifyException()
+    {
+        Braillify.RegisterPlugin("x-dotnet-throw", _ => throw new InvalidOperationException("no braille today"));
+
+        var exception = Assert.Throws<BraillifyException>(
+            () => Braillify.EncodeLanguageToUnicode("x-dotnet-throw", "a"));
+        Assert.Contains("no braille today", exception.Message);
+        Braillify.UnregisterPlugin("x-dotnet-throw");
+    }
+
+    [Fact]
+    public void EncodeLanguage_KoreanIsBuiltIn()
+    {
+        Assert.Equal(Braillify.EncodeToUnicode("안녕하세요"), Braillify.EncodeLanguageToUnicode("ko", "안녕하세요"));
+        Assert.Throws<BraillifyException>(() => Braillify.RegisterPlugin("ko", text => text));
+        Assert.Throws<ArgumentNullException>(() => Braillify.RegisterPlugin("x-dotnet-null", null!));
     }
 }

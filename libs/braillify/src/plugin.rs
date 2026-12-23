@@ -15,8 +15,8 @@
 //!     fn language(&self) -> &str {
 //!         "x-dots"
 //!     }
-//!     fn encode(&self, request: &Request<'_>) -> Result<Vec<u8>, String> {
-//!         Ok(request.text.chars().map(|_| 0b111111).collect())
+//!     fn encode(&self, request: &Request<'_>) -> Result<String, String> {
+//!         Ok(request.text.chars().map(|_| '⠿').collect())
 //!     }
 //! }
 //!
@@ -45,6 +45,11 @@ pub const BUILT_IN_LANGUAGE: &str = "ko";
 /// [`crate::encode`]); every other cell is a six-dot pattern, `0..=63`.
 const LINE_BREAK: u8 = 255;
 
+/// The Unicode block of braille patterns: six-dot cells first (U+2800–U+283F),
+/// then the cells that also use dot 7 or 8 (up to U+28FF).
+const SIX_DOT: std::ops::RangeInclusive<char> = '\u{2800}'..='\u{283F}';
+const EIGHT_DOT: std::ops::RangeInclusive<char> = '\u{2840}'..='\u{28FF}';
+
 /// What a plugin is asked to encode.
 ///
 /// More fields may be added; a plugin reads the ones it knows.
@@ -61,11 +66,13 @@ pub trait LanguagePlugin: Send + Sync {
     /// `ja`, `vi`, `zh-Hant`. It must not change while the plugin is registered.
     fn language(&self) -> &str;
 
-    /// Writes the text of `request` in braille.
+    /// Writes the text of `request` in braille, as Unicode braille patterns
+    /// (U+2800–U+28FF) with `\n` for a line break.
     ///
-    /// Each cell is a six-dot pattern with dot 1 in the lowest bit (`0..=63`),
-    /// or 255 for a line break — the cells [`crate::encode`] returns.
-    fn encode(&self, request: &Request<'_>) -> Result<Vec<u8>, String>;
+    /// A blank cell is U+2800, not a space. Eight-dot cells (U+2840–U+28FF) are
+    /// allowed, for codes such as Japanese kantenji; a text that uses them can
+    /// be read with [`encode_to_unicode`] but not as six-dot cells ([`encode`]).
+    fn encode(&self, request: &Request<'_>) -> Result<String, String>;
 }
 
 static REGISTRY: RwLock<BTreeMap<String, Arc<dyn LanguagePlugin>>> = RwLock::new(BTreeMap::new());
@@ -142,35 +149,45 @@ pub fn languages() -> Vec<String> {
     tags
 }
 
-/// Writes `text` in the braille of `language`.
+/// Writes `text` in the braille of `language`, as Unicode braille patterns
+/// (U+2800–U+28FF) and line breaks.
 ///
-/// [`BUILT_IN_LANGUAGE`] is [`crate::encode`]; any other language needs a
-/// registered plugin.
-pub fn encode(language: &str, text: &str) -> Result<Vec<u8>, String> {
+/// [`BUILT_IN_LANGUAGE`] is [`crate::encode_to_unicode`]; any other language
+/// needs a registered plugin.
+pub fn encode_to_unicode(language: &str, text: &str) -> Result<String, String> {
     let tag = normalize_tag(language)?;
     if tag == BUILT_IN_LANGUAGE {
-        return crate::encode(text);
+        return crate::encode_to_unicode(text);
     }
     let plugin = read_registry(|plugins| plugins.get(&tag).cloned())
         .ok_or_else(|| format!("no braille plugin is registered for language {tag:?}"))?;
-    let cells = plugin.encode(&Request { text })?;
-    match cells
-        .iter()
-        .find(|cell| **cell > 63 && **cell != LINE_BREAK)
+    let braille = plugin.encode(&Request { text })?;
+    match braille
+        .chars()
+        .find(|c| *c != '\n' && !SIX_DOT.contains(c) && !EIGHT_DOT.contains(c))
     {
-        Some(cell) => Err(format!(
-            "the {tag:?} plugin returned {cell}, which is not a six-dot cell"
+        Some(c) => Err(format!(
+            "the {tag:?} plugin returned {c:?}, which is not a braille pattern"
         )),
-        None => Ok(cells),
+        None => Ok(braille),
     }
 }
 
-/// [`encode`], as Unicode braille patterns (U+2800–U+283F) and line breaks.
-pub fn encode_to_unicode(language: &str, text: &str) -> Result<String, String> {
-    Ok(encode(language, text)?
-        .into_iter()
-        .map(crate::unicode::encode_unicode)
-        .collect())
+/// [`encode_to_unicode`], as six-dot cells: dot 1 in the lowest bit
+/// (`0..=63`), and 255 for a line break — the cells [`crate::encode`] returns.
+///
+/// Fails for a text with an eight-dot cell, which this form cannot hold.
+pub fn encode(language: &str, text: &str) -> Result<Vec<u8>, String> {
+    encode_to_unicode(language, text)?
+        .chars()
+        .map(|c| match c {
+            '\n' => Ok(LINE_BREAK),
+            c if SIX_DOT.contains(&c) => Ok(crate::unicode::decode_unicode(c)),
+            c => Err(format!(
+                "{c:?} is an eight-dot cell; read this text with encode_to_unicode"
+            )),
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -182,7 +199,7 @@ mod tests {
     /// whole test process.
     struct Fixed {
         language: &'static str,
-        cell: u8,
+        cell: char,
     }
 
     impl LanguagePlugin for Fixed {
@@ -190,7 +207,7 @@ mod tests {
             self.language
         }
 
-        fn encode(&self, request: &Request<'_>) -> Result<Vec<u8>, String> {
+        fn encode(&self, request: &Request<'_>) -> Result<String, String> {
             if request.text.is_empty() {
                 return Err("nothing to encode".to_owned());
             }
@@ -198,13 +215,13 @@ mod tests {
         }
     }
 
-    fn fixed(language: &'static str, cell: u8) -> Arc<dyn LanguagePlugin> {
+    fn fixed(language: &'static str, cell: char) -> Arc<dyn LanguagePlugin> {
         Arc::new(Fixed { language, cell })
     }
 
     #[test]
     fn a_registered_plugin_encodes_its_language() {
-        assert!(register(fixed("x-one", 1)).unwrap().is_none());
+        assert!(register(fixed("x-one", '⠁')).unwrap().is_none());
         assert!(supports("x-one"));
         assert!(languages().contains(&"x-one".to_owned()));
         assert_eq!(encode("x-one", "ab").unwrap(), vec![1, 1]);
@@ -222,7 +239,7 @@ mod tests {
 
     #[test]
     fn tags_compare_without_regard_to_case() {
-        register(fixed("X-Case", 2)).unwrap();
+        register(fixed("X-Case", '⠂')).unwrap();
         assert!(supports(" x-case "));
         assert_eq!(encode("X-CASE", "a").unwrap(), vec![2]);
         assert!(unregister("x-CASE").is_some());
@@ -230,9 +247,9 @@ mod tests {
 
     #[test]
     fn registering_a_language_again_replaces_its_plugin() {
-        register(fixed("x-again", 3)).unwrap();
-        let replaced = register(fixed("x-again", 4)).unwrap().unwrap();
-        assert_eq!(replaced.encode(&Request { text: "a" }).unwrap(), vec![3]);
+        register(fixed("x-again", '⠃')).unwrap();
+        let replaced = register(fixed("x-again", '⠄')).unwrap().unwrap();
+        assert_eq!(replaced.encode(&Request { text: "a" }).unwrap(), "⠃");
         assert_eq!(encode("x-again", "a").unwrap(), vec![4]);
         unregister("x-again");
     }
@@ -242,7 +259,7 @@ mod tests {
         assert!(supports("ko"));
         assert!(languages().contains(&"ko".to_owned()));
         assert_eq!(encode("KO", "가").unwrap(), crate::encode("가").unwrap());
-        assert!(register(fixed("ko", 5)).is_err_and(|error| error.contains("built in")));
+        assert!(register(fixed("ko", '⠅')).is_err_and(|error| error.contains("built in")));
     }
 
     #[rstest::rstest]
@@ -254,7 +271,7 @@ mod tests {
     #[case::underscore("zh_Hant")]
     #[case::non_ascii("日本語")]
     fn a_malformed_tag_is_refused(#[case] tag: &'static str) {
-        assert!(register(fixed(tag, 1)).is_err());
+        assert!(register(fixed(tag, '⠁')).is_err());
         assert!(encode(tag, "a").is_err());
         assert!(!supports(tag));
         assert!(unregister(tag).is_none());
@@ -262,25 +279,44 @@ mod tests {
 
     #[test]
     fn a_plugin_error_reaches_the_caller() {
-        register(fixed("x-error", 1)).unwrap();
+        register(fixed("x-error", '⠁')).unwrap();
         assert_eq!(encode("x-error", "").unwrap_err(), "nothing to encode");
         assert!(encode_to_unicode("x-error", "").is_err());
         unregister("x-error");
     }
 
     #[test]
-    fn a_line_break_is_a_cell_but_other_large_values_are_not() {
-        register(fixed("x-break", LINE_BREAK)).unwrap();
+    fn a_line_break_is_a_cell() {
+        register(fixed("x-break", '\n')).unwrap();
         assert_eq!(encode_to_unicode("x-break", "a").unwrap(), "\n");
+        assert_eq!(encode("x-break", "a").unwrap(), vec![LINE_BREAK]);
         unregister("x-break");
+    }
 
-        register(fixed("x-eight", 64)).unwrap();
-        assert!(
-            encode("x-eight", "a")
-                .unwrap_err()
-                .contains("not a six-dot cell")
-        );
+    #[test]
+    fn an_eight_dot_cell_is_unicode_only() {
+        register(fixed("x-eight", '⣿')).unwrap();
+        assert_eq!(encode_to_unicode("x-eight", "ab").unwrap(), "⣿⣿");
+        assert!(encode("x-eight", "a").is_err_and(|error| error.contains("eight-dot")));
         unregister("x-eight");
+    }
+
+    #[rstest::rstest]
+    #[case::print_letter("x-print", 'a')]
+    #[case::ascii_space("x-space", ' ')]
+    #[case::before_the_block("x-before", '\u{27FF}')]
+    #[case::after_the_block("x-after", '\u{2900}')]
+    fn output_outside_the_braille_block_is_refused(
+        #[case] language: &'static str,
+        #[case] cell: char,
+    ) {
+        register(fixed(language, cell)).unwrap();
+        assert!(
+            encode_to_unicode(language, "a")
+                .is_err_and(|error| error.contains("not a braille pattern"))
+        );
+        assert!(encode(language, "a").is_err());
+        unregister(language);
     }
 
     #[test]
@@ -292,9 +328,9 @@ mod tests {
                 "x-relay"
             }
 
-            fn encode(&self, request: &Request<'_>) -> Result<Vec<u8>, String> {
-                register(fixed("x-relay-target", 6))?;
-                let cells = encode("x-relay-target", request.text);
+            fn encode(&self, request: &Request<'_>) -> Result<String, String> {
+                register(fixed("x-relay-target", '⠆'))?;
+                let cells = encode_to_unicode("x-relay-target", request.text);
                 unregister("x-relay-target");
                 cells
             }
@@ -314,7 +350,7 @@ mod tests {
                 "x-panic"
             }
 
-            fn encode(&self, _: &Request<'_>) -> Result<Vec<u8>, String> {
+            fn encode(&self, _: &Request<'_>) -> Result<String, String> {
                 panic!("plugin bug")
             }
         }

@@ -66,6 +66,7 @@ mod markup;
 mod math_symbol_shortcut;
 mod moeum;
 pub(crate) mod number;
+pub mod plugin;
 mod rule;
 pub(crate) mod rules;
 mod split;

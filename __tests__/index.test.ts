@@ -1,12 +1,17 @@
 import {
+  encodeLanguage,
+  encodeLanguageToUnicode,
   encodeToBrailleFont,
   encodeToUnicode,
   encodeToUnicodeWithTrace,
   encodeToUnicodeWithWordSpans,
+  languages,
+  registerPlugin,
   translateToBrailleFont,
   translateToUnicode,
   translateToUnicodeWithTrace,
   translateToUnicodeWithWordSpans,
+  unregisterPlugin,
 } from 'braillify'
 
 describe('index', () => {
@@ -48,5 +53,39 @@ describe('index', () => {
     expect(encodeToUnicodeWithWordSpans('안녕 하세요').braille).toBe(
       translateToUnicodeWithWordSpans('안녕 하세요').braille,
     )
+  })
+
+  // A language the package does not implement is written by a registered plugin.
+  it('should encode a language through a registered plugin', () => {
+    registerPlugin('x-test', (text: string) => '⠿'.repeat(text.length))
+    expect(languages()).toContain('x-test')
+    expect(encodeLanguageToUnicode('x-test', 'ab')).toBe('⠿⠿')
+    expect([...encodeLanguage('X-Test', 'ab')]).toEqual([63, 63])
+    expect(unregisterPlugin('x-test')).toBe(true)
+    expect(unregisterPlugin('x-test')).toBe(false)
+    expect(() => encodeLanguageToUnicode('x-test', 'ab')).toThrow()
+  })
+
+  it('should report a plugin that throws or returns no string', () => {
+    registerPlugin('x-throw', () => {
+      throw new Error('no braille today')
+    })
+    expect(() => encodeLanguageToUnicode('x-throw', 'a')).toThrow(
+      'no braille today',
+    )
+    unregisterPlugin('x-throw')
+
+    registerPlugin('x-number', () => 1 as unknown as string)
+    expect(() => encodeLanguageToUnicode('x-number', 'a')).toThrow(
+      'must return a string',
+    )
+    unregisterPlugin('x-number')
+  })
+
+  it('should keep Korean built in', () => {
+    expect(encodeLanguageToUnicode('ko', '안녕하세요.')).toBe(
+      encodeToUnicode('안녕하세요.'),
+    )
+    expect(() => registerPlugin('ko', (text: string) => text)).toThrow()
   })
 })

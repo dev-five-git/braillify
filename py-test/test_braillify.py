@@ -134,3 +134,30 @@ def test_encode_to_names_are_the_former_translate_functions():
     assert braillify.encode_to_unicode("안녕하세요") == "⠣⠒⠉⠻⠚⠠⠝⠬"
     assert braillify.encode_to_unicode("pOH", context="science") == "⠴⠏⠠⠕⠠⠓"
     assert braillify.encode_to_braille_font("hello") == braillify.translate_to_braille_font("hello")
+
+
+def test_a_callable_is_a_language_plugin():
+    braillify.register_plugin("x-test", lambda text: "⠿" * len(text))
+    assert "x-test" in braillify.languages()
+    assert braillify.encode_language_to_unicode("x-test", "ab") == "⠿⠿"
+    assert list(braillify.encode_language("X-Test", "ab")) == [63, 63]
+    assert braillify.unregister_plugin("x-test") is True
+    assert braillify.unregister_plugin("x-test") is False
+    with pytest.raises(ValueError):
+        braillify.encode_language_to_unicode("x-test", "ab")
+
+
+def test_a_plugin_error_reaches_the_caller():
+    def refuse(text):
+        raise RuntimeError("no braille today")
+
+    braillify.register_plugin("x-refuse", refuse)
+    with pytest.raises(ValueError, match="no braille today"):
+        braillify.encode_language_to_unicode("x-refuse", "a")
+    braillify.unregister_plugin("x-refuse")
+
+
+def test_korean_is_built_in():
+    assert braillify.encode_language_to_unicode("ko", "안녕하세요") == "⠣⠒⠉⠻⠚⠠⠝⠬"
+    with pytest.raises(ValueError):
+        braillify.register_plugin("ko", lambda text: text)

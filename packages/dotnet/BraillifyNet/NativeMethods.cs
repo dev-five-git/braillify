@@ -36,6 +36,24 @@ internal static partial class NativeMethods
 
     [LibraryImport(LibraryName)]
     internal static partial void braillify_free_bytes(nint ptr, nuint len);
+    [LibraryImport(LibraryName)]
+    internal static partial int braillify_plugin_output_set(IntPtr output, IntPtr braille);
+
+    [LibraryImport(LibraryName)]
+    internal static partial int braillify_plugin_output_fail(IntPtr output, IntPtr message);
+
+    [LibraryImport(LibraryName)]
+    internal static partial int braillify_plugin_register(IntPtr language, IntPtr encode, IntPtr userData);
+
+    [LibraryImport(LibraryName)]
+    internal static partial int braillify_plugin_unregister(IntPtr language);
+
+    [LibraryImport(LibraryName)]
+    internal static partial IntPtr braillify_encode_language(IntPtr language, IntPtr text, out UIntPtr outLen);
+
+    [LibraryImport(LibraryName)]
+    internal static partial IntPtr braillify_encode_language_to_unicode(IntPtr language, IntPtr text);
+
 }
 
 #elif NET5_0_OR_GREATER
@@ -80,6 +98,24 @@ internal static class NativeMethods
 
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern void braillify_free_bytes(nint ptr, nuint len);
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_output_set(IntPtr output, IntPtr braille);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_output_fail(IntPtr output, IntPtr message);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_register(IntPtr language, IntPtr encode, IntPtr userData);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_unregister(IntPtr language);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr braillify_encode_language(IntPtr language, IntPtr text, out UIntPtr outLen);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr braillify_encode_language_to_unicode(IntPtr language, IntPtr text);
+
 }
 
 #elif NETCOREAPP3_0_OR_GREATER
@@ -124,6 +160,24 @@ internal static class NativeMethods
 
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern void braillify_free_bytes(IntPtr ptr, UIntPtr len);
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_output_set(IntPtr output, IntPtr braille);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_output_fail(IntPtr output, IntPtr message);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_register(IntPtr language, IntPtr encode, IntPtr userData);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_unregister(IntPtr language);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr braillify_encode_language(IntPtr language, IntPtr text, out UIntPtr outLen);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr braillify_encode_language_to_unicode(IntPtr language, IntPtr text);
+
 }
 
 #else
@@ -167,6 +221,24 @@ internal static class NativeMethods
 
     [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern void braillify_free_bytes(IntPtr ptr, UIntPtr len);
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_output_set(IntPtr output, IntPtr braille);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_output_fail(IntPtr output, IntPtr message);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_register(IntPtr language, IntPtr encode, IntPtr userData);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int braillify_plugin_unregister(IntPtr language);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr braillify_encode_language(IntPtr language, IntPtr text, out UIntPtr outLen);
+
+    [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr braillify_encode_language_to_unicode(IntPtr language, IntPtr text);
+
 }
 
 #endif

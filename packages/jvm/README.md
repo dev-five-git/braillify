@@ -49,6 +49,21 @@ val font: String = Braillify.encodeToBrailleFont("안녕하세요")
 
 `null`은 `NullPointerException`으로 거부합니다. 규정상 변환할 수 없는 문자, NUL 문자, 올바르지 않은 UTF-16 surrogate는 `BraillifyException`을 발생시킵니다. Rust panic이나 JNI/네이티브 로딩 실패는 `BraillifyInternalException`으로 구분합니다.
 
+### 다른 언어 플러그인
+
+한국어(`"ko"`)는 내장이고, 다른 언어는 글을 받아 유니코드 점자(U+2800–U+28FF, 줄바꿈은 `\n`)를 돌려주는 함수를 등록해 붙입니다.
+
+```java
+Braillify.registerPlugin("ja", text -> japaneseBraille(text));
+
+String unicode = Braillify.encodeLanguageToUnicode("ja", "かな"); // 8점 점자도 그대로
+byte[] cells = Braillify.encodeLanguage("ja", "かな");           // 6점 칸, 줄바꿈은 255
+
+Braillify.unregisterPlugin("ja");
+```
+
+플러그인은 변환을 요청한 스레드에서 불립니다. 플러그인이 던진 예외, `null` 반환, 점자가 아닌 글자는 `BraillifyException`으로 돌아옵니다.
+
 ## 지원 환경
 
 - Java 8 이상 (빌드 실행에는 JDK 17 이상 필요)

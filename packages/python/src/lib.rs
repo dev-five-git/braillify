@@ -64,6 +64,51 @@ fn translate_to_braille_font(
         .map_err(PyErr::new::<PyValueError, _>)
 }
 
+/// Registers `encode`, a callable from text to Unicode braille, as the
+/// braille of `language` (a BCP 47 tag such as `"ja"`). It replaces a plugin
+/// already registered for that language; `"ko"` is built in and is refused.
+#[pyfunction]
+fn register_plugin(py: Python<'_>, language: &str, encode: Py<PyAny>) -> PyResult<()> {
+    if !encode.bind(py).is_callable() {
+        return Err(PyValueError::new_err("encode must be callable"));
+    }
+    braillify_core::plugin::register_fn(language, move |text| {
+        Python::attach(|py| {
+            encode
+                .call1(py, (text,))
+                .and_then(|braille| braille.extract::<String>(py))
+                .map_err(|error| error.to_string())
+        })
+    })
+    .map(|_| ())
+    .map_err(PyErr::new::<PyValueError, _>)
+}
+
+/// Removes the plugin of `language`; whether there was one.
+#[pyfunction]
+fn unregister_plugin(language: &str) -> bool {
+    braillify_core::plugin::unregister(language).is_some()
+}
+
+/// The languages `encode_language` accepts: `"ko"` and every plugin's.
+#[pyfunction]
+fn languages() -> Vec<String> {
+    braillify_core::plugin::languages()
+}
+
+/// `encode` for the braille of `language`. Fails for a text with an
+/// eight-dot cell; read that with `encode_language_to_unicode`.
+#[pyfunction]
+fn encode_language(language: &str, text: &str) -> PyResult<Vec<u8>> {
+    braillify_core::plugin::encode(language, text).map_err(PyErr::new::<PyValueError, _>)
+}
+
+/// `encode_to_unicode` for the braille of `language`.
+#[pyfunction]
+fn encode_language_to_unicode(language: &str, text: &str) -> PyResult<String> {
+    braillify_core::plugin::encode_to_unicode(language, text).map_err(PyErr::new::<PyValueError, _>)
+}
+
 #[pyfunction]
 fn cli(py: Python) -> PyResult<()> {
     run_cli(
@@ -87,6 +132,11 @@ fn lib_braillify(m: &Bound<'_, PyModule>) -> PyResult<()> {
         "encode_to_braille_font",
         m.getattr("translate_to_braille_font")?,
     )?;
+    m.add_function(wrap_pyfunction!(register_plugin, m)?)?;
+    m.add_function(wrap_pyfunction!(unregister_plugin, m)?)?;
+    m.add_function(wrap_pyfunction!(languages, m)?)?;
+    m.add_function(wrap_pyfunction!(encode_language, m)?)?;
+    m.add_function(wrap_pyfunction!(encode_language_to_unicode, m)?)?;
     m.add_function(wrap_pyfunction!(cli, m)?)?;
     Ok(())
 }
@@ -99,6 +149,50 @@ mod tests {
     //! Python interpreter before each test, so `Python::with_gil` is usable
     //! without an external Python process.
     use super::*;
+
+    #[test]
+    fn a_python_callable_is_a_language_plugin() {
+        Python::attach(|py| {
+            let upper = py
+                .eval(c"lambda text: '⠿' * len(text)", None, None)
+                .unwrap();
+            register_plugin(py, "x-py", upper.unbind()).unwrap();
+            assert!(languages().contains(&"x-py".to_owned()));
+            assert_eq!(encode_language_to_unicode("x-py", "ab").unwrap(), "⠿⠿");
+            assert_eq!(encode_language("x-py", "ab").unwrap(), vec![63, 63]);
+            assert!(unregister_plugin("x-py"));
+            assert!(!unregister_plugin("x-py"));
+            assert!(encode_language("x-py", "ab").is_err());
+            assert!(encode_language_to_unicode("x-py", "ab").is_err());
+        });
+    }
+
+    #[test]
+    fn a_plugin_that_raises_or_returns_no_string_is_an_error() {
+        Python::attach(|py| {
+            let raises = py.eval(c"lambda text: 1 / 0", None, None).unwrap();
+            register_plugin(py, "x-py-raise", raises.unbind()).unwrap();
+            let error = encode_language_to_unicode("x-py-raise", "a").unwrap_err();
+            assert!(error.to_string().contains("ZeroDivisionError"));
+            unregister_plugin("x-py-raise");
+
+            let number = py.eval(c"lambda text: 1", None, None).unwrap();
+            register_plugin(py, "x-py-int", number.unbind()).unwrap();
+            assert!(encode_language_to_unicode("x-py-int", "a").is_err());
+            unregister_plugin("x-py-int");
+        });
+    }
+
+    #[test]
+    fn registration_refuses_what_is_not_a_plugin() {
+        Python::attach(|py| {
+            let callable = py.eval(c"str", None, None).unwrap();
+            let number = py.eval(c"1", None, None).unwrap();
+            assert!(register_plugin(py, "x-py-no", number.unbind()).is_err());
+            assert!(register_plugin(py, "ko", callable.clone().unbind()).is_err());
+            assert!(register_plugin(py, "", callable.unbind()).is_err());
+        });
+    }
 
     #[test]
     fn encode_happy_path_returns_bytes() {

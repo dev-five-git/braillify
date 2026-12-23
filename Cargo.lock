@@ -246,6 +246,7 @@ name = "braillify-c"
 version = "0.3.1"
 dependencies = [
  "braillify",
+ "rstest",
 ]
 
 [[package]]
@@ -1007,6 +1008,7 @@ version = "0.1.0"
 dependencies = [
  "braillify",
  "console_error_panic_hook",
+ "js-sys",
  "rstest",
  "serde",
  "serde_json",

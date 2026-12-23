@@ -127,6 +127,37 @@ pub fn register(
     Ok(write_registry(|plugins| plugins.insert(tag, plugin)))
 }
 
+/// A plugin made of a language tag and a function.
+struct FnPlugin<F> {
+    language: String,
+    encode: F,
+}
+
+impl<F> LanguagePlugin for FnPlugin<F>
+where
+    F: Fn(&str) -> Result<String, String> + Send + Sync,
+{
+    fn language(&self) -> &str {
+        &self.language
+    }
+
+    fn encode(&self, request: &Request<'_>) -> Result<String, String> {
+        (self.encode)(request.text)
+    }
+}
+
+/// [`register`] for a plugin that is one function from text to Unicode
+/// braille — a closure, or a callback a language binding was handed.
+pub fn register_fn<F>(language: &str, encode: F) -> Result<Option<Arc<dyn LanguagePlugin>>, String>
+where
+    F: Fn(&str) -> Result<String, String> + Send + Sync + 'static,
+{
+    register(Arc::new(FnPlugin {
+        language: language.to_owned(),
+        encode,
+    }))
+}
+
 /// Removes the plugin for `language` and returns it; `None` when there is none.
 pub fn unregister(language: &str) -> Option<Arc<dyn LanguagePlugin>> {
     let tag = normalize_tag(language).ok()?;
@@ -235,6 +266,14 @@ mod tests {
                 .unwrap_err()
                 .contains("no braille plugin is registered")
         );
+    }
+
+    #[test]
+    fn a_function_is_a_plugin() {
+        register_fn("x-fn", |text| Ok(text.chars().map(|_| '⠿').collect())).unwrap();
+        assert_eq!(encode_to_unicode("x-fn", "ab").unwrap(), "⠿⠿");
+        assert_eq!(unregister("x-fn").unwrap().language(), "x-fn");
+        assert!(register_fn("", |_| Ok(String::new())).is_err());
     }
 
     #[test]

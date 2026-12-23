@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::ffi::{CStr, CString};
-use std::os::raw::c_char;
+use std::os::raw::{c_char, c_int, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 
@@ -220,6 +220,228 @@ pub unsafe extern "C" fn braillify_encode_braille_font_in_context(
     }
 }
 
+/// Where a plugin callback leaves its result: the braille, or an error.
+///
+/// Opaque to C. It lives only for the duration of one callback call.
+pub struct BraillifyPluginOutput {
+    result: Option<Result<String, String>>,
+}
+
+/// A language plugin: writes `text` (NUL-terminated UTF-8) in braille.
+///
+/// On success it calls [`braillify_plugin_output_set`] and returns 0. On
+/// failure it returns a nonzero value, after an optional
+/// [`braillify_plugin_output_fail`] that says why. `text` and `output` are
+/// valid only until it returns.
+pub type BraillifyPluginEncode = unsafe extern "C" fn(
+    text: *const c_char,
+    user_data: *mut c_void,
+    output: *mut BraillifyPluginOutput,
+) -> c_int;
+
+/// The callback of a registered plugin with the pointer it is called with.
+struct Callback {
+    encode: BraillifyPluginEncode,
+    user_data: *mut c_void,
+}
+
+// SAFETY: [`braillify_plugin_register`] requires the callback and its
+// `user_data` to be usable from any thread.
+unsafe impl Send for Callback {}
+// SAFETY: as above.
+unsafe impl Sync for Callback {}
+
+impl Callback {
+    fn call(&self, text: &str) -> Result<String, String> {
+        let text = CString::new(text)
+            .map_err(|_| "text for a plugin must not contain a NUL character".to_owned())?;
+        let mut output = BraillifyPluginOutput { result: None };
+        // SAFETY: `text` and `output` are valid for the call, and the
+        // registrant vouched for the callback and `user_data`.
+        let status = unsafe { (self.encode)(text.as_ptr(), self.user_data, &mut output) };
+        match (status, output.result) {
+            (0, Some(Ok(braille))) => Ok(braille),
+            (0, _) => Err("the plugin reported success without writing its output".to_owned()),
+            (_, Some(Err(error))) => Err(error),
+            (status, _) => Err(format!("the plugin failed with status {status}")),
+        }
+    }
+}
+
+/// Stores `value` as the result of the callback that owns `output`.
+///
+/// # Safety
+///
+/// `output` must be `NULL` or the pointer the running callback was given.
+unsafe fn plugin_output(
+    output: *mut BraillifyPluginOutput,
+    value: *const c_char,
+    wrap: fn(String) -> Result<String, String>,
+) -> c_int {
+    // SAFETY: guaranteed by the caller.
+    let Some(output) = (unsafe { output.as_mut() }) else {
+        return -1;
+    };
+    // SAFETY: the exported callers require `value` to be a readable string.
+    match unsafe { input_from_ptr(value, "value") } {
+        Ok(value) => {
+            output.result = Some(wrap(value.to_owned()));
+            0
+        }
+        Err(error) => {
+            output.result = Some(Err(error));
+            -1
+        }
+    }
+}
+
+/// Called by a plugin callback: its braille, as Unicode braille patterns
+/// (U+2800–U+28FF) with `\n` for a line break. The string is copied.
+/// Returns 0, or -1 when a pointer is `NULL` or the string is not UTF-8.
+///
+/// # Safety
+///
+/// `output` must be the pointer the running callback was given, and `braille`
+/// a readable NUL-terminated byte string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn braillify_plugin_output_set(
+    output: *mut BraillifyPluginOutput,
+    braille: *const c_char,
+) -> c_int {
+    // SAFETY: both pointers satisfy this function's caller contract.
+    unsafe { plugin_output(output, braille, Ok) }
+}
+
+/// Called by a plugin callback that fails: why. The string is copied.
+/// Returns 0, or -1 when a pointer is `NULL` or the string is not UTF-8.
+///
+/// # Safety
+///
+/// `output` must be the pointer the running callback was given, and `message`
+/// a readable NUL-terminated byte string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn braillify_plugin_output_fail(
+    output: *mut BraillifyPluginOutput,
+    message: *const c_char,
+) -> c_int {
+    // SAFETY: both pointers satisfy this function's caller contract.
+    unsafe { plugin_output(output, message, Err) }
+}
+
+/// Runs `body` at the ABI boundary: 0 or 1 as it says, -1 with the thread's
+/// last error set when it fails or panics.
+fn status(body: impl FnOnce() -> Result<bool, String>) -> c_int {
+    clear_last_error();
+    match catch_unwind(AssertUnwindSafe(body)) {
+        Ok(Ok(flag)) => c_int::from(flag),
+        Ok(Err(error)) => {
+            set_last_error(error);
+            -1
+        }
+        Err(_) => {
+            set_last_error(PANIC_ERROR);
+            -1
+        }
+    }
+}
+
+/// Registers `encode` as the braille of `language` (a BCP 47 tag such as
+/// `"ja"`), replacing a plugin already registered for it. `user_data` is
+/// passed back on every call. Returns 0, or -1 with an error recorded — for a
+/// tag that is not one, or `"ko"`, which is built in.
+///
+/// # Safety
+///
+/// `language` must be a readable NUL-terminated byte string. `encode` and
+/// `user_data` must stay valid until the language is unregistered, and be
+/// usable from any thread that encodes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn braillify_plugin_register(
+    language: *const c_char,
+    encode: Option<BraillifyPluginEncode>,
+    user_data: *mut c_void,
+) -> c_int {
+    status(|| {
+        // SAFETY: `language` satisfies this function's caller contract.
+        let language = unsafe { input_from_ptr(language, "language") }?;
+        let encode = encode.ok_or("encode must not be NULL")?;
+        let callback = Callback { encode, user_data };
+        braillify::plugin::register_fn(language, move |text| callback.call(text))?;
+        Ok(false)
+    })
+}
+
+/// Removes the plugin of `language`. Returns 1 when there was one, 0 when
+/// there was none, and -1 with an error recorded for an unreadable argument.
+///
+/// # Safety
+///
+/// `language` must be a readable NUL-terminated byte string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn braillify_plugin_unregister(language: *const c_char) -> c_int {
+    status(|| {
+        // SAFETY: `language` satisfies this function's caller contract.
+        let language = unsafe { input_from_ptr(language, "language") }?;
+        Ok(braillify::plugin::unregister(language).is_some())
+    })
+}
+
+/// Whether `language` can be encoded: 1 for `"ko"` and every language with a
+/// plugin, 0 otherwise, -1 with an error recorded for an unreadable argument.
+///
+/// # Safety
+///
+/// `language` must be a readable NUL-terminated byte string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn braillify_language_supported(language: *const c_char) -> c_int {
+    status(|| {
+        // SAFETY: `language` satisfies this function's caller contract.
+        let language = unsafe { input_from_ptr(language, "language") }?;
+        Ok(braillify::plugin::supports(language))
+    })
+}
+
+/// [`braillify_encode`] for the braille of `language`: `"ko"`, or a language
+/// with a registered plugin. Fails for a text with an eight-dot cell; read
+/// that with [`braillify_encode_language_unicode`].
+///
+/// # Safety
+///
+/// `language` and `text` must point to readable NUL-terminated byte strings
+/// for the duration of the call. `out_len` must point to writable memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn braillify_encode_language(
+    language: *const c_char,
+    text: *const c_char,
+    out_len: *mut usize,
+) -> *mut u8 {
+    // SAFETY: All pointers satisfy this exported function's caller contract.
+    unsafe {
+        encode_bytes(text, out_len, |text| {
+            braillify::plugin::encode(input_from_ptr(language, "language")?, text)
+        })
+    }
+}
+
+/// [`braillify_encode_unicode`] for the braille of `language`.
+///
+/// # Safety
+///
+/// `language` and `text` must point to readable NUL-terminated byte strings
+/// for the duration of the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn braillify_encode_language_unicode(
+    language: *const c_char,
+    text: *const c_char,
+) -> *mut c_char {
+    // SAFETY: Both pointers satisfy this exported function's caller contract.
+    unsafe {
+        encode_string(text, |text| {
+            braillify::plugin::encode_to_unicode(input_from_ptr(language, "language")?, text)
+        })
+    }
+}
+
 /// Releases a string returned by this library. Passing `NULL` is allowed.
 ///
 /// # Safety
@@ -411,6 +633,170 @@ mod tests {
         let encoded = unsafe { braillify_encode_unicode_in_context(text.as_ptr(), ptr::null()) };
         assert!(encoded.is_null());
         assert_eq!(take_error().as_deref(), Some("context must not be NULL"));
+    }
+
+    /// What a test plugin does with its text, chosen through `user_data`.
+    #[repr(C)]
+    enum Behaviour {
+        Dots,
+        Refuse,
+        RefuseSilently,
+        Forget,
+        NullOutput,
+        InvalidUtf8,
+    }
+
+    unsafe extern "C" fn test_plugin(
+        text: *const c_char,
+        user_data: *mut c_void,
+        output: *mut BraillifyPluginOutput,
+    ) -> c_int {
+        // SAFETY: every test passes a pointer to a live `Behaviour`.
+        match unsafe { &*user_data.cast::<Behaviour>() } {
+            Behaviour::Dots => {
+                // SAFETY: `text` is the NUL-terminated string of this call.
+                let cells = unsafe { CStr::from_ptr(text) }
+                    .to_str()
+                    .unwrap()
+                    .chars()
+                    .count();
+                let braille = input(&"⠿".repeat(cells));
+                // SAFETY: `output` is the pointer of this call.
+                unsafe { braillify_plugin_output_set(output, braille.as_ptr()) }
+            }
+            Behaviour::Refuse => {
+                let message = input("no braille today");
+                // SAFETY: `output` is the pointer of this call.
+                unsafe { braillify_plugin_output_fail(output, message.as_ptr()) };
+                7
+            }
+            Behaviour::RefuseSilently => 7,
+            Behaviour::Forget => 0,
+            // SAFETY: a NULL output is the case under test.
+            Behaviour::NullOutput => unsafe { braillify_plugin_output_set(ptr::null_mut(), text) },
+            Behaviour::InvalidUtf8 => {
+                let invalid = [0xff_u8, 0];
+                // SAFETY: `invalid` is NUL-terminated.
+                unsafe { braillify_plugin_output_set(output, invalid.as_ptr().cast()) }
+            }
+        }
+    }
+
+    /// Registers `test_plugin` under `language`, encodes "ab" and unregisters.
+    fn encode_with(language: &str, behaviour: &Behaviour) -> Result<String, String> {
+        let language = input(language);
+        let text = input("ab");
+        let user_data = ptr::from_ref(behaviour).cast_mut().cast::<c_void>();
+        // SAFETY: all pointers are valid, and `behaviour` outlives the plugin.
+        unsafe {
+            assert_eq!(
+                braillify_plugin_register(language.as_ptr(), Some(test_plugin), user_data),
+                0
+            );
+            assert_eq!(braillify_language_supported(language.as_ptr()), 1);
+            let encoded = braillify_encode_language_unicode(language.as_ptr(), text.as_ptr());
+            let result = if encoded.is_null() {
+                Err(take_error().expect("a failure records an error"))
+            } else {
+                let braille = CStr::from_ptr(encoded).to_str().unwrap().to_owned();
+                braillify_string_free(encoded);
+                Ok(braille)
+            };
+            assert_eq!(braillify_plugin_unregister(language.as_ptr()), 1);
+            assert_eq!(braillify_plugin_unregister(language.as_ptr()), 0);
+            assert_eq!(braillify_language_supported(language.as_ptr()), 0);
+            result
+        }
+    }
+
+    #[test]
+    fn a_registered_callback_encodes_its_language() {
+        assert_eq!(encode_with("x-c-dots", &Behaviour::Dots).unwrap(), "⠿⠿");
+    }
+
+    #[rstest::rstest]
+    #[case::with_a_message("x-c-refuse", Behaviour::Refuse, "no braille today")]
+    #[case::without_a_message("x-c-silent", Behaviour::RefuseSilently, "status 7")]
+    #[case::success_without_output("x-c-forget", Behaviour::Forget, "without writing")]
+    #[case::null_output("x-c-null", Behaviour::NullOutput, "status -1")]
+    #[case::invalid_utf8("x-c-utf8", Behaviour::InvalidUtf8, "valid UTF-8")]
+    fn a_failing_callback_is_an_error(
+        #[case] language: &str,
+        #[case] behaviour: Behaviour,
+        #[case] reason: &str,
+    ) {
+        let error = encode_with(language, &behaviour).unwrap_err();
+        assert!(error.contains(reason), "{error}");
+    }
+
+    #[test]
+    fn language_cells_come_from_the_plugin_or_the_core() {
+        let language = input("x-c-cells");
+        let korean = input("ko");
+        let text = input("ab");
+        let behaviour = Behaviour::Dots;
+        let user_data = ptr::from_ref(&behaviour).cast_mut().cast::<c_void>();
+        let mut len = 0;
+        // SAFETY: all pointers are valid for these calls.
+        unsafe {
+            braillify_plugin_register(language.as_ptr(), Some(test_plugin), user_data);
+            let cells = braillify_encode_language(language.as_ptr(), text.as_ptr(), &mut len);
+            assert_eq!(std::slice::from_raw_parts(cells, len), [63, 63]);
+            braillify_bytes_free(cells, len);
+            braillify_plugin_unregister(language.as_ptr());
+
+            let cells = braillify_encode_language(korean.as_ptr(), text.as_ptr(), &mut len);
+            assert!(!cells.is_null());
+            braillify_bytes_free(cells, len);
+            assert_eq!(braillify_language_supported(korean.as_ptr()), 1);
+        }
+    }
+
+    #[test]
+    fn registration_refuses_what_it_cannot_take() {
+        let korean = input("ko");
+        let language = input("x-c-none");
+        let behaviour = Behaviour::Dots;
+        let user_data = ptr::from_ref(&behaviour).cast_mut().cast::<c_void>();
+        // SAFETY: every pointer is valid or the NULL under test.
+        unsafe {
+            assert_eq!(
+                braillify_plugin_register(korean.as_ptr(), Some(test_plugin), user_data),
+                -1
+            );
+            assert!(take_error().unwrap().contains("built in"));
+            assert_eq!(
+                braillify_plugin_register(language.as_ptr(), None, user_data),
+                -1
+            );
+            assert!(take_error().unwrap().contains("encode must not be NULL"));
+            assert_eq!(
+                braillify_plugin_register(ptr::null(), Some(test_plugin), user_data),
+                -1
+            );
+            assert_eq!(braillify_plugin_unregister(ptr::null()), -1);
+            assert_eq!(braillify_language_supported(ptr::null()), -1);
+            assert!(take_error().unwrap().contains("language must not be NULL"));
+            assert!(
+                braillify_encode_language_unicode(language.as_ptr(), language.as_ptr()).is_null()
+            );
+            assert!(take_error().unwrap().contains("no braille plugin"));
+        }
+    }
+
+    #[test]
+    fn a_panic_at_the_boundary_is_an_error() {
+        assert_eq!(status(|| panic!("test panic")), -1);
+        assert_eq!(take_error().as_deref(), Some(PANIC_ERROR));
+    }
+
+    #[test]
+    fn a_nul_in_the_text_cannot_reach_a_callback() {
+        let callback = Callback {
+            encode: test_plugin,
+            user_data: ptr::null_mut(),
+        };
+        assert!(callback.call("a\0b").unwrap_err().contains("NUL"));
     }
 
     #[test]

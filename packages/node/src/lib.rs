@@ -269,12 +269,91 @@ pub fn encode_to_unicode_with_word_spans(text: &str) -> Result<WordSpans, String
     Ok(WordSpans { braille, spans })
 }
 
+/// A plugin callback kept in the process-wide registry.
+///
+/// The registry asks for `Send + Sync`, which a JavaScript function is not.
+#[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
+struct OneThread<F>(F);
+
+// SAFETY: this crate runs as a wasm module on the one thread that owns its
+// JavaScript values, so the callback is never reached from another thread.
+unsafe impl<F> Send for OneThread<F> {}
+// SAFETY: as above.
+unsafe impl<F> Sync for OneThread<F> {}
+
+#[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
+fn register_callback(
+    language: &str,
+    encode: impl Fn(&str) -> Result<String, String> + 'static,
+) -> Result<(), String> {
+    let encode = OneThread(encode);
+    braillify::plugin::register_fn(language, move |text| {
+        let OneThread(encode) = &encode;
+        encode(text)
+    })
+    .map(|_| ())
+}
+
+/// Registers `encode`, a function from text to Unicode braille, as the
+/// braille of `language` (a BCP 47 tag such as `"ja"`). It replaces a plugin
+/// already registered for that language; `"ko"` is built in and is refused.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(js_name = "registerPlugin")]
+pub fn register_plugin(language: &str, encode: js_sys::Function) -> Result<(), String> {
+    register_callback(language, move |text| {
+        let braille = encode
+            .call1(&JsValue::NULL, &JsValue::from_str(text))
+            // What was thrown, as JavaScript prints it: `Error: …`.
+            .map_err(|error| String::from(js_sys::Object::from(error).to_string()))?;
+        braille
+            .as_string()
+            .ok_or_else(|| "the plugin must return a string".to_owned())
+    })
+}
+
+/// Removes the plugin of `language`; whether there was one.
+#[wasm_bindgen(js_name = "unregisterPlugin")]
+pub fn unregister_plugin(language: &str) -> bool {
+    braillify::plugin::unregister(language).is_some()
+}
+
+/// The languages `encodeLanguage` accepts: `"ko"` and every plugin's.
+#[wasm_bindgen(js_name = "languages")]
+pub fn languages() -> Vec<String> {
+    braillify::plugin::languages()
+}
+
+/// `encode` for the braille of `language`. Fails for a text with an
+/// eight-dot cell; read that with `encodeLanguageToUnicode`.
+#[wasm_bindgen(js_name = "encodeLanguage")]
+pub fn encode_language(language: &str, text: &str) -> Result<Vec<u8>, String> {
+    braillify::plugin::encode(language, text)
+}
+
+/// `encodeToUnicode` for the braille of `language`.
+#[wasm_bindgen(js_name = "encodeLanguageToUnicode")]
+pub fn encode_language_to_unicode(language: &str, text: &str) -> Result<String, String> {
+    braillify::plugin::encode_to_unicode(language, text)
+}
+
 #[cfg(test)]
 mod tests {
     //! Native-host tests for the wasm-bindgen shim. `wasm_bindgen` macros
     //! collapse to plain Rust functions on non-wasm targets, so the
     //! delegations to `braillify::*` are reachable by `cargo test`.
     use super::*;
+
+    #[test]
+    fn a_callback_is_a_language_plugin() {
+        register_callback("x-node", |text| Ok(text.chars().map(|_| '⠿').collect())).unwrap();
+        assert!(languages().contains(&"x-node".to_owned()));
+        assert_eq!(encode_language_to_unicode("x-node", "ab").unwrap(), "⠿⠿");
+        assert_eq!(encode_language("x-node", "ab").unwrap(), vec![63, 63]);
+        assert!(unregister_plugin("x-node"));
+        assert!(!unregister_plugin("x-node"));
+        assert!(encode_language("x-node", "ab").is_err());
+        assert!(register_callback("ko", |_| Ok(String::new())).is_err());
+    }
 
     #[test]
     fn encode_delegates_to_core() {

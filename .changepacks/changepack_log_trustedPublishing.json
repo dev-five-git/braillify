@@ -1,0 +1,1 @@
+{"changes":{"packages/dotnet/Braillify/Braillify.csproj":"Patch","packages/dotnet/BraillifyNet/BraillifyNet.csproj":"Patch","packages/ruby/Cargo.toml":"Patch"},"note":"Publish through trusted publishing (OIDC). The previous NuGet and RubyGems releases were built but could not be uploaded.","date":"2026-12-23T03:00:00.0000000Z"}

@@ -1010,13 +1010,14 @@ jobs:
 
       # Trusted Publishing (OIDC): nuget.org exchanges the job `id-token` for an
       # API key that lives about an hour. This requires a trusted publishing
-      # policy owned by the `devfive` nuget.org account pointing at
+      # policy for the `devfive` organization on nuget.org pointing at
       # dev-five-git/braillify and publish.yml.
       - name: NuGet login
         id: nuget-login
         uses: NuGet/login@v1
         with:
-          user: devfive
+          # The nuget.org profile that created the policy (not the owning organization).
+          user: ${{ secrets.NUGET_USER }}
 
       - name: Publish to NuGet
         env:
@@ -1250,6 +1251,10 @@ jobs:
       # pointing at dev-five-git/braillify and publish.yml.
       - name: Configure RubyGems credentials
         uses: rubygems/configure-rubygems-credentials@v2.2.0
+        with:
+          # The first push goes through a pending trusted publisher, which
+          # must name the rubygems.org account that will own the gem.
+          owner: ${{ secrets.RUBYGEMS_OWNER_ID }}
 
       - name: Publish
         run: |

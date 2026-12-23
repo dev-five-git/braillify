@@ -1,4 +1,6 @@
-use magnus::{Error, RString, Ruby, function};
+use magnus::prelude::*;
+use magnus::value::Opaque;
+use magnus::{Error, RString, Ruby, Value, function};
 
 /// 텍스트를 점자 바이트(ASCII-8BIT String)로 인코딩합니다.
 fn encode(ruby: &Ruby, text: String) -> Result<RString, Error> {
@@ -42,6 +44,63 @@ fn translate_to_braille_font_in_context(
         .map_err(|e| Error::new(ruby.exception_arg_error(), e))
 }
 
+/// 플러그인(`call` 에 응답하는 객체)을 불러 글을 유니코드 점자로 받는다.
+/// Ruby 객체는 Ruby 스레드에서만 부를 수 있다.
+fn call_plugin(callable: Opaque<Value>, text: &str) -> Result<String, String> {
+    ruby_on_this_thread()?
+        .get_inner(callable)
+        .funcall("call", (text,))
+        .map_err(|error: Error| format!("the plugin raised {error}"))
+}
+
+fn ruby_on_this_thread() -> Result<Ruby, String> {
+    Ruby::get().map_err(|_| "the plugin can only run on a Ruby thread".to_owned())
+}
+
+/// 한국어("ko")가 아닌 언어의 점역기를 등록한다. `callable` 은 글을 받아 유니코드
+/// 점자(U+2800–U+28FF, 줄바꿈은 "\n")를 돌려주는 Proc·람다 등이다.
+fn register_plugin(ruby: &Ruby, language: String, callable: Value) -> Result<(), Error> {
+    if !callable.respond_to("call", false)? {
+        return Err(Error::new(
+            ruby.exception_type_error(),
+            "the plugin must respond to call",
+        ));
+    }
+    // 등록이 바뀌어도 진행 중인 호출이 있을 수 있으므로 객체는 계속 살려 둔다.
+    ruby.gc_register_mark_object(callable);
+    let callable = Opaque::from(callable);
+    braillify::plugin::register_fn(&language, move |text: &str| call_plugin(callable, text))
+        .map(|_| ())
+        .map_err(|e| Error::new(ruby.exception_arg_error(), e))
+}
+
+/// 등록된 플러그인을 지운다. 등록되어 있었는지를 돌려준다.
+fn unregister_plugin(language: String) -> bool {
+    braillify::plugin::unregister(&language).is_some()
+}
+
+/// 변환할 수 있는 언어 태그들. 내장 "ko" 와 등록된 플러그인의 언어.
+fn languages() -> Vec<String> {
+    braillify::plugin::languages()
+}
+
+/// `language` 의 글을 6점 점자 바이트로 인코딩한다. 줄바꿈은 255.
+fn encode_language(ruby: &Ruby, language: String, text: String) -> Result<RString, Error> {
+    braillify::plugin::encode(&language, &text)
+        .map(|bytes| ruby.str_from_slice(&bytes))
+        .map_err(|e| Error::new(ruby.exception_arg_error(), e))
+}
+
+/// `language` 의 글을 점자 유니코드 문자열로 인코딩한다. 8점 점자도 그대로 둔다.
+fn encode_language_to_unicode(
+    ruby: &Ruby,
+    language: String,
+    text: String,
+) -> Result<String, Error> {
+    braillify::plugin::encode_to_unicode(&language, &text)
+        .map_err(|e| Error::new(ruby.exception_arg_error(), e))
+}
+
 #[magnus::init]
 fn init(ruby: &Ruby) -> Result<(), Error> {
     let module = ruby.define_module("Braillify")?;
@@ -67,6 +126,14 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
         function!(translate_to_braille_font_in_context, 2),
     )?;
     module.define_module_function("encode_in_context", function!(encode_in_context, 2))?;
+    module.define_module_function("register_plugin", function!(register_plugin, 2))?;
+    module.define_module_function("unregister_plugin", function!(unregister_plugin, 1))?;
+    module.define_module_function("languages", function!(languages, 0))?;
+    module.define_module_function("encode_language", function!(encode_language, 2))?;
+    module.define_module_function(
+        "encode_language_to_unicode",
+        function!(encode_language_to_unicode, 2),
+    )?;
     module.define_module_function(
         "translate_to_unicode_in_context",
         function!(translate_to_unicode_in_context, 2),
@@ -86,7 +153,6 @@ mod tests {
     //! 부트하므로 외부 Ruby 프로세스 없이 `Ruby::get()`이 사용 가능하다.
     //! python 바인딩(packages/python/src/lib.rs)의 테스트 구성을 미러링한다.
     use super::*;
-    use magnus::prelude::*;
     use rb_sys_test_helpers::ruby_test;
 
     #[ruby_test]
@@ -199,5 +265,94 @@ mod tests {
             .funcall("encode_in_context", ("pOH", "science"))
             .unwrap();
         assert!(!science_bytes.is_empty());
+    }
+
+    /// 플러그인 소스의 점자는 `\u` 로 적는다. 그래야 문자열이 UTF-8 로 만들어진다.
+    fn plugin(ruby: &Ruby, body: &str) -> Value {
+        ruby.eval(body).expect("the plugin source must evaluate")
+    }
+
+    #[ruby_test]
+    fn a_registered_plugin_encodes_its_language() {
+        let ruby = Ruby::get().unwrap();
+        let echo = plugin(
+            &ruby,
+            r#"->(text) { text.empty? ? "" : "\u2801\u2803\n\u28FF" }"#,
+        );
+        register_plugin(&ruby, "x-rb-plain".to_string(), echo).expect("must register");
+        assert!(languages().contains(&"x-rb-plain".to_string()));
+        let unicode =
+            encode_language_to_unicode(&ruby, "X-RB-Plain".to_string(), "abc".to_string())
+                .expect("must encode");
+        assert_eq!(unicode, "⠁⠃\n⣿");
+        // 8점 칸은 6점 바이트로 적을 수 없다.
+        assert!(encode_language(&ruby, "x-rb-plain".to_string(), "abc".to_string()).is_err());
+        assert!(unregister_plugin("x-rb-plain".to_string()));
+        assert!(!unregister_plugin("x-rb-plain".to_string()));
+        assert!(
+            encode_language_to_unicode(&ruby, "x-rb-plain".to_string(), "abc".to_string()).is_err()
+        );
+    }
+
+    #[ruby_test]
+    fn six_dot_cells_come_back_as_bytes() {
+        let ruby = Ruby::get().unwrap();
+        let cells = plugin(&ruby, r#"->(_text) { "\u2801\n\u2809" }"#);
+        register_plugin(&ruby, "x-rb-cells".to_string(), cells).expect("must register");
+        let bytes =
+            encode_language(&ruby, "x-rb-cells".to_string(), "a".to_string()).expect("must encode");
+        // SAFETY: the string is not touched by Ruby while the slice is read.
+        assert_eq!(unsafe { bytes.as_slice() }, [1, 255, 9]);
+        unregister_plugin("x-rb-cells".to_string());
+    }
+
+    #[ruby_test]
+    fn a_plugin_that_raises_fails_the_conversion() {
+        let ruby = Ruby::get().unwrap();
+        let raising = plugin(&ruby, r#"->(_text) { raise "no kanji reading" }"#);
+        register_plugin(&ruby, "x-rb-raise".to_string(), raising).expect("must register");
+        let error = encode_language_to_unicode(&ruby, "x-rb-raise".to_string(), "a".to_string())
+            .expect_err("must fail");
+        assert!(error.to_string().contains("no kanji reading"), "{error}");
+        unregister_plugin("x-rb-raise".to_string());
+    }
+
+    #[ruby_test]
+    fn the_built_in_language_and_non_callables_are_refused() {
+        let ruby = Ruby::get().unwrap();
+        let echo = plugin(&ruby, r#"->(_text) { "\u2801" }"#);
+        assert!(register_plugin(&ruby, "ko".to_string(), echo).is_err());
+        let number = plugin(&ruby, "42");
+        assert!(register_plugin(&ruby, "x-rb-number".to_string(), number).is_err());
+    }
+
+    #[test]
+    fn a_plugin_cannot_run_off_a_ruby_thread() {
+        // 이 스레드에는 Ruby VM 이 없다. 호출하지 못한 것이 오류로 돌아와야 한다.
+        let refused = std::thread::spawn(|| ruby_on_this_thread().is_err());
+        assert!(refused.join().unwrap());
+    }
+
+    #[ruby_test]
+    fn init_registers_the_plugin_functions() {
+        let ruby = Ruby::get().unwrap();
+        init(&ruby).expect("module init");
+        let module = ruby.define_module("Braillify").unwrap();
+        let echo = plugin(&ruby, r#"->(_text) { "\u2801" }"#);
+        let _: Value = module
+            .funcall("register_plugin", ("x-rb-init", echo))
+            .unwrap();
+        let listed: Vec<String> = module.funcall("languages", ()).unwrap();
+        assert!(listed.contains(&"x-rb-init".to_string()));
+        let unicode: String = module
+            .funcall("encode_language_to_unicode", ("x-rb-init", "a"))
+            .unwrap();
+        assert_eq!(unicode, "⠁");
+        let bytes: RString = module
+            .funcall("encode_language", ("x-rb-init", "a"))
+            .unwrap();
+        assert_eq!(bytes.len(), 1);
+        let removed: bool = module.funcall("unregister_plugin", ("x-rb-init",)).unwrap();
+        assert!(removed);
     }
 }

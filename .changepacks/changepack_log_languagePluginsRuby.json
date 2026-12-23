@@ -1,1 +1,0 @@
-{"changes":{"packages/ruby/Cargo.toml":"Minor"},"note":"Language plugins in the Ruby binding: Braillify.register_plugin, unregister_plugin, languages, encode_language, encode_language_to_unicode. The source gem now needs braillify 2.4.","date":"2026-12-24T01:00:00.0000000Z"}

@@ -826,9 +826,12 @@ fn expand_hanja_readings<'a>(text: Cow<'a, str>) -> Cow<'a, str> {
     if is_middle_korean_hanja_context(&chars) {
         return text;
     }
+    // 부록 1 외국어 점자 — 가나에 이어진 한자는 일본어 글이므로 그대로 둔다.
+    let foreign = rules::token_rules::foreign_language::passages(&chars);
     let mut out = String::with_capacity(text.len());
-    for ch in chars {
-        match hanja::reading(ch) {
+    for (index, ch) in chars.into_iter().enumerate() {
+        let kept = foreign.as_ref().is_some_and(|inside| inside[index]);
+        match hanja::reading(ch).filter(|_| !kept) {
             Some(reading) => out.push_str(reading),
             None => out.push(ch),
         }

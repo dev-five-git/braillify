@@ -4,6 +4,7 @@ pub mod dental_formula;
 pub mod digital_notation;
 pub mod emphasis_ring;
 pub mod english_dominant_korean_wrap;
+pub mod foreign_language;
 pub mod historical_gloss_spacing;
 pub mod latex_math;
 pub mod math_expression;

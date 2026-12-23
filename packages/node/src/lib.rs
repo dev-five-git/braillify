@@ -269,6 +269,10 @@ pub fn encode_to_unicode_with_word_spans(text: &str) -> Result<WordSpans, String
     Ok(WordSpans { braille, spans })
 }
 
+/// A plugin as this binding receives it: a function from text to Unicode braille.
+#[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
+type Callback = Box<dyn Fn(&str) -> Result<String, String>>;
+
 /// A plugin callback kept in the process-wide registry.
 ///
 /// The registry asks for `Send + Sync`, which a JavaScript function is not.
@@ -282,16 +286,15 @@ unsafe impl<F> Send for OneThread<F> {}
 unsafe impl<F> Sync for OneThread<F> {}
 
 #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
-fn register_callback(
-    language: &str,
-    encode: impl Fn(&str) -> Result<String, String> + 'static,
-) -> Result<(), String> {
+// Not generic: a generic body is compiled once per caller, and a line one
+// caller never reaches then reads as uncovered.
+fn register_callback(language: &str, encode: Callback) -> Result<(), String> {
     let encode = OneThread(encode);
     braillify::plugin::register_fn(language, move |text| {
         let OneThread(encode) = &encode;
         encode(text)
-    })
-    .map(|_| ())
+    })?;
+    Ok(())
 }
 
 /// Registers `encode`, a function from text to Unicode braille, as the
@@ -300,15 +303,18 @@ fn register_callback(
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen(js_name = "registerPlugin")]
 pub fn register_plugin(language: &str, encode: js_sys::Function) -> Result<(), String> {
-    register_callback(language, move |text| {
-        let braille = encode
-            .call1(&JsValue::NULL, &JsValue::from_str(text))
-            // What was thrown, as JavaScript prints it: `Error: …`.
-            .map_err(|error| String::from(js_sys::Object::from(error).to_string()))?;
-        braille
-            .as_string()
-            .ok_or_else(|| "the plugin must return a string".to_owned())
-    })
+    register_callback(
+        language,
+        Box::new(move |text| {
+            let braille = encode
+                .call1(&JsValue::NULL, &JsValue::from_str(text))
+                // What was thrown, as JavaScript prints it: `Error: …`.
+                .map_err(|error| String::from(js_sys::Object::from(error).to_string()))?;
+            braille
+                .as_string()
+                .ok_or_else(|| "the plugin must return a string".to_owned())
+        }),
+    )
 }
 
 /// Removes the plugin of `language`; whether there was one.
@@ -345,14 +351,18 @@ mod tests {
 
     #[test]
     fn a_callback_is_a_language_plugin() {
-        register_callback("x-node", |text| Ok(text.chars().map(|_| '⠿').collect())).unwrap();
+        register_callback(
+            "x-node",
+            Box::new(|text| Ok(text.chars().map(|_| '⠿').collect())),
+        )
+        .unwrap();
         assert!(languages().contains(&"x-node".to_owned()));
         assert_eq!(encode_language_to_unicode("x-node", "ab").unwrap(), "⠿⠿");
         assert_eq!(encode_language("x-node", "ab").unwrap(), vec![63, 63]);
         assert!(unregister_plugin("x-node"));
         assert!(!unregister_plugin("x-node"));
         assert!(encode_language("x-node", "ab").is_err());
-        assert!(register_callback("ko", |_| Ok(String::new())).is_err());
+        assert!(register_callback("ko", Box::new(|_| Ok(String::new()))).is_err());
     }
 
     #[test]

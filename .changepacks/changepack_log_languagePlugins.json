@@ -1,0 +1,1 @@
+{"changes":{"libs/braillify/Cargo.toml":"Minor"},"note":"Add braillify::plugin: register a LanguagePlugin under a language tag at run time and encode text in that language (plugin::register, unregister, supports, languages, encode, encode_to_unicode). The registry starts empty; \"ko\" is the crate itself.","date":"2026-12-23T12:00:00.0000000Z"}

@@ -266,7 +266,9 @@ pub unsafe extern "C" fn braillify_plugin_output_fail(
 
 /// Runs `body` at the ABI boundary: 0 or 1 as it says, -1 with the thread's
 /// last error set when it fails or panics.
-fn status(body: impl FnOnce() -> Result<bool, String>) -> c_int {
+// Not generic: a generic body is compiled once per caller, and a line one
+// caller never reaches then reads as uncovered.
+fn status(body: &dyn Fn() -> Result<bool, String>) -> c_int {
     clear_last_error();
     match catch_unwind(AssertUnwindSafe(body)) {
         Ok(Ok(flag)) => c_int::from(flag),
@@ -297,7 +299,7 @@ pub unsafe extern "C" fn braillify_plugin_register(
     encode: Option<BraillifyPluginEncode>,
     user_data: *mut c_void,
 ) -> c_int {
-    status(|| {
+    status(&|| {
         // SAFETY: `language` satisfies this function's caller contract.
         let language = unsafe { input_from_ptr(language, "language") }?;
         let encode = encode.ok_or("encode must not be NULL")?;
@@ -315,7 +317,7 @@ pub unsafe extern "C" fn braillify_plugin_register(
 /// `language` must be a readable NUL-terminated byte string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn braillify_plugin_unregister(language: *const c_char) -> c_int {
-    status(|| {
+    status(&|| {
         // SAFETY: `language` satisfies this function's caller contract.
         let language = unsafe { input_from_ptr(language, "language") }?;
         Ok(braillify::plugin::unregister(language).is_some())
@@ -330,7 +332,7 @@ pub unsafe extern "C" fn braillify_plugin_unregister(language: *const c_char) ->
 /// `language` must be a readable NUL-terminated byte string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn braillify_language_supported(language: *const c_char) -> c_int {
-    status(|| {
+    status(&|| {
         // SAFETY: `language` satisfies this function's caller contract.
         let language = unsafe { input_from_ptr(language, "language") }?;
         Ok(braillify::plugin::supports(language))
@@ -700,7 +702,7 @@ mod tests {
 
     #[test]
     fn a_panic_at_the_boundary_is_an_error() {
-        assert_eq!(status(|| panic!("test panic")), -1);
+        assert_eq!(status(&|| panic!("test panic")), -1);
         assert_eq!(take_error().as_deref(), Some(PANIC_ERROR));
     }
 

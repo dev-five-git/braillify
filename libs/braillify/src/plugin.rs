@@ -34,6 +34,8 @@
 //! (including [`encode`] for another language) while it encodes: the registry
 //! lock is not held during a plugin call.
 
+pub mod ffi;
+
 use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 

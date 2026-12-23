@@ -246,7 +246,6 @@ name = "braillify-c"
 version = "0.3.1"
 dependencies = [
  "braillify",
- "rstest",
 ]
 
 [[package]]

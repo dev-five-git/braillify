@@ -124,6 +124,10 @@ impl Encoder {
         token_engine.register(Box::new(
             rules::token_rules::rule_33_citation::Rule33CitationYearSuffixRule,
         ));
+        // 부록 1 외국어 점자 — 플러그인이 등록된 언어의 글을 외국어표로 감싼다.
+        token_engine.register(Box::new(
+            rules::token_rules::foreign_language::ForeignLanguageRule,
+        ));
         token_engine.register(Box::new(rules::token_rules::latex_math::LatexMergeRule));
         token_engine.register(Box::new(
             rules::token_rules::emphasis_ring::EmphasisRingRule,

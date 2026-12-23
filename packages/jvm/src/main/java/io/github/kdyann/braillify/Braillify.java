@@ -1,6 +1,7 @@
 package io.github.kdyann.braillify;
 
 import java.util.Objects;
+import java.util.function.Function;
 
 /** Korean text-to-braille conversion backed by the braillify Rust engine. */
 public final class Braillify {
@@ -148,6 +149,85 @@ public final class Braillify {
     public static String translateToBrailleFont(String text, String context) {
         return encodeToBrailleFont(text, context);
     }
+
+    /**
+     * Registers a braille encoder for another language. Korean ({@code "ko"}) is
+     * built in and cannot be replaced; registering a language again replaces its
+     * plugin.
+     *
+     * <p>The plugin receives the text and returns Unicode braille (U+2800 through
+     * U+28FF, with {@code '\n'} as a line break). It may be called from any thread
+     * that asks for a conversion. An exception it throws reaches the caller as a
+     * {@link BraillifyException}.
+     *
+     * @param language language tag such as {@code "ja"}; case is ignored
+     * @param plugin function from text to Unicode braille
+     * @throws NullPointerException if {@code language} or {@code plugin} is {@code null}
+     * @throws BraillifyException if the tag is empty or names the built-in language
+     */
+    public static void registerPlugin(String language, Function<String, String> plugin) {
+        Objects.requireNonNull(language, "language must not be null");
+        Objects.requireNonNull(plugin, "plugin must not be null");
+        NativeLibraryLoader.ensureLoaded();
+        registerPluginNative(language, plugin);
+    }
+
+    /**
+     * Removes the plugin registered for a language.
+     *
+     * @param language language tag
+     * @return whether a plugin was registered for it
+     * @throws NullPointerException if {@code language} is {@code null}
+     */
+    public static boolean unregisterPlugin(String language) {
+        Objects.requireNonNull(language, "language must not be null");
+        NativeLibraryLoader.ensureLoaded();
+        return unregisterPluginNative(language);
+    }
+
+    /**
+     * Converts text in the given language to six-dot braille cell values, with
+     * 255 for a line break. {@code "ko"} is the built-in Korean engine; any other
+     * language needs a registered plugin.
+     *
+     * @param language language tag
+     * @param text text to convert
+     * @return one byte per braille cell
+     * @throws NullPointerException if {@code language} or {@code text} is {@code null}
+     * @throws BraillifyException if no plugin is registered for the language, the
+     *     plugin fails, or its braille uses dots 7 or 8
+     */
+    public static byte[] encodeLanguage(String language, String text) {
+        Objects.requireNonNull(language, "language must not be null");
+        Objects.requireNonNull(text, "text must not be null");
+        NativeLibraryLoader.ensureLoaded();
+        return encodeLanguageNative(language, text);
+    }
+
+    /**
+     * Converts text in the given language to Unicode braille characters. Eight-dot
+     * braille is kept as it is.
+     *
+     * @param language language tag, as for {@link #encodeLanguage(String, String)}
+     * @param text text to convert
+     * @return Unicode braille text
+     * @throws NullPointerException if {@code language} or {@code text} is {@code null}
+     * @throws BraillifyException if no plugin is registered for the language or the plugin fails
+     */
+    public static String encodeLanguageToUnicode(String language, String text) {
+        Objects.requireNonNull(language, "language must not be null");
+        Objects.requireNonNull(text, "text must not be null");
+        NativeLibraryLoader.ensureLoaded();
+        return encodeLanguageToUnicodeNative(language, text);
+    }
+
+    private static native void registerPluginNative(String language, Object plugin);
+
+    private static native boolean unregisterPluginNative(String language);
+
+    private static native byte[] encodeLanguageNative(String language, String text);
+
+    private static native String encodeLanguageToUnicodeNative(String language, String text);
 
     private static native byte[] encodeNative(String text);
 

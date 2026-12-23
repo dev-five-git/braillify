@@ -12,10 +12,11 @@ use std::ptr;
 use std::slice;
 
 use jni::errors::ErrorPolicy;
-use jni::objects::{JByteArray, JClass, JString};
+use jni::objects::{JByteArray, JClass, JObject, JString, JValue};
+use jni::refs::Global;
 use jni::strings::JNIString;
-use jni::sys::{JNI_VERSION_1_8, jbyteArray, jint, jstring};
-use jni::{Env, EnvUnowned};
+use jni::sys::{JNI_VERSION_1_8, jboolean, jbyteArray, jint, jstring};
+use jni::{Env, EnvUnowned, JavaVM, jni_sig, jni_str};
 
 const PUBLIC_EXCEPTION: &str = "io/github/kdyann/braillify/BraillifyException";
 const INTERNAL_EXCEPTION: &str = "io/github/kdyann/braillify/BraillifyInternalException";
@@ -149,6 +150,95 @@ fn translate_in_context_impl(
     Ok(env.new_string(translated)?.into_raw())
 }
 
+/// Calls a registered `java.util.function.Function<String, String>` with the
+/// text and reads its answer. The plugin runs on whichever thread asked for the
+/// conversion, so the thread is attached only when it is not already.
+fn call_plugin(
+    vm: &JavaVM,
+    function: &Global<JObject<'static>>,
+    text: &str,
+) -> Result<String, String> {
+    vm.attach_current_thread(|env| -> Result<String, BridgeError> {
+        let input = env.new_string(text)?;
+        let answer = env
+            .call_method(
+                function,
+                jni_str!("apply"),
+                jni_sig!("(Ljava/lang/Object;)Ljava/lang/Object;"),
+                &[JValue::Object(&input)],
+            )?
+            .l()?;
+        if answer.is_null() {
+            return Err(BridgeError::Core("the plugin returned null".to_owned()));
+        }
+        let answer = env
+            .cast_local::<JString>(answer)
+            .map_err(|_| BridgeError::Core("the plugin did not return a String".to_owned()))?;
+        get_string_strict(env, &answer)
+    })
+    .map_err(plugin_failure)
+}
+
+/// What a failed plugin call tells the caller: the plugin's own exception by
+/// class and message, never a stack trace.
+fn plugin_failure(error: BridgeError) -> String {
+    match error {
+        BridgeError::Core(message) => message,
+        BridgeError::InvalidUtf16 => "the plugin returned malformed UTF-16".to_owned(),
+        BridgeError::Jni(jni::errors::Error::CaughtJavaException { name, msg, .. }) => {
+            format!("the plugin threw {name}: {msg}")
+        }
+        BridgeError::Jni(error) => format!("the plugin could not be called: {error}"),
+    }
+}
+
+fn register_plugin_impl(
+    env: &mut Env<'_>,
+    language: &JString<'_>,
+    function: &JObject<'_>,
+) -> Result<(), BridgeError> {
+    let language = get_string_strict(env, language)?;
+    let vm = env.get_java_vm()?;
+    let function = env.new_global_ref(function)?;
+    braillify::plugin::register_fn(&language, move |text: &str| {
+        call_plugin(&vm, &function, text)
+    })
+    .map_err(BridgeError::Core)?;
+    Ok(())
+}
+
+fn unregister_plugin_impl(
+    env: &mut Env<'_>,
+    language: &JString<'_>,
+) -> Result<jboolean, BridgeError> {
+    let language = get_string_strict(env, language)?;
+    Ok(braillify::plugin::unregister(&language).is_some())
+}
+
+fn encode_language_impl(
+    env: &mut Env<'_>,
+    language: &JString<'_>,
+    input: &JString<'_>,
+) -> Result<jbyteArray, BridgeError> {
+    let language = get_string_strict(env, language)?;
+    let text = get_string_strict(env, input)?;
+    let encoded = braillify::plugin::encode(&language, &text).map_err(BridgeError::Core)?;
+    let array: JByteArray<'_> = env.byte_array_from_slice(&encoded)?;
+    Ok(array.into_raw())
+}
+
+fn encode_language_to_unicode_impl(
+    env: &mut Env<'_>,
+    language: &JString<'_>,
+    input: &JString<'_>,
+) -> Result<jstring, BridgeError> {
+    let language = get_string_strict(env, language)?;
+    let text = get_string_strict(env, input)?;
+    let translated =
+        braillify::plugin::encode_to_unicode(&language, &text).map_err(BridgeError::Core)?;
+    Ok(env.new_string(translated)?.into_raw())
+}
+
 struct BridgePolicy;
 
 impl<T: Default> ErrorPolicy<T, BridgeError> for BridgePolicy {
@@ -261,6 +351,55 @@ pub extern "system" fn Java_io_github_kdyann_braillify_Braillify_translateToBrai
                 braillify::encode_to_braille_font_in_context,
             )
         })
+        .resolve::<BridgePolicy>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_kdyann_braillify_Braillify_registerPluginNative<'local>(
+    mut unowned_env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    language: JString<'local>,
+    function: JObject<'local>,
+) {
+    unowned_env
+        .with_env(|env| register_plugin_impl(env, &language, &function))
+        .resolve::<BridgePolicy>();
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_kdyann_braillify_Braillify_unregisterPluginNative<'local>(
+    mut unowned_env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    language: JString<'local>,
+) -> jboolean {
+    unowned_env
+        .with_env(|env| unregister_plugin_impl(env, &language))
+        .resolve::<BridgePolicy>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_kdyann_braillify_Braillify_encodeLanguageNative<'local>(
+    mut unowned_env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    language: JString<'local>,
+    input: JString<'local>,
+) -> jbyteArray {
+    unowned_env
+        .with_env(|env| encode_language_impl(env, &language, &input))
+        .resolve::<BridgePolicy>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_kdyann_braillify_Braillify_encodeLanguageToUnicodeNative<
+    'local,
+>(
+    mut unowned_env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    language: JString<'local>,
+    input: JString<'local>,
+) -> jstring {
+    unowned_env
+        .with_env(|env| encode_language_to_unicode_impl(env, &language, &input))
         .resolve::<BridgePolicy>()
 }
 

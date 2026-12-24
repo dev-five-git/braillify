@@ -192,6 +192,15 @@ impl BrailleRule for RuleEnglishSymbol {
             ctx.state.is_english || has_ascii_alphabetic || ctx.state.roman_number_chain;
 
         if ctx.state.english_indicator && can_use_english_symbol && use_english_symbol {
+            // 제29항: a Roman letter written just before this symbol with no 종료표
+            // after it (`1GB(MB)` — the unit drops its 종료표 before the bracket)
+            // leaves the section open in the braille, so it is not opened again.
+            let follows_unterminated_roman_letter = ctx.index > 0
+                && ctx.word_chars[ctx.index - 1].is_ascii_alphabetic()
+                && ctx.result.last() != Some(&crate::rules::korean::rule_29::ROMAN_TERMINATOR);
+            if follows_unterminated_roman_letter && !ctx.state.is_english {
+                crate::rules::roman_mode::set_section_open_keeping_number_chain(ctx.state, true);
+            }
             if !ctx.state.is_english
                 && !ctx.state.needs_english_continuation
                 && !ctx.state.roman_number_chain
@@ -471,6 +480,26 @@ mod tests {
         assert!(
             actual.contains(&standalone),
             "input={input}, decimal={decimal}, actual={actual}, standalone={standalone}"
+        );
+    }
+
+    /// 제29항: 단위가 종료표 없이 괄호로 이어지면 구간이 열려 있으므로 로마자표를
+    /// 다시 적지 않는다.
+    #[test]
+    fn bracket_after_an_unterminated_unit_does_not_reopen_the_section() {
+        assert_eq!(
+            crate::encode_to_unicode("1GB(MB) 영화").as_deref(),
+            Ok("⠼⠁⠴⠠⠠⠛⠃⠐⠣⠠⠠⠍⠃⠐⠜⠲⠀⠻⠚⠧")
+        );
+    }
+
+    /// UEB 5.7.2: the grade-1 symbol before a capitals word that collides with a
+    /// shortform is written once, whichever side asked for it.
+    #[test]
+    fn shortform_collision_takes_a_single_grade1_symbol() {
+        assert_eq!(
+            crate::encode_to_unicode("피크저감(FR)용 ESS를").as_deref(),
+            Ok("⠙⠕⠋⠪⠨⠎⠫⠢⠦⠄⠴⠰⠠⠠⠋⠗⠠⠴⠬⠶⠀⠴⠠⠠⠑⠎⠎⠲⠐⠮")
         );
     }
 

@@ -380,6 +380,13 @@ impl EnglishUebEngine {
             apostrophe_joined_lexeme,
             &mut out,
         )?;
+        // UEB 5.7.2: the caller's grade-1 symbol and the one the word engine
+        // writes before a standing-alone capitals word (`FR`, `BL`) are the
+        // same symbol, so it is written once. `⠰⠰` would read as the grade-1
+        // word indicator (5.3).
+        if prepend_grade1_indicator && out.get(1) == Some(&GRADE1) && out.get(2) != Some(&GRADE1) {
+            out.remove(0);
+        }
         Some(out)
     }
 

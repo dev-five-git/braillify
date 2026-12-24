@@ -10,7 +10,7 @@ classifiers = [
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Python :: Implementation :: PyPy",
 ]
-version = "2.5.1"
+version = "2.5.2"
 [tool.maturin]
 features = ["pyo3/extension-module"]
 

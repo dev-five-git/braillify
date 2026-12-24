@@ -150,6 +150,22 @@ fn next_non_space_is_hangul_wrap_start<'a>(tokens: &'a [Token<'a>], after_index:
     false
 }
 
+/// 제29항: what follows the Roman word, after print space, is a 제18항 약어
+/// (`UAE 그리고`) that a token rule has already written in braille. It is Korean
+/// text, so the section ends before it; the next *word* further on says nothing
+/// about this one.
+fn next_item_is_korean_word_abbreviation<'a>(tokens: &'a [Token<'a>], after_index: usize) -> bool {
+    let rest = &tokens[after_index + 1..];
+    let separated = matches!(rest.first(), Some(Token::Space(_)));
+    let next = rest.iter().find(|token| !matches!(token, Token::Space(_)));
+    let abbreviation = |cells: &[u8]| {
+        crate::word_shortcut::SHORTCUT_MAP
+            .values()
+            .any(|code| *code == cells)
+    };
+    separated && matches!(next, Some(Token::PreEncoded(cells)) if abbreviation(cells))
+}
+
 /// 어떤 토큰 직전에, 공백을 건너뛰고 만나는 첫 비공백 토큰이 한글 종료표면 true.
 /// 한글 wrap 종료 후 영어 컨텍스트가 자동 재개되는 점을 알리는 데 사용한다.
 fn prev_non_space_is_hangul_wrap_end<'a>(tokens: &'a [Token<'a>], before_index: usize) -> bool {
@@ -1389,7 +1405,9 @@ fn emit_word(
     } else if state.english_dominant_no_indicator && state.english_indicator && state.is_english {
         // 영어 주도 문서: 영어 단어 사이의 종료표 ⠲ 모두 생략하고 영어 모드를 유지.
     } else if state.english_indicator && state.is_english {
-        if remaining_words.is_empty() {
+        if remaining_words.is_empty()
+            || next_item_is_korean_word_abbreviation(all_tokens, token_index)
+        {
             close_roman_section_traced(result, state, all_tokens, token_index, &mut trace);
         } else if let Some(next_word) = remaining_words.first() {
             let ascii_letters = next_word
@@ -1853,6 +1871,16 @@ mod tests {
             separated_symbol_continues_roman_section(&tokens, 0),
             expected
         );
+    }
+
+    /// 제29항: 제18항 약어는 한글이므로 그 앞에서 로마자 구간이 끝난다. 수로 시작하는
+    /// 항목은 제35항대로 구간을 잇는다.
+    #[rstest::rstest]
+    #[case::word_abbreviation_closes("UAE 그리고 15일", "⠴⠠⠠⠥⠁⠑⠲⠀⠁⠥⠀⠼⠁⠑⠕⠂")]
+    #[case::ordinal_keeps_the_section("ISM 14th Edition 인증", "⠴⠠⠠⠊⠎⠍⠀⠼⠁⠙⠞⠓⠀⠠⠫⠊⠰⠝⠲⠀⠟⠨⠪⠶")]
+    #[case::korean_word_still_closes("UAE 사과 15일", "⠴⠠⠠⠥⠁⠑⠲⠀⠇⠈⠧⠀⠼⠁⠑⠕⠂")]
+    fn korean_word_abbreviation_after_a_roman_word(#[case] input: &str, #[case] expected: &str) {
+        assert_eq!(crate::encode_to_unicode(input).as_deref(), Ok(expected));
     }
 
     #[test]

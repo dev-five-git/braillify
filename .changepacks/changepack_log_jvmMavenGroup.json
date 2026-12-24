@@ -1,0 +1,1 @@
+{"changes":{"packages/jvm/build.gradle.kts":"Patch"},"note":"The Maven coordinates are kr.devfive:braillify (the Java package stays io.github.kdyann.braillify). The signing key may be given armored or as its base64 body on one line.","date":"2026-12-24T10:00:00.0000000Z"}

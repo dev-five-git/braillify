@@ -19,7 +19,8 @@ export const pngComplete = (png: Buffer) => png.length >= 20 && png.subarray(0, 
 
 /** Stops a process and the helpers it started: killing only Chrome's browser process leaves renderers holding its files. */
 // One expression so line coverage does not depend on the OS. On POSIX the child leads its own group (`detached`).
-const killTree = (child: ChildProcess) => process.platform === 'win32' ? spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']) : process.kill(-child.pid!, 'SIGKILL')
+// A group that has already gone makes `process.kill` throw ESRCH; gone is what was asked for, so the kill is best effort.
+const killTree = (child: ChildProcess) => { try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']); else process.kill(-child.pid!, 'SIGKILL') } catch { /* already gone */ } }
 
 /**
  * Runs Chrome until it exits, or until it has written a complete PNG to `output` and then
@@ -45,7 +46,8 @@ export function captureScreenshot(command: string, args: string[], output: strin
     }
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr += chunk })
     const poll = setInterval(async () => {
-      if (captured || !(await readFile(output).then(pngComplete, () => false))) return
+      // Chrome may exit while the file is being read: once settled, no kill is scheduled.
+      if (captured || !(await readFile(output).then(pngComplete, () => false)) || settled) return
       captured = true
       stop = setTimeout(() => killTree(child), grace)
     }, 200)

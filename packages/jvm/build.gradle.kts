@@ -13,7 +13,7 @@ plugins {
     signing
 }
 
-group = "io.github.kdyann"
+group = "kr.devfive"
 version = "0.4.0"
 description = "Korean text-to-braille conversion for Java and Kotlin"
 
@@ -231,7 +231,16 @@ publishing {
 }
 
 fun secret(name: String): String? = providers.gradleProperty(name).orNull ?: System.getenv(name)
-val signingKey = secret("MAVEN_SIGNING_KEY")
+// The key is the ASCII-armored secret key, or only its base64 body on one line
+// (the form other Gradle publishing plugins take); the armor is put back here.
+val signingKey = secret("MAVEN_SIGNING_KEY")?.trim()?.let { key ->
+    if (key.isEmpty() || key.startsWith("-----BEGIN")) {
+        key
+    } else {
+        val body = key.chunked(64).joinToString("\n")
+        "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\n$body\n-----END PGP PRIVATE KEY BLOCK-----\n"
+    }
+}
 val signingPassword = secret("MAVEN_SIGNING_PASSWORD")
 signing {
     if (!signingKey.isNullOrBlank()) {
@@ -266,7 +275,7 @@ val createCentralBundle by tasks.registering {
             throw GradleException("MAVEN_SIGNING_KEY is required to create a Central bundle")
         }
         val root = repository.get().asFile
-        val versionDirectory = root.resolve("io/github/kdyann/braillify/${project.version}")
+        val versionDirectory = root.resolve("kr/devfive/braillify/${project.version}")
         if (!versionDirectory.isDirectory) {
             throw GradleException("Maven publication directory is missing: $versionDirectory")
         }

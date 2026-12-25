@@ -8,7 +8,7 @@ Maven Central 배포 후 Gradle에서는 다음과 같이 추가합니다.
 
 ```kotlin
 dependencies {
-    implementation("io.github.kdyann:braillify:BRAILLIFY_VERSION")
+    implementation("kr.devfive:braillify:BRAILLIFY_VERSION")
 }
 ```
 
@@ -16,7 +16,7 @@ Maven:
 
 ```xml
 <dependency>
-  <groupId>io.github.kdyann</groupId>
+  <groupId>kr.devfive</groupId>
   <artifactId>braillify</artifactId>
   <version>BRAILLIFY_VERSION</version>
 </dependency>

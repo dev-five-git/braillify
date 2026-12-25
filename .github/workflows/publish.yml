@@ -1829,9 +1829,9 @@ jobs:
             echo "::error::Could not resolve the JVM publication version"
             exit 1
           fi
-          POM_URL="https://repo1.maven.org/maven2/io/github/kdyann/braillify/$VERSION/braillify-$VERSION.pom"
+          POM_URL="https://repo1.maven.org/maven2/kr/devfive/braillify/$VERSION/braillify-$VERSION.pom"
           if curl -fsIL "$POM_URL" >/dev/null; then
-            echo "::notice::io.github.kdyann:braillify:$VERSION is already on Maven Central. Nothing to publish."
+            echo "::notice::kr.devfive:braillify:$VERSION is already on Maven Central. Nothing to publish."
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
@@ -1843,8 +1843,8 @@ jobs:
         run: ./gradlew createCentralBundle --no-daemon
         working-directory: packages/jvm
         env:
-          MAVEN_SIGNING_KEY: ${{ secrets.MAVEN_SIGNING_KEY }}
-          MAVEN_SIGNING_PASSWORD: ${{ secrets.MAVEN_SIGNING_PASSWORD }}
+          MAVEN_SIGNING_KEY: ${{ secrets.MAVEN_SIGNING_KEY || secrets.GPG_SIGNING_KEY }}
+          MAVEN_SIGNING_PASSWORD: ${{ secrets.MAVEN_SIGNING_PASSWORD || secrets.GPG_SIGNING_PASSWORD }}
 
       - name: Verify Maven Central bundle
         if: steps.jvm-release.outputs.exists != 'true'
@@ -1874,8 +1874,8 @@ jobs:
         env:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-          MAVEN_SIGNING_KEY: ${{ secrets.MAVEN_SIGNING_KEY }}
-          MAVEN_SIGNING_PASSWORD: ${{ secrets.MAVEN_SIGNING_PASSWORD }}
+          MAVEN_SIGNING_KEY: ${{ secrets.MAVEN_SIGNING_KEY || secrets.GPG_SIGNING_KEY }}
+          MAVEN_SIGNING_PASSWORD: ${{ secrets.MAVEN_SIGNING_PASSWORD || secrets.GPG_SIGNING_PASSWORD }}
 
       - name: Upload Central bundle
         if: steps.jvm-release.outputs.exists != 'true'

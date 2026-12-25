@@ -1,7 +1,8 @@
 name: Set up JDK
 description: >
-  actions/setup-java with Temurin, tried up to three times. The download
-  server sometimes answers 403 for a moment, which used to fail the whole run.
+  actions/setup-java, tried up to three times: Temurin twice, then Zulu. The
+  Temurin download service is sometimes offline (403), which used to fail the
+  whole run, and waiting does not help while it is down.
 inputs:
   java-version:
     description: JDK major version
@@ -26,10 +27,7 @@ runs:
         distribution: temurin
         java-version: ${{ inputs.java-version }}
     - if: steps.second.outcome == 'failure'
-      shell: bash
-      run: sleep 60
-    - if: steps.second.outcome == 'failure'
       uses: actions/setup-java@v6
       with:
-        distribution: temurin
+        distribution: zulu
         java-version: ${{ inputs.java-version }}

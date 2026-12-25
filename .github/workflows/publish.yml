@@ -223,12 +223,7 @@ jobs:
 
       # Ruby 플랫폼(Windows ucrt 등)에 맞는 Rust 타겟/bindgen 환경까지 구성하는
       # rb-sys 공식 셋업 액션.
-      - uses: oxidize-rb/actions/setup-ruby-and-rust@v1
-        with:
-          ruby-version: "3.4"
-          bundler-cache: true
-          cargo-cache: true
-          working-directory: packages/ruby
+      - uses: ./.github/actions/setup-ruby-and-rust
 
       # 실배포 gem 플랫폼(stable Ruby, Windows는 ucrt+GNU)에서의 lint.
       # 루트 워크스페이스에서 실행해 [patch.crates-io]로 로컬 libs/braillify를 사용한다.
@@ -269,9 +264,8 @@ jobs:
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v6
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: ./.github/actions/setup-java
         with:
-          distribution: temurin
           java-version: "17"
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2
@@ -1586,9 +1580,8 @@ jobs:
         uses: gradle/actions/wrapper-validation@v6
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: ./.github/actions/setup-java
         with:
-          distribution: temurin
           java-version: "17"
 
       - name: Setup Gradle
@@ -1702,10 +1695,15 @@ jobs:
             path-separator: ":"
             java-options: --enable-native-access=ALL-UNNAMED
     steps:
-      - name: Set up Java ${{ matrix.java-version }}
-        uses: actions/setup-java@v6
+      # Only the local actions: this job must not see the source tree.
+      - uses: actions/checkout@v7
         with:
-          distribution: temurin
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: false
+      - name: Set up Java ${{ matrix.java-version }}
+        uses: ./.github/actions/setup-java
+        with:
           java-version: ${{ matrix.java-version }}
 
       - name: Download fat JAR
@@ -1783,9 +1781,8 @@ jobs:
         uses: gradle/actions/wrapper-validation@v6
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: ./.github/actions/setup-java
         with:
-          distribution: temurin
           java-version: "17"
 
       - name: Setup Gradle

@@ -1313,7 +1313,7 @@ mod coverage_tests {
         assert!(
             tokens
                 .iter()
-                .any(|t| matches!(t, MathToken::Variable('a' | 'b' | 'c'))),
+                .any(|t| matches!(t, MathToken::Variable('a'..='c'))),
             "must have Variable a/b/c; tokens={tokens:?}"
         );
     }

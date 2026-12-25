@@ -1,0 +1,33 @@
+name: Set up JDK
+description: >
+  actions/setup-java, tried up to three times: Temurin twice, then Zulu. The
+  Temurin download service is sometimes offline (403), which used to fail the
+  whole run, and waiting does not help while it is down.
+inputs:
+  java-version:
+    description: JDK major version
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: first
+      continue-on-error: true
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java-version }}
+    - if: steps.first.outcome == 'failure'
+      shell: bash
+      run: sleep 20
+    - id: second
+      if: steps.first.outcome == 'failure'
+      continue-on-error: true
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java-version }}
+    - if: steps.second.outcome == 'failure'
+      uses: actions/setup-java@v6
+      with:
+        distribution: zulu
+        java-version: ${{ inputs.java-version }}

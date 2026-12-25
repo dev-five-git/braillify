@@ -46,6 +46,6 @@
   "type": "module",
   "types": "./pkg/index.d.ts",
   "devDependencies": {
-    "binaryen": "^132.0.0"
+    "binaryen": "^134.0.0"
   }
 }

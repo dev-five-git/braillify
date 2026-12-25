@@ -16,7 +16,13 @@ runs:
         working-directory: packages/ruby
     - if: steps.first.outcome == 'failure'
       shell: bash
-      run: sleep 20
+      run: |
+          # A failed attempt on Windows leaves its link to MSYS2 behind, and the next
+          # attempt stops at it (EEXIST). rmdir takes the link away, not what it points to.
+          if [ "$RUNNER_OS" = "Windows" ] && [ -e "$RUNNER_TEMP/msys64" ]; then
+            cmd //c rmdir "$(cygpath -w "$RUNNER_TEMP/msys64")" || true
+          fi
+          sleep 20
     - id: second
       if: steps.first.outcome == 'failure'
       continue-on-error: true
@@ -28,7 +34,13 @@ runs:
         working-directory: packages/ruby
     - if: steps.second.outcome == 'failure'
       shell: bash
-      run: sleep 60
+      run: |
+          # A failed attempt on Windows leaves its link to MSYS2 behind, and the next
+          # attempt stops at it (EEXIST). rmdir takes the link away, not what it points to.
+          if [ "$RUNNER_OS" = "Windows" ] && [ -e "$RUNNER_TEMP/msys64" ]; then
+            cmd //c rmdir "$(cygpath -w "$RUNNER_TEMP/msys64")" || true
+          fi
+          sleep 60
     - if: steps.second.outcome == 'failure'
       uses: oxidize-rb/actions/setup-ruby-and-rust@v1
       with:

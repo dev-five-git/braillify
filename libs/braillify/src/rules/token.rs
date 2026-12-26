@@ -2,6 +2,45 @@ use std::borrow::Cow;
 
 use super::context::EncoderState;
 
+/// Preserve query separators through digital prefix encoding and 제39항 Hangul
+/// wrapping, both of which can detach a parameter from its URL before 제46항.
+pub(crate) const QUERY_EQUALS: char = '\u{E008}';
+
+fn mark_query_equals(text: Cow<'_, str>) -> Cow<'_, str> {
+    if !text.contains('?') || !text.contains('=') {
+        return text;
+    }
+    let mut query = false;
+    let mut start = 0;
+    let mut marked = String::with_capacity(text.len());
+    for (i, ch) in text.char_indices() {
+        if ch.is_whitespace()
+            || matches!(
+                ch,
+                '(' | ')' | '[' | ']' | '<' | '>' | '"' | '“' | '”' | '‘' | '’' | '\'' | '#'
+            )
+        {
+            start = i + ch.len_utf8();
+            query = false;
+        } else if ch == '?' && !query {
+            let address = &text[start..i];
+            let host = address.split('/').next().unwrap_or_default();
+            query = address.contains("://")
+                || host.rsplit_once('.').is_some_and(|(name, suffix)| {
+                    !name.is_empty()
+                        && suffix.len() >= 2
+                        && suffix.bytes().all(|b| b.is_ascii_alphabetic())
+                });
+        }
+        marked.push(if query && ch == '=' { QUERY_EQUALS } else { ch });
+    }
+    if marked == text {
+        text
+    } else {
+        Cow::Owned(marked)
+    }
+}
+
 pub struct DocumentIR<'a> {
     pub tokens: Vec<Token<'a>>,
     pub state: EncoderState,
@@ -131,6 +170,7 @@ impl<'a> DocumentIR<'a> {
                 None => Cow::Borrowed(raw_words[i]),
             };
 
+            let text_cow = mark_query_equals(text_cow);
             let chars: Vec<char> = text_cow.chars().collect();
             let meta = WordMeta::from_chars(&chars);
             tokens.push(Token::Word(WordToken {

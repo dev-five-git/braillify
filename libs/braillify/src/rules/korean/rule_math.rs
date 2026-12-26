@@ -159,30 +159,13 @@ fn first_korean_run(chars: &[char]) -> Option<String> {
     Some(chars[start..end].iter().collect())
 }
 
-/// 제74항 웹 주소의 쿼리 구분자는 제46항의 비교 기호가 아니다.
-fn in_url_query(prefix: &[char]) -> bool {
-    let start = prefix
-        .iter()
-        .rposition(|&ch| ch.is_whitespace() || matches!(ch, '(' | ')' | '<' | '>' | '"'))
-        .map_or(0, |i| i + 1);
-    let token = &prefix[start..];
-    let Some(query) = token.iter().position(|&ch| ch == '?') else {
-        return false;
-    };
-    let address = &token[..query];
-    address.windows(3).any(|part| part == [':', '/', '/'])
-        || address
-            .windows(3)
-            .any(|part| part[0].is_alphanumeric() && part[1] == '.' && part[2].is_alphabetic())
-}
-
 /// 제46항은 기호의 앞뒤를 각각 그 피연산자가 항인지 보고 정한다. 국립국어원
 /// 회신(2026-09-11)은 "기호의 한쪽이 한글인지 아닌지보다 한글이 연산식과 상관없는
 /// 성분인지, 한글 항인지 파악해야" 한다고 밝혔다. 그래서 조사가 붙은 쪽은 항이
 /// 아니고(`반지름×3.14이다` 의 `이다`), 한글이 전혀 없는 순수 숫자는 항이다
 /// (`지역번호+120` 의 `120`).
 fn rule_46_padding(ctx: &RuleContext) -> (bool, bool) {
-    if ctx.current_char() == '=' && in_url_query(&ctx.word_chars[..ctx.index]) {
+    if ctx.current_char() == crate::rules::token::QUERY_EQUALS {
         return (false, false);
     }
     let left_is_korean_term = left_operand(ctx.word_chars, ctx.index)
@@ -743,6 +726,9 @@ mod roman_quantity_equation {
     #[case::embedded("누리집(https://a.kr/list?page=2&sort=name)을 보세요.")]
     #[case::later_parameter("www.example.kr/list?x=1&page=2")]
     #[case::scheme("주소는 https://example.com/view?id=123 입니다.")]
+    #[case::plain_scheme("https://a.kr/list?page=2&sort=name")]
+    #[case::korean_value("주소는 https://search.naver.com/search.naver?query=서울 입니다.")]
+    #[case::mixed_parameters("www.a.kr/?q=서울&page=2")]
     fn query_parameters_stay_together(#[case] input: &str) {
         let cells = crate::encode_to_unicode(input).unwrap();
         assert_eq!(
@@ -751,6 +737,23 @@ mod roman_quantity_equation {
             "{cells}"
         );
         assert!(!cells.contains("⠀⠒⠒") && !cells.contains("⠒⠒⠀"), "{cells}");
+    }
+
+    #[rstest::rstest]
+    #[case::korean_question("확인했다.맞나?1kb=10% 이다.")]
+    #[case::korean_equation("맞다.그런가?이익=매출")]
+    fn prose_equations_keep_padding(#[case] input: &str) {
+        let cells = crate::encode_to_unicode(input).unwrap();
+        assert!(cells.contains("⠀⠒⠒⠀"), "{cells}");
+    }
+
+    #[rstest::rstest]
+    #[case::quoted_url("주소는 “https://a.kr/?no=5”L=569m 입니다.")]
+    #[case::parenthesized_url("(www.a.kr/?no=5)L=569m")]
+    fn only_the_equation_after_the_url_is_spaced(#[case] input: &str) {
+        let cells = crate::encode_to_unicode(input).unwrap();
+        assert!(cells.contains("⠒⠒⠼⠑"), "{cells}");
+        assert!(cells.contains("⠀⠒⠒⠀⠼⠑⠋⠊"), "{cells}");
     }
 
     #[rstest::rstest]

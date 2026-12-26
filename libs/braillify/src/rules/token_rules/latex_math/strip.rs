@@ -127,8 +127,8 @@ pub(crate) fn strip_latex_to_math(latex_inner: &str) -> String {
                 "arctan" => result.push_str("arctan"),
                 "cosec" => result.push_str("cosec"),
                 "neq" | "ne" => result.push('\u{2260}'), // ≠
-                "geq" | "ge" => result.push('\u{2265}'), // ≥
-                "leq" | "le" => result.push('\u{2264}'), // ≤
+                "geq" | "ge" | "geqq" | "geqslant" => result.push('\u{2265}'), // ≥
+                "leq" | "le" | "leqq" | "leqslant" => result.push('\u{2264}'), // ≤
                 "quad" | "qquad" => result.push(' '),    // 큰 공백
                 "text" | "mathrm" | "mathit" | "mathbf" | "mathsf" => {
                     // \text{X}, \mathrm{X} 등 — 본문을 그대로 emit (LaTeX 텍스트 박스)
@@ -349,7 +349,7 @@ pub(crate) fn strip_latex_to_math(latex_inner: &str) -> String {
                         }
                     }
                 }
-                "frac" => {
+                "frac" | "dfrac" | "tfrac" | "cfrac" => {
                     if let Some(num) = read_braced_content(&mut chars)
                         && let Some(den) = read_braced_content(&mut chars)
                     {
@@ -1105,6 +1105,22 @@ mod tests {
     fn escaped_open_brace_then_plain_close() {
         let _ = strip_latex_to_math("\\{x}");
         let _ = strip_latex_to_math("\\{abc}");
+    }
+
+    /// 모양만 다른 같은 뜻의 명령은 기본 명령과 같은 점자로 적는다.
+    #[rstest::rstest]
+    #[case::display_fraction("$\\dfrac{1}{2}$", "$\\frac{1}{2}$")]
+    #[case::text_fraction("$\\tfrac{a+b}{c}$", "$\\frac{a+b}{c}$")]
+    #[case::continued_fraction("$\\cfrac{1}{x}$", "$\\frac{1}{x}$")]
+    #[case::double_line_less("$a\\leqq b$", "$a\\leq b$")]
+    #[case::slanted_less("$a\\leqslant b$", "$a\\leq b$")]
+    #[case::double_line_greater("$a\\geqq b$", "$a\\geq b$")]
+    #[case::slanted_greater("$a\\geqslant b$", "$a\\geq b$")]
+    fn variant_commands_match_the_base_command(#[case] variant: &str, #[case] base: &str) {
+        assert_eq!(
+            crate::encode_to_unicode(variant).unwrap(),
+            crate::encode_to_unicode(base).unwrap()
+        );
     }
 
     #[rstest::rstest]

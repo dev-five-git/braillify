@@ -14,7 +14,7 @@ plugins {
 }
 
 group = "kr.devfive"
-version = "0.4.1"
+version = "0.4.2"
 description = "Korean text-to-braille conversion for Java and Kotlin"
 
 repositories {

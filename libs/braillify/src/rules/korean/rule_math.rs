@@ -165,6 +165,9 @@ fn first_korean_run(chars: &[char]) -> Option<String> {
 /// 아니고(`반지름×3.14이다` 의 `이다`), 한글이 전혀 없는 순수 숫자는 항이다
 /// (`지역번호+120` 의 `120`).
 fn rule_46_padding(ctx: &RuleContext) -> (bool, bool) {
+    if ctx.current_char() == crate::rules::token::QUERY_EQUALS {
+        return (false, false);
+    }
     let left_is_korean_term = left_operand(ctx.word_chars, ctx.index)
         .iter()
         .any(|ch| utils::is_korean_char(*ch));
@@ -718,6 +721,51 @@ mod grade_minus_branch_coverage {
 
 #[cfg(test)]
 mod roman_quantity_equation {
+    #[rstest::rstest]
+    #[case::bare_host("www.example.kr/view?no=5")]
+    #[case::embedded("누리집(https://a.kr/list?page=2&sort=name)을 보세요.")]
+    #[case::later_parameter("www.example.kr/list?x=1&page=2")]
+    #[case::scheme("주소는 https://example.com/view?id=123 입니다.")]
+    #[case::plain_scheme("https://a.kr/list?page=2&sort=name")]
+    #[case::korean_value("주소는 https://search.naver.com/search.naver?query=서울 입니다.")]
+    #[case::mixed_parameters("www.a.kr/?q=서울&page=2")]
+    fn query_parameters_stay_together(#[case] input: &str) {
+        let cells = crate::encode_to_unicode(input).unwrap();
+        assert_eq!(
+            cells.matches("⠒⠒").count(),
+            input.matches('=').count(),
+            "{cells}"
+        );
+        assert!(!cells.contains("⠀⠒⠒") && !cells.contains("⠒⠒⠀"), "{cells}");
+    }
+
+    #[rstest::rstest]
+    #[case::korean_question("확인했다.맞나?1kb=10% 이다.")]
+    #[case::korean_equation("맞다.그런가?이익=매출")]
+    fn prose_equations_keep_padding(#[case] input: &str) {
+        let cells = crate::encode_to_unicode(input).unwrap();
+        assert!(cells.contains("⠀⠒⠒⠀"), "{cells}");
+    }
+
+    #[rstest::rstest]
+    #[case::quoted_url("주소는 “https://a.kr/?no=5”L=569m 입니다.")]
+    #[case::parenthesized_url("(www.a.kr/?no=5)L=569m")]
+    fn only_the_equation_after_the_url_is_spaced(#[case] input: &str) {
+        let cells = crate::encode_to_unicode(input).unwrap();
+        assert!(cells.contains("⠒⠒⠼⠑"), "{cells}");
+        assert!(cells.contains("⠀⠒⠒⠀⠼⠑⠋⠊"), "{cells}");
+    }
+
+    #[rstest::rstest]
+    #[case::decimal("3.14?L=569m")]
+    #[case::fraction("1/2?L=569m")]
+    #[case::after_url("(www.a.kr/?x=1)L=569m")]
+    fn an_equation_outside_a_query_keeps_its_spacing(#[case] input: &str) {
+        let mut owned = crate::test_helpers::CtxOwned::for_text(input, false);
+        let ctx = owned.ctx_at(input.rfind('=').unwrap());
+        assert_eq!(super::rule_46_padding(&ctx), (true, true));
+    }
+
     /// 제46항(국립국어원 점자 상담 회신, `1kb=10%`): 로마자 단위가 붙은 양 사이의
     /// 등호는 양옆을 띄어 적는다. 수만 있는 식은 제45항대로 붙인다.
     #[rstest::rstest]

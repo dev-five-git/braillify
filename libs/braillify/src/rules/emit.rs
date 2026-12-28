@@ -1163,7 +1163,11 @@ fn emit_word(
                 continue;
             }
 
-            let char_type = CharType::new(*c)?;
+            let char_type = if *c == super::token::QUERY_EQUALS {
+                CharType::MathSymbol('=')
+            } else {
+                CharType::new(*c)?
+            };
 
             // English exit state machine (encoder.rs:259-294)
             if state.english_indicator && state.is_english {
